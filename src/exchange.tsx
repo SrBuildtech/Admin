@@ -30,7 +30,7 @@ const exports = {
   quotations:['sales','Quotations','number customer_name status valid_through subtotal gst total'],
   purchases:['purchases','Purchases','number party vendor_reference status total created_at'],
   purchase_history:['purchases','Historical purchases','vendor reference invoice_date sku product_name quantity unit rate gst freight_loading total'],
-  payments:['payments','Payments','entry_number document party kind method amount booked_on memo reversed'],
+  payments:['payments','Payments','entry_number document party kind method amount booked_on memo reversed refund_entry'],
   expenses:['expenses','Expenses','entry_number category method amount booked_on memo reversed'],
   reorders:['reorders','Reorders','sku name category vendor phone quantity unit stock low_stock status created_at'],
   delivery:['delivery','Deliveries','number invoice customer product_name quantity delivered unit status scheduled_on address vehicle driver driver_phone transport loading proof'],

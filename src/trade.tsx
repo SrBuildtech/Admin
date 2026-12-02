@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Boxes, ClipboardCopy, Plus, Printer, Search, Trash2, Truck } from 'lucide-react'
+import { Boxes, ClipboardCopy, Plus, Printer, RotateCcw, Search, Trash2, Truck } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
 import {
   type Category, type Contact, type DocumentRow, type DraftLine, type Invoice,
@@ -25,7 +25,7 @@ type Editor = { kind: 'category' | 'record'; row?: Row }
 type Submit = (operation: string, payload: object) => Promise<void>
 const PAGE_SIZE = 25
 
-export function TradeWorkspace({ section, access, onReorder }: { section: TradeTab; access: Access; onReorder?: (product: Product) => void }) {
+export function TradeWorkspace({ section, access, onReorder, onReturn }: { section: TradeTab; access: Access; onReorder?: (product: Product) => void; onReturn?:(invoice:DocumentRow)=>void }) {
   const can = (action: string) => access.permissions.includes(section + '.' + action)
   const canRead = can('view')
   const [data, setData] = useState<Directory | null>(null)
@@ -142,7 +142,7 @@ export function TradeWorkspace({ section, access, onReorder }: { section: TradeT
       <DocumentEditor section={section} close={() => setEditor(undefined)} submit={submit} busy={busy}/> :
       <RecordEditor section={section} editor={editor} categories={categories} close={() => setEditor(undefined)} submit={submit} busy={busy}/>)}
     {canRead && detailId && (section === 'inventory' || isDocument) && <TradeDetail section={section} id={detailId} revision={revision}
-      close={() => setDetailId(undefined)} canReceive={can('approve')} canOpenStock={can('edit') && hasInventoryCost} canPrint={can('print')} canCopy={can('export')} busy={busy} submit={submit}/>}
+      close={() => setDetailId(undefined)} canReceive={can('approve')} canOpenStock={can('edit') && hasInventoryCost} canPrint={can('print')} canCopy={can('export')} onReturn={onReturn} busy={busy} submit={submit}/>}
   </>
 }
 
@@ -367,9 +367,9 @@ function Totals({ taxable,charges,discount,cgst,sgst,igst,total,split,sale,local
   </dl>
 }
 
-function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrint,canCopy,busy,submit }: {
+function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrint,canCopy,onReturn,busy,submit }: {
   section: 'inventory' | 'purchases' | 'sales'; id: string; revision: number; close: () => void
-  canReceive: boolean; canOpenStock: boolean; canPrint: boolean; canCopy:boolean; busy: boolean; submit: Submit
+  canReceive: boolean; canOpenStock: boolean; canPrint: boolean; canCopy:boolean; onReturn?:(invoice:DocumentRow)=>void; busy: boolean; submit: Submit
 }) {
   const [data,setData] = useState<Movements | Purchase | Invoice>()
   const [invoiceMeta,setInvoiceMeta]=useState<InvoiceMeta>()
@@ -417,7 +417,7 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
     const item = data as Movements
     body = <><div className="detail-header"><span className="feature-icon"><Boxes size={22}/></span><div><h2>{item.name}</h2><p>{quantities.format(item.stock)} {item.unit} on hand</p></div></div>
       <Table headers={['Date','Movement','Quantity']} empty={!item.lines.length && 'No stock movements recorded.'}>
-        {item.lines.map(line => <tr key={line.id}><td>{formatDate(line.created_at)}</td><td>{line.source === 'opening' ? 'Opening stock' : line.source === 'receipt' ? 'Purchase receipt' : 'Sale'}</td>
+        {item.lines.map(line => <tr key={line.id}><td>{formatDate(line.created_at)}</td><td>{line.source === 'opening' ? 'Opening stock' : line.source === 'receipt' ? 'Purchase receipt' : line.source==='return'?'Customer return':'Sale'}</td>
           <td>{line.quantity > 0 ? '+' : ''}{quantities.format(line.quantity)} {item.unit}</td></tr>)}
       </Table>
       {opening && <div className="field-grid"><label>Opening quantity ({item.unit})<input required name="quantity" type="number" min={item.fractional ? '.001' : '1'} step={item.fractional ? '.001' : '1'}/></label>
@@ -468,6 +468,7 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
       <Totals taxable={invoice.taxable_amount} charges={invoice.charges} discount={invoice.discount}
         cgst={invoice.cgst} sgst={invoice.sgst} igst={invoice.igst} total={invoice.total} split={invoice.supplier_state === invoice.supply_state} localTaxName={localGstName(invoice.supplier_state)} sale/>
       {words && <div><p>Amount in words</p><strong>{words}</strong></div>}
+      {Boolean(invoiceMeta?.credited) && <p>Credit notes applied · {money.format(invoiceMeta!.credited!)}</p>}
       {invoiceMeta?.paid!==undefined && invoiceMeta.balance!==undefined && <dl className="details-list invoice-settlement">
         <div><dt>Payment status</dt><dd>{invoiceMeta.balance===0?'Paid':invoiceMeta.paid>0?'Partially paid':'Unpaid'}</dd></div>
         <div><dt>Amount paid</dt><dd>{money.format(invoiceMeta.paid)}</dd></div><div><dt>Balance due</dt><dd>{money.format(invoiceMeta.balance)}</dd></div>
@@ -478,7 +479,7 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
       </div>}
       {supplier && <div className="invoice-signature">Authorised signature</div>}
     </article>{clipboardMessage && <p className="no-print" role="status">{clipboardMessage}</p>}</>
-    footer = <>{footer}{canCopy && <button type="button" className="secondary" onClick={async()=>{
+    footer = <>{footer}{onReturn && <button type="button" className="secondary" onClick={()=>onReturn(invoice)}><RotateCcw size={17}/> Create return</button>}{canCopy && <button type="button" className="secondary" onClick={async()=>{
       try {
         const text=invoiceText.current?.innerText
         if(!text)throw new Error('Invoice is unavailable')

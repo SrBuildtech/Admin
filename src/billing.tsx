@@ -7,7 +7,7 @@ export type Supplier = {
   legal_name:string; address:string; state_code:string; gstin:string; phone:string; email:string
   terms:string; return_policy:string; payment_days:number | null; revision?:string
 }
-export type InvoiceMeta = { due_on?:string | null; total_decimal?:string; paid?:number; balance?:number }
+export type InvoiceMeta = { due_on?:string | null; total_decimal?:string; paid?:number; balance?:number; credited?:number }
 
 export function useSupplier(enabled: boolean) {
   const [supplier,setSupplier]=useState<Supplier | null>()

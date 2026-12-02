@@ -47,7 +47,7 @@ Amounts are in INR. Rates are tax-exclusive. Discounts reduce the taxable value 
 
 Inventory uses a company-wide weighted-average cost per product and tracks quantities by warehouse. Purchase freight and loading are apportioned by pre-tax line value (by quantity for a zero-value order). Purchase GST is tracked separately from inventory cost, assuming the tax is recoverable. The schema preserves the cost per unit on each posted invoice line for later profit reporting. Roles need the relevant purchase-price permission to read purchase costs. Sensitive cost snapshots are excluded from invoice reads.
 
-The current invoice supports the stock and GST workflow. See Phase 8 for supplier tax invoice setup and document requirements. Returns and credit notes are future work.
+The current invoice supports the stock and GST workflow. See Phase 8 for supplier tax invoice setup and document requirements. Customer returns and credit notes are described in Phase 9.
 
 ### Trade verification
 
@@ -109,3 +109,13 @@ Apply the invoice profile migration after the cutover migration. Open **Invoice 
 Set the HSN or SAC code on each applicable product from **Inventory → Edit**. The invoice stores the product code and supplier details at posting, including when an accepted quotation is converted. Existing invoices retain their original records. The date displays in Indian Standard Time. A default term sets a due date on new invoices, which finance staff can change in Payments & accounts.
 
 From a posted invoice, use **Print invoice** to print or save a PDF from your browser, or **Copy invoice** to copy the rendered text. Print requires **Sales & invoices → Print**. Copy requires **Sales & invoices → Export**. Payment figures additionally require Payments View or Manage payments. The print layout includes the amount in words, the applicable GST breakdown, and space for an authorised signature. A configured profile without a GSTIN can post zero-GST invoices. Verify your HSN requirements, pricing, place of supply, and invoice policy for each transaction. IRN and e-invoice filing are outside this implementation.
+
+## Phase 9 customer returns and credit notes
+
+Open a posted invoice and choose **Create return**, or start in **Returns & credits**. Enter the quantities and reason. Select **Restock** only for goods suitable for resale, then choose the receiving warehouse. Finish or cancel open deliveries before returning items from those lines.
+
+The preview uses the original invoice's taxable line amounts and GST components. It allocates rounding across repeat partial returns so the final credit matches the original amounts. Only product lines are credited. Original transport and other invoice charges remain on the invoice. The posted invoice remains intact. Credits reduce receivables and net sales and GST on the credit date. Only restocked items restore inventory value and reverse their original cost of goods sold.
+
+When a credit exceeds the unpaid invoice balance, the preview shows the difference to refund. A user with Manage payments permission records the completed refund method and reference. The portal records the refund in Payment history and subtracts it from customer receipts. Refund posting does not send money through a payment provider. If the preview changes because an invoice payment or another return posted, review again before posting.
+
+Reading a credit note requires Sales View, posting requires Sales Approve, and printing requires Sales Print. Restocking also requires Inventory Edit. Apply the returns migration after the invoice profile migration. Supplier returns, crediting invoice-level charges, reversing posted credit notes, and filing statutory credit notes are outside this phase.
