@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned } from 'lucide-react'
+import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet } from 'lucide-react'
 import { errorMessage, permissionGroups, rpc, type Access, type Assignment, type Directory, type Member, type Role } from './access'
 
 import { Modal, Table } from './controls'
@@ -8,19 +8,21 @@ import type { Product, TradeTab } from './trade-model'
 import { FinanceWorkspace, type FinanceTab } from './finance'
 import { OperationsWorkspace, type OperationsTab } from './operations'
 import { Fulfilment, type FulfilTab } from './fulfilment'
+import { Dashboard } from './dashboard'
+import { Exchange } from './exchange'
 
 export function Brand() {
   return <div className="brand"><span className="brand-icon"><Building2 size={23}/></span><span>SR Build Tech<small>Business portal</small></span></div>
 }
 
 type AccessTab = 'members' | 'roles' | 'audit'
-type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab | FulfilTab
+type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab | FulfilTab | 'dashboard' | 'excel'
 type Editor = { type: 'invite' } | { type: 'member'; member: Member } | { type: 'role'; role?: Role }
 type Confirmation = { title: string; body: string; operation: string; id: string }
 type InvitationLink = { email: string; url: string }
 
 const titles = { members: 'Members', roles: 'Roles', audit: 'Activity', inventory: 'Inventory',
-  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates', staff: 'HR & staff', delivery: 'Delivery', warehouse: 'Warehouses' }
+  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates', staff: 'HR & staff', delivery: 'Delivery', warehouse: 'Warehouses', dashboard: 'Dashboard', excel: 'Import & export' }
 const tradeTabs = [
   { key: 'inventory' as const, icon: Boxes },
   { key: 'sales' as const, icon: FileText },
@@ -72,14 +74,19 @@ export function Workspace({ access, signOut, busy, accountError }: {
     || (item.key === 'expenses' && can('expenses.create')))
   const workflowTabs = operationsTabs.filter(item => item.allow(can))
   const teamTabs = fulfilTabs.filter(item => item.allow(can))
-  const allTabs = [...tabs, ...businessTabs, ...accountsTabs, ...workflowTabs, ...teamTabs]
+  const overviewTabs = [
+    { key:'dashboard' as const, icon:Gauge, allowed:can('dashboard.view') },
+    { key:'excel' as const, icon:FileSpreadsheet, allowed:can('excel.view') },
+  ].filter(item=>item.allowed)
+  const allTabs = [...overviewTabs,...tabs, ...businessTabs, ...accountsTabs, ...workflowTabs, ...teamTabs]
   const [reorderProduct,setReorderProduct] = useState<Product>()
-  const [selected, setSelected] = useState<Tab>(() => tabs[0]?.key ?? businessTabs[0]?.key ?? accountsTabs[0]?.key ?? workflowTabs[0]?.key ?? teamTabs[0]?.key ?? 'members')
+  const [selected, setSelected] = useState<Tab>(() => (can('dashboard.view') ? 'dashboard' : undefined) ?? tabs[0]?.key ?? businessTabs[0]?.key ?? accountsTabs[0]?.key ?? workflowTabs[0]?.key ?? teamTabs[0]?.key ?? 'members')
   const tab = allTabs.some(item => item.key === selected) ? selected : allTabs[0]?.key
   const finance = isFinanceTab(tab) ? tab : undefined
   const operations = isOperationsTab(tab) ? tab : undefined
   const fulfil = isFulfilTab(tab) ? tab : undefined
-  const trade = tab && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) && !isFulfilTab(tab) ? tab : undefined
+  const [paymentSection,setPaymentSection] = useState<'receivables'|'payables'>('receivables')
+  const trade = tab && tab!=='dashboard' && tab!=='excel' && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) && !isFulfilTab(tab) ? tab : undefined
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [query, setQuery] = useState('')
@@ -149,6 +156,11 @@ export function Workspace({ access, signOut, busy, accountError }: {
     {mobileOpen && <button className="scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)}/>}
     <aside className={'sidebar' + (mobileOpen ? ' open' : '')}>
       <Brand/>
+      {overviewTabs.length > 0 && <nav aria-label="Overview and data">
+        <div className="nav-heading">Workspace</div>
+        {overviewTabs.map(({ key,icon:Icon })=><button key={key} title={titles[key]} aria-label={titles[key]}
+          aria-current={tab===key?'page':undefined} className={tab===key?'selected':''} onClick={()=>select(key)}><Icon size={19}/><span>{titles[key]}</span></button>)}
+      </nav>}
       {businessTabs.length > 0 && <nav aria-label="Operations">
         <div className="nav-heading">Operations</div>
         {businessTabs.map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
@@ -184,8 +196,11 @@ export function Workspace({ access, signOut, busy, accountError }: {
           <button className="icon-button" title="Sign out" aria-label="Sign out" disabled={busy} onClick={signOut}><LogOut size={18}/></button></div>
       </header>
       <main className="content">
-        {fulfil ? <Fulfilment key={fulfil} tab={fulfil} access={access}/> : operations ? <OperationsWorkspace key={operations} tab={operations} access={access}
-          initialProduct={reorderProduct} clearInitial={() => setReorderProduct(undefined)}/> : finance ? <FinanceWorkspace key={finance} section={finance} access={access}/> : trade ? <>
+        {tab==='dashboard' ? <Dashboard navigate={(destination,kind)=>{
+          if(destination==='payments')setPaymentSection(kind==='payables'?'payables':'receivables')
+          select(destination)
+        }}/> : tab==='excel' ? <Exchange access={access}/> : fulfil ? <Fulfilment key={fulfil} tab={fulfil} access={access}/> : operations ? <OperationsWorkspace key={operations} tab={operations} access={access}
+          initialProduct={reorderProduct} clearInitial={() => setReorderProduct(undefined)}/> : finance ? <FinanceWorkspace key={finance} section={finance} access={access} initialBalance={paymentSection}/> : trade ? <>
           {accountError && <div className="notice error" role="alert">{accountError}</div>}
           <TradeWorkspace key={trade} section={trade} access={access}
             onReorder={can('reorders.view') && can('reorders.create') ? product => {
@@ -258,6 +273,7 @@ function auditLabel(action: string) {
     'staff.link': 'Staff portal link updated', 'attendance.save': 'Attendance recorded', 'leave.create': 'Leave requested',
     'leave.decide': 'Leave decision recorded', 'payroll.create': 'Staff payment recorded',
     'delivery.create': 'Delivery scheduled', 'delivery.update': 'Delivery updated', 'delivery.cancel': 'Delivery cancelled',
+    'excel.import': 'Excel import saved', 'payment.due_date': 'Payment due date updated',
     'finance.post': 'Finance entry posted', 'finance.reverse': 'Finance entry reversed',
     'purchase.create': 'Purchase ordered', 'purchase.receive': 'Goods received', 'invoice.post': 'Invoice posted',
   } as Record<string, string>)[action] || action

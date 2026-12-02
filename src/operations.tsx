@@ -3,6 +3,7 @@ import { Plus, Printer, Search } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
 import { Modal, Table } from './controls'
 import { DocumentEditor } from './trade'
+import { type ExportRow, writeReportPdf, writeWorkbook } from './workbook'
 import { WarehouseField } from './fulfil-fields'
 import { formatDate, money, quantities } from './trade-model'
 
@@ -46,6 +47,7 @@ export function OperationsWorkspace({ tab, access, initialProduct, clearInitial 
   const [actionError,setActionError] = useState('')
   const [warehouse,setWarehouse] = useState('')
   const [notice,setNotice] = useState('')
+  const [exporting,setExporting]=useState(false)
   const request = useRef<{ key: string; input: string } | null>(null)
   const isLow = section === 'low_stock'
   const canRead = section === 'quotations' ? can('sales.view') : section === 'rates' ? Boolean(product) : true
@@ -84,6 +86,20 @@ export function OperationsWorkspace({ tab, access, initialProduct, clearInitial 
     } finally { setBusy(false) }
   }
 
+  async function exportReorders(format: 'xlsx'|'pdf') {
+    setExporting(true);setError('')
+    try {
+      const records=await rpc<ExportRow[]>('erp_exchange_export',{dataset:'reorders',search_term:query})
+      const columns = [
+        {key:'sku',label:'SKU'},{key:'name',label:'Product'},{key:'quantity',label:'Requested quantity'},
+        {key:'unit',label:'Unit'},{key:'vendor',label:'Vendor'},{key:'phone',label:'Vendor phone'},{key:'status',label:'Status'},
+      ]
+      if(format==='xlsx') await writeWorkbook('sr-build-tech-reorders',columns,records)
+      else await writeReportPdf('sr-build-tech-reorders','SR Build Tech - Reorder requests',columns,records)
+    } catch(err) {setError(errorMessage(err))}
+    finally {setExporting(false)}
+  }
+  const canExportReorders=tab==='reorders' && !isLow && can('excel.view') && can('excel.export') && can('reorders.export')
   const [title,description] = headings[tab]
   const columns = tab === 'followups' ? ['Customer','Due date','Stage','Assigned to','Expected value','Actions'] :
     tab === 'quotations' ? ['Quotation','Customer','Valid through','Status','Total','Actions'] :
@@ -97,7 +113,10 @@ export function OperationsWorkspace({ tab, access, initialProduct, clearInitial 
 
   return <>
     <div className="page-heading"><div><h1>{title}</h1><p>{description}</p></div>
-      {add && <button className="primary" onClick={() => edit(add.editor)}><Plus size={18}/>{add.text}</button>}</div>
+      <div className="row-actions">
+      {canExportReorders && <button className="secondary" disabled={exporting} onClick={()=>exportReorders('xlsx')}>Export Excel</button>}
+      {canExportReorders && can('reorders.print') && <button className="secondary" disabled={exporting} onClick={()=>exportReorders('pdf')}>Download PDF</button>}
+      {add && <button className="primary"  onClick={() => edit(add.editor)}><Plus size={18}/>{add.text}</button>}</div></div>
     {notice && <div className="notice" role="status">{notice}</div>}
     {error && <div className="notice error" role="alert">{error}<button className="secondary" onClick={() => setRevision(value => value + 1)}>Retry</button></div>}
     {tab === 'reorders' && <div className="finance-tabs" aria-label="Reorder views">

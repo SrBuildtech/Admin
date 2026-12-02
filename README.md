@@ -74,7 +74,7 @@ Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the Vercel projec
 - **Reorders** shows live low-stock suggestions and accepts manual requests. Approve the request and create a linked purchase order. Receive stock in **Purchases** so the reorder reflects actual partial and final receipts. Creating a request, approving it, and placing the purchase use separate permissions.
 - **Vendor rates** compares the latest recorded quote and per-unit freight with the last received purchase rate and landed cost. The comparison requires **Vendors → View** and **Vendors → View purchase prices**. Recording vendor quotes also requires **Vendors → Edit**.
 
-Follow-up reminders are in-app. Reorder Excel and PDF exports are reserved for the export phase. Apply the operations migration to the target Supabase project before enabling these workflows there.
+Follow-up reminders are in-app. Reorder Excel and PDF exports are described in Phase 6. Apply the operations migration to the target Supabase project before enabling these workflows there.
 
 ## Phase 5 staff, delivery, and warehouses
 
@@ -83,3 +83,12 @@ Follow-up reminders are in-app. Reorder Excel and PDF exports are reserved for t
 - **Warehouses** assigns pre-existing balances and stock history to Main Shop during migration. Add locations and transfer stock between them. Invoice posting, accepted quote conversion, opening stock, and purchase receipts can select a location. Company-wide weighted-average cost is retained. Warehouse valuation requires **Inventory → View purchase prices**.
 
 Apply the fulfilment migration to production Supabase. Government-ID and photo uploads, proof attachments, and payroll-to-ledger automation are outside this phase. Signed receipt references can be stored as proof of delivery.
+
+## Phase 6 dashboard and data exchange
+
+- **Dashboard** shows sales, stock metrics, and profit figures according to the viewer’s permissions. Set the date range to review daily or monthly invoiced sales. Current alerts show low and sold-out stock, open reorders, pending receipts, follow-ups, scheduled deliveries, and payment due dates. Alerts refresh in the portal. Set a document’s due date from **Payments & accounts** to include it in payment reminders.
+- **Import & export → Import records** accepts .xlsx templates for products, categories, customers, vendors, opening stock, and staff. Upload up to 200 data rows per workbook. Review row values and validation results before confirming. You can create new rows, skip duplicates, or explicitly update matching records where supported. Updates match products by SKU, staff by code, and contacts by exact case-insensitive name. If records changed since preview, confirm the refreshed preview before saving. A failed batch leaves all records unchanged.
+- **Import & export → Export records** downloads .xlsx or CSV for the enabled data set, with search and date filtering where applicable. Reports use the chosen range or the current month. The export checks the module’s view and export permissions along with **Excel tools → View** and **Excel tools → Export**. Purchase pricing and profit figures retain their normal permissions. Larger exports require a narrower search after 5,000 source rows. **Reorders** also has Excel and PDF downloads for the current search. PDFs require **Reorders → Print**.
+- Apply the insights migration to production Supabase before rollout. Historical purchase and opening receivable/payable balance imports require a separate accounting migration. Opening stock imports post to the default warehouse and can only be entered before the first stock movement.
+
+All import validation runs against the same database rules used by manual records. The workbook parser, spreadsheet writer, and PDF generator load on demand.

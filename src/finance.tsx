@@ -21,12 +21,12 @@ const methods = { cash: 'Cash', upi: 'UPI', bank_transfer: 'Bank transfer', cred
 const label = { receivables: 'Receivables', payables: 'Payables', payments: 'Payment history', expenses: 'Expenses' }
 const indianDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 
-export function FinanceWorkspace({ section, access }: { section: FinanceTab; access: Access }) {
+export function FinanceWorkspace({ section, access, initialBalance = 'receivables' }: { section: FinanceTab; access: Access; initialBalance?:'receivables'|'payables' }) {
   if (section === 'reports') return <FinanceReport/>
-  return <FinanceDirectory key={section} section={section} access={access}/>
+  return <FinanceDirectory key={section} section={section} access={access} initialBalance={initialBalance}/>
 }
 
-function FinanceDirectory({ section, access }: { section: 'payments' | 'expenses'; access: Access }) {
+function FinanceDirectory({ section, access, initialBalance }: { section: 'payments' | 'expenses'; access: Access; initialBalance:'receivables'|'payables' }) {
   const isExpense = section === 'expenses'
   const can = (permission: string) => access.permissions.includes(permission)
   const managesPayments = can('payments.manage_payments')
@@ -34,10 +34,13 @@ function FinanceDirectory({ section, access }: { section: 'payments' | 'expenses
   const canViewExpenses = can('expenses.view')
   const canAddExpense = can('expenses.create')
   const canReverse = isExpense ? can('expenses.archive') : managesPayments
-  const [selected, setSelected] = useState<Section>(isExpense ? 'expenses' : 'receivables')
+  const [selected, setSelected] = useState<Section>(isExpense ? 'expenses' : initialBalance)
   const canRead = selected === 'expenses' ? canViewExpenses
     : selected === 'payments' ? canViewPayments : canViewPayments || managesPayments
   const isBalance = selected === 'receivables' || selected === 'payables'
+  const [dueDates,setDueDates] = useState<Record<string,string>>({})
+  const [calendar,setCalendar] = useState<Balance>()
+  const [dueDateAvailable,setDueDateAvailable] = useState(false)
   const [rows, setRows] = useState<Balance[] | Entry[]>()
   const [page, setPage] = useState(0)
   const [query, setQuery] = useState('')
@@ -51,15 +54,23 @@ function FinanceDirectory({ section, access }: { section: 'payments' | 'expenses
     let current = true
     const timer = setTimeout(() => {
       rpc<Balance[] | Entry[]>('erp_finance_directory', { section: selected, page_number: page, search_term: query })
-        .then(data => { if (current) { setRows(data); setError('') } })
+        .then(async data => {
+          if (current) { setRows(data); setError('') }
+          if (!isBalance) return
+          try {
+            const dates=await rpc<Record<string,string>>('erp_insights_due_get',{kind:selected,documents:data.map(row=>row.id)})
+            if(current){setDueDates(dates);setDueDateAvailable(true)}
+          } catch { if(current){setDueDates({});setDueDateAvailable(false)} }
+        })
         .catch(err => { if (current) { setRows(undefined); setError(errorMessage(err)) } })
     }, 160)
     return () => { current = false; clearTimeout(timer) }
-  }, [selected, page, query, revision, canRead])
+  }, [selected, page, query, revision, canRead,isBalance])
 
   function switchTo(next: Section) {
     if (selected === next) return
     setRows(undefined)
+    setDueDates({})
     setError('')
     setPage(0)
     setQuery('')
@@ -84,10 +95,13 @@ function FinanceDirectory({ section, access }: { section: 'payments' | 'expenses
       {selected === 'payables' && <p className="finance-hint">Vendor balances appear once the purchase is fully received.</p>}
       {!rows && !error && <div className="empty" role="status">Loading records…</div>}
       {rows && (isBalance ?
-        <Table headers={['Document', selected === 'receivables' ? 'Customer' : 'Vendor', 'Total', 'Paid', 'Balance due', 'Actions']} empty={!rows.length && 'No matching documents.'}>
+        <Table headers={['Document', selected === 'receivables' ? 'Customer' : 'Vendor', 'Total', 'Paid', 'Balance due', ...(dueDateAvailable?['Due date']:[]), 'Actions']} empty={!rows.length && 'No matching documents.'}>
           {(rows as Balance[]).slice(0,25).map(row => <tr key={row.id}>
             <td><strong>{row.number}</strong></td><td>{row.party}</td><td>{money.format(row.total)}</td><td>{money.format(row.paid)}</td>
-            <td><strong>{money.format(row.due)}</strong></td><td>{managesPayments && row.due > 0 ? <button className="quiet" onClick={() => setEditor({ kind: selected === 'receivables' ? 'customer_payment' : 'vendor_payment', balance: row })}>Record payment</button> :
+            <td><strong>{money.format(row.due)}</strong></td>{dueDateAvailable && <td>
+              {dueDates[row.id] ?? '—'}{row.due>0 && dueDates[row.id] && dueDates[row.id]<indianDate() && <small className="cell-meta">Overdue</small>}
+              {managesPayments && <button className="quiet" onClick={()=>setCalendar(row)}>Edit due date</button>}</td>}
+            <td>{managesPayments && row.due > 0 ? <button className="quiet" onClick={() => setEditor({ kind: selected === 'receivables' ? 'customer_payment' : 'vendor_payment', balance: row })}>Record payment</button> :
               row.due === 0 ? <span className="badge green">Settled</span> : '—'}</td></tr>)}
         </Table> :
         <Table headers={['Date', isExpense ? 'Category' : 'Document', 'Amount', 'Method', 'Memo', 'Actions']} empty={!rows.length && 'No matching entries.'}>
@@ -101,12 +115,34 @@ function FinanceDirectory({ section, access }: { section: 'payments' | 'expenses
         <button className="secondary" disabled={!page} onClick={() => { setRows(undefined); setPage(value => value - 1) }}>Previous</button>
         <button className="secondary" disabled={(rows?.length ?? 0) <= 25} onClick={() => { setRows(undefined); setPage(value => value + 1) }}>Next</button></div>}
     </section>}
+    {calendar && <DueDateEditor kind={selected} row={calendar} date={dueDates[calendar.id]} close={()=>setCalendar(undefined)} saved={()=>{
+      setCalendar(undefined);setRevision(value=>value+1);setNotice('Due date updated.')
+    }}/>}
     {editor && <FinanceEditor editor={editor} close={() => setEditor(undefined)} done={message => {
       setRevision(value => value + 1)
       setEditor(undefined)
       setNotice(message)
     }}/>}
   </>
+}
+
+function DueDateEditor({kind,row,date,close,saved}: {kind:Section;row:Balance;date?:string;close:()=>void;saved:()=>void}) {
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  async function submit(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();setBusy(true);setError('')
+    try {
+      const value=new FormData(event.currentTarget).get('due_on')
+      await rpc('erp_insights_due_set',{kind,document_id:row.id,due_on:value || null})
+      saved()
+    } catch(err){setError(errorMessage(err))}
+    finally{setBusy(false)}
+  }
+  return <Modal title="Edit payment due date" busy={busy} close={close}><form onSubmit={submit}>
+    <div className="modal-body"><p>{row.number} · {row.party}</p><label>Due date<input name="due_on" type="date" defaultValue={date}/></label>
+      <p className="hint">Clear the date to remove the reminder.</p>{error && <div className="notice error" role="alert">{error}</div>}</div>
+    <div className="modal-footer"><button type="button" className="secondary" disabled={busy} onClick={close}>Cancel</button><button className="primary" disabled={busy}>Save due date</button></div>
+  </form></Modal>
 }
 
 function FinanceEditor({ editor, close, done }: { editor: Editor; close: () => void; done: (message: string) => void }) {
