@@ -198,3 +198,5 @@ textarea { width: 100%; font: inherit; resize: vertical; color: #23372c; padding
 @media (max-width: 490px) {
   .finance-stats .stat > div { display: block; }
 }
+.operations-selection { padding: 1rem; max-width: 28rem; }
+.wrap-notes { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 10rem; max-width: 22rem; }

@@ -1,24 +1,25 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Boxes, Building2, Clipboard, ChartNoAxesColumn, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse } from 'lucide-react'
+import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale } from 'lucide-react'
 import { errorMessage, permissionGroups, rpc, type Access, type Assignment, type Directory, type Member, type Role } from './access'
 
 import { Modal, Table } from './controls'
 import { TradeWorkspace } from './trade'
-import type { TradeTab } from './trade-model'
+import type { Product, TradeTab } from './trade-model'
 import { FinanceWorkspace, type FinanceTab } from './finance'
+import { OperationsWorkspace, type OperationsTab } from './operations'
 
 export function Brand() {
   return <div className="brand"><span className="brand-icon"><Building2 size={23}/></span><span>SR Build Tech<small>Business portal</small></span></div>
 }
 
 type AccessTab = 'members' | 'roles' | 'audit'
-type Tab = AccessTab | TradeTab | FinanceTab
+type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab
 type Editor = { type: 'invite' } | { type: 'member'; member: Member } | { type: 'role'; role?: Role }
 type Confirmation = { title: string; body: string; operation: string; id: string }
 type InvitationLink = { email: string; url: string }
 
 const titles = { members: 'Members', roles: 'Roles', audit: 'Activity', inventory: 'Inventory',
-  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports' }
+  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates' }
 const tradeTabs = [
   { key: 'inventory' as const, icon: Boxes },
   { key: 'sales' as const, icon: FileText },
@@ -30,6 +31,15 @@ const financeTabs = [
   { key: 'payments' as const, icon: Wallet }, { key: 'expenses' as const, icon: ReceiptText },
   { key: 'reports' as const, icon: ChartNoAxesColumn },
 ]
+const operationsTabs = [
+  { key: 'followups' as const, icon: CalendarClock, allow: (can: (p: string) => boolean) => can('customers.view') },
+  { key: 'quotations' as const, icon: Files, allow: (can: (p: string) => boolean) => can('sales.view') || can('sales.create') },
+  { key: 'reorders' as const, icon: ClipboardList, allow: (can: (p: string) => boolean) => can('reorders.view') },
+  { key: 'rates' as const, icon: Scale, allow: (can: (p: string) => boolean) => can('vendors.view') && can('vendors.view_purchase_prices') },
+]
+function isOperationsTab(tab: Tab | undefined): tab is OperationsTab {
+  return tab === 'followups' || tab === 'quotations' || tab === 'reorders' || tab === 'rates'
+}
 function isFinanceTab(tab: Tab | undefined): tab is FinanceTab {
   return tab === 'payments' || tab === 'expenses' || tab === 'reports'
 }
@@ -51,11 +61,14 @@ export function Workspace({ access, signOut, busy, accountError }: {
   const accountsTabs = financeTabs.filter(item => can(item.key + '.view')
     || (item.key === 'payments' && can('payments.manage_payments'))
     || (item.key === 'expenses' && can('expenses.create')))
-  const allTabs = [...tabs, ...businessTabs, ...accountsTabs]
-  const [selected, setSelected] = useState<Tab>(() => tabs[0]?.key ?? businessTabs[0]?.key ?? accountsTabs[0]?.key ?? 'members')
+  const workflowTabs = operationsTabs.filter(item => item.allow(can))
+  const allTabs = [...tabs, ...businessTabs, ...accountsTabs, ...workflowTabs]
+  const [reorderProduct,setReorderProduct] = useState<Product>()
+  const [selected, setSelected] = useState<Tab>(() => tabs[0]?.key ?? businessTabs[0]?.key ?? accountsTabs[0]?.key ?? workflowTabs[0]?.key ?? 'members')
   const tab = allTabs.some(item => item.key === selected) ? selected : allTabs[0]?.key
   const finance = isFinanceTab(tab) ? tab : undefined
-  const trade = tab && !isAccessTab(tab) && !isFinanceTab(tab) ? tab : undefined
+  const operations = isOperationsTab(tab) ? tab : undefined
+  const trade = tab && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) ? tab : undefined
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [query, setQuery] = useState('')
@@ -130,6 +143,11 @@ export function Workspace({ access, signOut, busy, accountError }: {
         {businessTabs.map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
           aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => select(key)}><Icon size={19}/><span>{titles[key]}</span></button>)}
       </nav>}
+      {workflowTabs.length > 0 && <nav aria-label="Sales and purchasing workflows">
+        <div className="nav-heading">Sales & purchasing</div>
+        {workflowTabs.map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
+          aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => select(key)}><Icon size={19}/><span>{titles[key]}</span></button>)}
+      </nav>}
       {accountsTabs.length > 0 && <nav aria-label="Finance">
         <div className="nav-heading">Finance</div>
         {accountsTabs.map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
@@ -145,14 +163,19 @@ export function Workspace({ access, signOut, busy, accountError }: {
       <header className="topbar">
         <button className="icon-button desktop-toggle" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(!collapsed)}><Menu size={19}/></button>
         <button className="icon-button mobile-toggle" aria-label="Open navigation" onClick={() => setMobileOpen(!mobileOpen)}><Menu size={19}/></button>
-        <span className="breadcrumb">{finance ? 'Finance' : trade ? 'Operations' : tab ? 'Access management' : 'Workspace'}</span>
+        <span className="breadcrumb">{finance ? 'Finance' : trade || operations ? 'Operations' : tab ? 'Access management' : 'Workspace'}</span>
         <div className="account"><span className="avatar">{access.email.slice(0, 2).toUpperCase()}</span><span className="account-details">{access.email}<small>{access.role}</small></span>
           <button className="icon-button" title="Sign out" aria-label="Sign out" disabled={busy} onClick={signOut}><LogOut size={18}/></button></div>
       </header>
       <main className="content">
-        {finance ? <FinanceWorkspace key={finance} section={finance} access={access}/> : trade ? <>
+        {operations ? <OperationsWorkspace key={operations} tab={operations} access={access}
+          initialProduct={reorderProduct} clearInitial={() => setReorderProduct(undefined)}/> : finance ? <FinanceWorkspace key={finance} section={finance} access={access}/> : trade ? <>
           {accountError && <div className="notice error" role="alert">{accountError}</div>}
-          <TradeWorkspace key={trade} section={trade} access={access}/>
+          <TradeWorkspace key={trade} section={trade} access={access}
+            onReorder={can('reorders.view') && can('reorders.create') ? product => {
+              setReorderProduct(product)
+              select('reorders')
+            } : undefined}/>
         </> : <>
         <div className="page-heading">
           <div><h1>{tab ? titles[tab] : 'Your workspace'}</h1><p>{tab === 'members' ? 'Invite staff and manage who can use the portal.' : tab === 'roles' ? 'Define which actions each role can perform.' : tab === 'audit' ? 'Review the 100 most recent sign-ins, access changes, and business events.' : 'Your account is active. Assigned modules will appear here as they become available.'}</p></div>
@@ -210,6 +233,10 @@ function auditLabel(action: string) {
     'category.create': 'Category added', 'product.create': 'Product added', 'product.edit': 'Product updated',
     'customer.create': 'Customer added', 'customer.edit': 'Customer updated', 'vendor.create': 'Vendor added',
     'vendor.edit': 'Vendor updated', 'stock.opening': 'Opening stock recorded',
+    'followup.create': 'Follow-up added', 'followup.update': 'Follow-up updated',
+    'quotation.create': 'Quotation created', 'quotation.status': 'Quotation status changed', 'quotation.convert': 'Quotation invoiced',
+    'reorder.create': 'Reorder requested', 'reorder.update': 'Reorder updated', 'reorder.status': 'Reorder status changed',
+    'reorder.order': 'Purchase order created from request', 'rate.create': 'Vendor rate recorded',
     'finance.post': 'Finance entry posted', 'finance.reverse': 'Finance entry reversed',
     'purchase.create': 'Purchase ordered', 'purchase.receive': 'Goods received', 'invoice.post': 'Invoice posted',
   } as Record<string, string>)[action] || action

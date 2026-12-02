@@ -66,3 +66,12 @@ Access to financial reports requires **Reports → View**. Cost and profit figur
 Set the Vercel project root to the root of the GitHub repository and its production branch to `main`. The tracked `vercel.json` sets the Vite build and output directory. Commit source, migrations, the lockfile, and tests. Local credentials, dependencies, and generated build files are excluded by Git.
 
 Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the Vercel project's production environment before building. Use the project's browser-safe Supabase key. Add the Vercel production URL to Supabase's allowed auth redirects. Deployments from GitHub build the frontend. They do not apply the SQL migrations. Apply any pending files from `supabase/migrations/` in order in the target Supabase project, then verify the owner can sign in and open each new module.
+
+## Phase 4 sales and purchasing workflows
+
+- **CRM & follow-ups** records customer notes, pipeline stage, due date, lead source, expected value, and an assigned employee. The agenda highlights due and overdue work in the portal. Staff can see follow-ups they created or were assigned. Team-wide viewing and assigning other staff require **Customers → Approve**. Use **Customers → Create** and **Customers → Edit** to add or update follow-ups.
+- **Quotations** uses the same product rates, discounts, and GST calculations as invoices. Mark the quote sent and then accepted with **Sales & invoices → Edit**. **Sales & invoices → Create** lets staff convert an accepted current quote. Quotes do not reserve stock. Conversion rechecks available stock, GST, and pricing before posting the invoice and deducting stock. Reissue the quote if the pricing or GST rate changed.
+- **Reorders** shows live low-stock suggestions and accepts manual requests. Approve the request and create a linked purchase order. Receive stock in **Purchases** so the reorder reflects actual partial and final receipts. Creating a request, approving it, and placing the purchase use separate permissions.
+- **Vendor rates** compares the latest recorded quote and per-unit freight with the last received purchase rate and landed cost. The comparison requires **Vendors → View** and **Vendors → View purchase prices**. Recording vendor quotes also requires **Vendors → Edit**.
+
+Follow-up reminders are in-app. Reorder Excel and PDF exports are reserved for the export phase. Apply the operations migration to the target Supabase project before enabling these workflows there.

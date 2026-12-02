@@ -21,7 +21,7 @@ type Editor = { kind: 'category' | 'record'; row?: Row }
 type Submit = (operation: string, payload: object) => Promise<void>
 const PAGE_SIZE = 25
 
-export function TradeWorkspace({ section, access }: { section: TradeTab; access: Access }) {
+export function TradeWorkspace({ section, access, onReorder }: { section: TradeTab; access: Access; onReorder?: (product: Product) => void }) {
   const can = (action: string) => access.permissions.includes(section + '.' + action)
   const canRead = can('view')
   const [data, setData] = useState<Directory | null>(null)
@@ -230,13 +230,14 @@ function StateField({ label, value, change }: { label: string; value: string; ch
     {states.map(([code,name]) => <option key={code} value={code}>{code} · {name}</option>)}</select></label>
 }
 
-function DocumentEditor({ section, close, submit, busy }: {
-  section: 'purchases' | 'sales'; close: () => void; submit: Submit; busy: boolean
+export function DocumentEditor({ section, close, submit, busy, quote = false }: {
+  section: 'purchases' | 'sales'; close: () => void; submit: Submit; busy: boolean; quote?: boolean
 }) {
   const sale = section === 'sales'
   const [party,setParty] = useState<Contact>()
   const [lines,setLines] = useState<DraftLine[]>(() => [newLine()])
   const [reference,setReference] = useState('')
+  const [validThrough,setValidThrough] = useState('')
   const [supplierState,setSupplierState] = useState('')
   const [supplyState,setSupplyState] = useState('')
   const [extra,setExtra] = useState('0')
@@ -253,9 +254,10 @@ function DocumentEditor({ section, close, submit, busy }: {
     event.preventDefault()
     setError('')
     if (!party || !canSave) return
-    if (sale && !review) { setReview(true); return }
+    if (sale && !quote && !review) { setReview(true); return }
     const payload = {
       party_id: party.id,
+      ...(quote && { customer_id:party.id, valid_through:validThrough }),
       ...(sale ? { supplier_state: supplierState, supply_state: supplyState, charges:extra || '0', charge_gst_rate:extraGst || '0' } :
         { reference, freight:extra || '0', loading:extraGst || '0' }),
       lines: lines.map(line => ({
@@ -264,10 +266,10 @@ function DocumentEditor({ section, close, submit, busy }: {
           { rate:line.rate, gst_rate:line.gst }),
       })),
     }
-    try { await submit(sale ? 'invoice.post' : 'purchase.create',payload) }
+    try { await submit(quote ? 'quotation.create' : sale ? 'invoice.post' : 'purchase.create',payload) }
     catch(err) { setError(errorMessage(err)); setReview(false) }
   }
-  return <Modal title={sale ? review ? 'Review invoice' : 'New invoice' : 'New purchase order'} close={close} busy={busy} wide>
+  return <Modal title={quote ? 'New quotation' : sale ? review ? 'Review invoice' : 'New invoice' : 'New purchase order'} close={close} busy={busy} wide>
     <form onSubmit={save}>
       <div className="modal-body">
         {review ? <div className="notice">Posting this invoice for {party?.name} will deduct its quantities from stock.</div> :
@@ -277,6 +279,7 @@ function DocumentEditor({ section, close, submit, busy }: {
                 setParty(record)
                 if (sale && states.some(([code]) => code === record.gstin.slice(0,2))) setSupplyState(record.gstin.slice(0,2))
               }}/>
+              {quote && <label>Valid through<input required type="date" value={validThrough} onChange={event => setValidThrough(event.target.value)}/></label>}
               {!sale && <label>Vendor invoice reference<input value={reference} onChange={event => setReference(event.target.value)} maxLength={120}/></label>}
             </div>
             {sale && <div className="field-grid"><StateField label="Supplier state" value={supplierState} change={setSupplierState}/>
@@ -295,7 +298,7 @@ function DocumentEditor({ section, close, submit, busy }: {
                 <div className="field-grid line-fields">
                   <label>Quantity{line.product && ' (' + line.product.unit + ')'}<input type="number" required
                     min={line.product?.fractional ? '.001' : '1'} step={line.product?.fractional ? '.001' : '1'}
-                    max={sale && line.product ? line.product.stock : undefined} value={line.quantity}
+                    max={sale && !quote && line.product ? line.product.stock : undefined} value={line.quantity}
                     onChange={event => patch(line.key,{ quantity:event.target.value })}/></label>
                   {sale ? <>
                     <div className="read-value"><span>Selling rate</span><strong>{line.product ? money.format(line.product.sale_rate) : '—'}</strong></div>
@@ -311,15 +314,15 @@ function DocumentEditor({ section, close, submit, busy }: {
         </div>
         {!review && <>
           <div><button type="button" className="secondary" disabled={lines.length >= 100} onClick={() => setLines([...lines,newLine()])}><Plus size={17}/> Add item</button></div>
-          <div className="field-grid"><label>{sale ? 'Additional charges (₹)' : 'Freight (₹)'}<input type="number" min="0" step=".01" value={extra} onChange={event => setExtra(event.target.value)}/></label>
-            <label>{sale ? 'GST on charges (%)' : 'Loading (₹)'}<input type="number" min="0" max={sale ? '100' : undefined} step=".01" value={extraGst} onChange={event => setExtraGst(event.target.value)}/></label></div>
+          {!quote && <div className="field-grid"><label>{sale ? 'Additional charges (₹)' : 'Freight (₹)'}<input type="number" min="0" step=".01" value={extra} onChange={event => setExtra(event.target.value)}/></label>
+            <label>{sale ? 'GST on charges (%)' : 'Loading (₹)'}<input type="number" min="0" max={sale ? '100' : undefined} step=".01" value={extraGst} onChange={event => setExtraGst(event.target.value)}/></label></div>}
         </>}
         {totals && <Totals {...totals} split={sale && sameState} localTaxName={localGstName(supplierState)} sale={sale}/>}
         {error && <div className="notice error" role="alert">{error}</div>}
       </div>
       {review ? <div className="modal-footer"><button type="button" className="secondary" disabled={busy} onClick={() => setReview(false)}>Back to editing</button>
         <button className="primary" disabled={busy}>{busy ? 'Posting…' : 'Post invoice'}</button></div> :
-        <FormFooter busy={busy} close={close} disabled={!canSave} label={sale ? 'Review invoice' : 'Save purchase order'}/>}
+        <FormFooter busy={busy} close={close} disabled={!canSave} label={quote ? 'Save quotation' : sale ? 'Review invoice' : 'Save purchase order'}/>}
     </form>
   </Modal>
 }
