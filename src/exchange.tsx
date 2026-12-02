@@ -22,7 +22,7 @@ const imports = {
 type ImportKey = keyof typeof imports
 const exports = {
   categories:['inventory','Categories','name'],
-  inventory:['inventory','Inventory','sku name category unit fractional stock low_stock sale_rate gst_rate max_discount average_cost'],
+  inventory:['inventory','Inventory','sku name category hsn_sac unit fractional stock low_stock sale_rate gst_rate max_discount average_cost'],
   customers:['customers','Customers','name phone address gstin'],
   vendors:['vendors','Vendors','name phone address gstin'],
   staff:['hr','Staff','code name designation phone alternate_phone email address emergency_contact joined_on active'],
@@ -44,7 +44,7 @@ const cutoverHints: Partial<Record<ImportKey,string>> = {
   opening_receivables:'Enter the unpaid amount per legacy invoice on the cutover date. Use the exact customer name.',
   opening_payables:'Enter the unpaid amount per legacy bill on the cutover date. Use the exact vendor name.',
 }
-const specialHeadings: Record<string,string> = { sku:'SKU',gstin:'GSTIN',gst:'GST',gst_rate:'GST rate (%)',party:'Contact',joined_on:'Joining date',created_at:'Created at' }
+const specialHeadings: Record<string,string> = { sku:'SKU',hsn_sac:'HSN / SAC',gstin:'GSTIN',gst:'GST',gst_rate:'GST rate (%)',party:'Contact',joined_on:'Joining date',created_at:'Created at' }
 const label = (key: string) => specialHeadings[key] ?? key.replaceAll('_',' ').replace(/^./,char=>char.toUpperCase())
 type Preview = { rows: { row: number; key: string | null; status: string; message: string }[]; errors: number; saved: boolean; stale:boolean; preview_token:string }
 

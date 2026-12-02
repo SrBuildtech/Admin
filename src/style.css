@@ -229,3 +229,15 @@ textarea { width: 100%; font: inherit; resize: vertical; color: #23372c; padding
   .dashboard-stats .stat > div { display: block; }
 }
 .import-values { white-space: normal; margin-top: .5rem; min-width: 15rem; max-width: 24rem; }
+.billing-panel { max-width: 55rem; }
+.billing-panel h2 { display: flex; align-items: center; gap: .55rem; }
+.invoice-address, .invoice-terms p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.invoice-settlement { width: min(100%,340px); margin-left: auto; }
+.invoice-terms { display: grid; gap: .8rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+.invoice-terms h3 { margin: 0 0 .25rem; font-size: .95rem; }
+.invoice-signature { justify-self: end; width: min(100%,12rem); margin-top: 2rem; border-top: 1px solid #9ba9a2; padding-top: .4rem; font-size: .85rem; text-align: center; }
+@media print {
+  .no-print { display: none !important; }
+  .invoice-heading,.invoice-parties,.invoice-settlement,.invoice-signature { break-inside: avoid; }
+  .invoice-terms p { color: #24382e; }
+}

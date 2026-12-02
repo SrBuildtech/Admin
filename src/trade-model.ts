@@ -1,15 +1,17 @@
+import type { Supplier } from './billing'
+
 export type TradeTab = 'inventory' | 'customers' | 'vendors' | 'purchases' | 'sales'
 export type Product = {
   id: string; name: string; sku: string; category_id?: string; unit: string; fractional: boolean
-  stock: number; low_stock: number; sale_rate: number; gst_rate: number; max_discount: number; average_cost?: number
+  stock: number; low_stock: number; sale_rate: number; gst_rate: number; max_discount: number; average_cost?: number; hsn_sac?: string
 }
 export type Contact = { id: string; name: string; phone: string; address?: string; gstin: string }
 export type Category = { id: string; name: string }
 export type DocumentRow = { id: string; number: number; party: string; created_at: string; status?: string; vendor_reference?: string; total?: number }
 export type PurchaseLine = { id: string; name: string; unit: string; fractional: boolean; quantity: number; received: number; rate?: number; gst_rate?: number; tax?: number; taxable_amount?: number }
-export type InvoiceLine = { id: string; product_name: string; unit: string; quantity: number; rate: number; discount: number; taxable_amount: number; gst_rate: number; cgst: number; sgst: number; igst: number }
+export type InvoiceLine = { id: string; product_name: string; unit: string; quantity: number; rate: number; discount: number; taxable_amount: number; gst_rate: number; hsn_sac?:string; cgst: number; sgst: number; igst: number }
 export type Purchase = DocumentRow & { subtotal?: number; gst?: number; freight?: number; loading?: number; lines: PurchaseLine[] }
-export type Invoice = DocumentRow & { customer_snapshot: Contact; supplier_state: string; supply_state: string; taxable_amount: number; discount: number; charges: number; cgst: number; sgst: number; igst: number; total: number; lines: InvoiceLine[] }
+export type Invoice = DocumentRow & { customer_snapshot: Contact; supplier_snapshot?:Supplier | null; supplier_state: string; supply_state: string; taxable_amount: number; discount: number; charges: number; cgst: number; sgst: number; igst: number; total: number; lines: InvoiceLine[] }
 export type Movements = { name: string; unit: string; stock: number; fractional: boolean; lines: { id: number; source: string; quantity: number; created_at: string }[] }
 export type DraftLine = { key: string; product?: Product; quantity: string; rate: string; gst: string; discount: string }
 

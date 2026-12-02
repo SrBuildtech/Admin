@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Boxes, Plus, Printer, Search, Trash2, Truck } from 'lucide-react'
+import { Boxes, ClipboardCopy, Plus, Printer, Search, Trash2, Truck } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
 import {
   type Category, type Contact, type DocumentRow, type DraftLine, type Invoice,
@@ -8,6 +8,8 @@ import {
 } from './trade-model'
 import { Modal, Table } from './controls'
 import { PurchaseHistory } from './purchase-history'
+import { useSupplier, type InvoiceMeta } from './billing'
+import { amountInWords } from './amount-words'
 import { WarehouseField } from './fulfil-fields'
 
 const copy = {
@@ -60,7 +62,7 @@ export function TradeWorkspace({ section, access, onReorder }: { section: TradeT
     if (request.current?.input !== input) request.current = { key: crypto.randomUUID(), input }
     setBusy(true)
     try {
-      const endpoint = 'warehouse_id' in payload && payload.warehouse_id ? 'erp_fulfil_trade_change' : 'erp_trade_change'
+      const endpoint = 'hsn_sac' in payload ? 'erp_billing_item' : 'warehouse_id' in payload && payload.warehouse_id ? 'erp_fulfil_trade_change' : 'erp_trade_change'
       const { id } = await rpc<{ id: string }>(endpoint, { operation, request_id: request.current.key, payload })
       request.current = null
       setEditor(undefined)
@@ -140,7 +142,7 @@ export function TradeWorkspace({ section, access, onReorder }: { section: TradeT
       <DocumentEditor section={section} close={() => setEditor(undefined)} submit={submit} busy={busy}/> :
       <RecordEditor section={section} editor={editor} categories={categories} close={() => setEditor(undefined)} submit={submit} busy={busy}/>)}
     {canRead && detailId && (section === 'inventory' || isDocument) && <TradeDetail section={section} id={detailId} revision={revision}
-      close={() => setDetailId(undefined)} canReceive={can('approve')} canOpenStock={can('edit') && hasInventoryCost} canPrint={can('print')} busy={busy} submit={submit}/>}
+      close={() => setDetailId(undefined)} canReceive={can('approve')} canOpenStock={can('edit') && hasInventoryCost} canPrint={can('print')} canCopy={can('export')} busy={busy} submit={submit}/>}
   </>
 }
 
@@ -159,6 +161,7 @@ function RecordEditor({ section, editor, categories, close, submit, busy }: {
     event.preventDefault()
     setError('')
     const fields = Object.fromEntries(new FormData(event.currentTarget))
+    if (!fields.hsn_sac && product?.hsn_sac===undefined) delete fields.hsn_sac
     const payload = { ...fields, ...(editor.row && { id: editor.row.id }), ...(isProduct && { fractional }) }
     try { await submit(fieldName + (editor.row ? '.edit' : '.create'),payload) }
     catch (err) { setError(errorMessage(err)) }
@@ -175,6 +178,7 @@ function RecordEditor({ section, editor, categories, close, submit, busy }: {
           <label className="checkbox"><input type="checkbox" checked={fractional} onChange={event => setFractional(event.target.checked)}/> Allow fractional quantities</label>
           <div className="field-grid"><label>Selling rate (₹)<input name="sale_rate" type="number" min="0" step=".01" required defaultValue={product?.sale_rate}/></label>
             <label>GST rate (%)<input name="gst_rate" type="number" min="0" max="100" step=".01" required defaultValue={product?.gst_rate ?? 0}/></label></div>
+          <label>HSN or SAC code<input name="hsn_sac" inputMode="numeric" maxLength={8} pattern="([0-9]{4}|[0-9]{6}|[0-9]{8})" defaultValue={product?.hsn_sac} placeholder="4, 6, or 8 digits"/></label>
           <label>Maximum discount (%)<input name="max_discount" type="number" min="0" max="100" step=".01" required defaultValue={product?.max_discount ?? 0}/></label>
         </>}
         {!isProduct && !isCategory && <>
@@ -248,7 +252,9 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
   const [reference,setReference] = useState('')
   const [validThrough,setValidThrough] = useState('')
   const [warehouse,setWarehouse] = useState('')
-  const [supplierState,setSupplierState] = useState('')
+  const [chosenSupplierState,setSupplierState] = useState('')
+  const supplier=useSupplier(sale)
+  const supplierState=supplier?.state_code ?? chosenSupplierState
   const [supplyState,setSupplyState] = useState('')
   const [extra,setExtra] = useState('0')
   const [extraGst,setExtraGst] = useState('0')
@@ -256,14 +262,16 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
   const [review,setReview] = useState(false)
   const sameState = supplierState === supplyState
   const totals = previewTotals(lines,sale,extra,extraGst,sameState)
-  const canSave = Boolean(party && lines.every(line => line.product) && totals)
+  const canSave = Boolean(party && lines.every(line => line.product) && totals && (!sale || supplierState && supplyState))
+  const missingGstin=!quote && supplier!==undefined && (!supplier || !supplier.gstin)
+    && Boolean(totals && totals.cgst+totals.sgst+totals.igst>0)
   function patch(key: string, update: Partial<DraftLine>) {
     setLines(previous => previous.map(line => line.key === key ? { ...line,...update } : line))
   }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
-    if (!party || !canSave) return
+    if (!party || !canSave || missingGstin && supplier) return
     if (sale && !quote && !review) { setReview(true); return }
     const payload = {
       party_id: party.id,
@@ -294,7 +302,8 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
               {!sale && <label>Vendor invoice reference<input value={reference} onChange={event => setReference(event.target.value)} maxLength={120}/></label>}
             </div>
             {sale && !quote && <WarehouseField label="Dispatch stock from" value={warehouse} select={setWarehouse}/>}
-            {sale && <div className="field-grid"><StateField label="Supplier state" value={supplierState} change={setSupplierState}/>
+            {sale && <div className="field-grid">{supplier ? <div className="read-value"><span>Supplier state</span><strong>{stateName(supplier.state_code)}</strong></div> :
+              <StateField label="Supplier state" value={supplierState} change={setSupplierState}/>}
               <StateField label="Place of supply" value={supplyState} change={setSupplyState}/></div>}
           </>}
         <div className="document-lines">
@@ -329,12 +338,15 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
           {!quote && <div className="field-grid"><label>{sale ? 'Additional charges (₹)' : 'Freight (₹)'}<input type="number" min="0" step=".01" value={extra} onChange={event => setExtra(event.target.value)}/></label>
             <label>{sale ? 'GST on charges (%)' : 'Loading (₹)'}<input type="number" min="0" max={sale ? '100' : undefined} step=".01" value={extraGst} onChange={event => setExtraGst(event.target.value)}/></label></div>}
         </>}
+        {missingGstin && <div className="notice">{supplier
+          ? 'Configure your supplier GSTIN in Invoice settings before posting taxable invoices.'
+          : 'Supplier GST details are missing. Configure Invoice settings before issuing this as a tax invoice.'}</div>}
         {totals && <Totals {...totals} split={sale && sameState} localTaxName={localGstName(supplierState)} sale={sale}/>}
         {error && <div className="notice error" role="alert">{error}</div>}
       </div>
       {review ? <div className="modal-footer"><button type="button" className="secondary" disabled={busy} onClick={() => setReview(false)}>Back to editing</button>
         <button className="primary" disabled={busy}>{busy ? 'Posting…' : 'Post invoice'}</button></div> :
-        <FormFooter busy={busy} close={close} disabled={!canSave} label={quote ? 'Save quotation' : sale ? 'Review invoice' : 'Save purchase order'}/>}
+        <FormFooter busy={busy} close={close} disabled={!canSave || Boolean(missingGstin && supplier)} label={quote ? 'Save quotation' : sale ? 'Review invoice' : 'Save purchase order'}/>}
     </form>
   </Modal>
 }
@@ -346,17 +358,30 @@ function Totals({ taxable,charges,discount,cgst,sgst,igst,total,split,sale,local
     <div><dt>{sale ? 'Taxable items' : 'Subtotal'}</dt><dd>{money.format(taxable)}</dd></div>
     {Boolean(discount) && <div><dt>Discount applied</dt><dd>{money.format(discount!)}</dd></div>}
     <div><dt>{sale ? 'Additional charges' : 'Freight and loading'}</dt><dd>{money.format(charges)}</dd></div>
-    {sale && <div><dt>{split ? 'CGST / ' + (localTaxName || 'SGST') : 'IGST'}</dt><dd>{split ? money.format(cgst) + ' / ' + money.format(sgst) : money.format(igst)}</dd></div>}
+    {sale && (split ? <>
+      <div><dt>CGST</dt><dd>{money.format(cgst)}</dd></div>
+      <div><dt>{localTaxName || 'SGST'}</dt><dd>{money.format(sgst)}</dd></div>
+    </> : <div><dt>IGST</dt><dd>{money.format(igst)}</dd></div>)}
     <div className="gst-total"><dt>GST</dt><dd>{money.format(gst)}</dd></div>
     <div className="grand-total"><dt>Grand total</dt><dd>{money.format(total)}</dd></div>
   </dl>
 }
 
-function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrint,busy,submit }: {
+function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrint,canCopy,busy,submit }: {
   section: 'inventory' | 'purchases' | 'sales'; id: string; revision: number; close: () => void
-  canReceive: boolean; canOpenStock: boolean; canPrint: boolean; busy: boolean; submit: Submit
+  canReceive: boolean; canOpenStock: boolean; canPrint: boolean; canCopy:boolean; busy: boolean; submit: Submit
 }) {
   const [data,setData] = useState<Movements | Purchase | Invoice>()
+  const [invoiceMeta,setInvoiceMeta]=useState<InvoiceMeta>()
+  const invoiceText=useRef<HTMLElement>(null)
+  const [clipboardMessage,setClipboardMessage]=useState('')
+  useEffect(()=>{
+    if(section!=='sales')return
+    let active=true
+    setInvoiceMeta(undefined)
+    rpc<InvoiceMeta>('erp_billing_invoice_meta',{ invoice_id:id }).then(meta=>{if(active)setInvoiceMeta(meta)}).catch(()=>{})
+    return()=>{active=false}
+  },[id,section,revision])
   const [error,setError] = useState('')
   const [receive,setReceive] = useState(false)
   const [location,setLocation] = useState('')
@@ -421,21 +446,47 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
     else if (canReceive && order.status !== 'Received') footer = <>{footer}<button type="button" className="primary" onClick={() => setReceive(true)}><Truck size={18}/> Receive goods</button></>
   } else if (data && section === 'sales') {
     const invoice = data as Invoice
-    body = <article className="invoice-print">
-      <div className="invoice-heading"><div><p>SR Build Tech</p><h2>Invoice {documentNumber(section,invoice.number)}</h2></div><div>{formatDate(invoice.created_at)}</div></div>
+    const supplier=invoice.supplier_snapshot
+    const words=amountInWords(invoiceMeta?.total_decimal ?? invoice.total.toFixed(2))
+    body = <><article className="invoice-print" ref={invoiceText}>
+      <div className="invoice-heading"><div>
+        <p>{supplier?.legal_name ?? 'SR Build Tech'}</p>
+        <h2>{supplier?.gstin && invoice.cgst+invoice.sgst+invoice.igst>0 ? 'Tax invoice' : 'Invoice'} {documentNumber(section,invoice.number)}</h2>
+        {supplier?.address && <p className="invoice-address">{supplier.address}</p>}
+        {supplier?.gstin && <p>GSTIN {supplier.gstin}</p>}
+        {(supplier?.phone || supplier?.email) && <p>{[supplier.phone,supplier.email].filter(Boolean).join(' · ')}</p>}
+      </div><div><div>{new Date(invoice.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})}</div>{invoiceMeta?.due_on && <p>Due {invoiceMeta.due_on}</p>}</div></div>
       <div className="invoice-parties"><div><p>Bill to</p><strong>{invoice.party}</strong>
-        {invoice.customer_snapshot.address && <p>{invoice.customer_snapshot.address}</p>}{invoice.customer_snapshot.phone && <p>{invoice.customer_snapshot.phone}</p>}
+        {invoice.customer_snapshot.address && <p className="invoice-address">{invoice.customer_snapshot.address}</p>}{invoice.customer_snapshot.phone && <p>{invoice.customer_snapshot.phone}</p>}
         {invoice.customer_snapshot.gstin && <p>GSTIN {invoice.customer_snapshot.gstin}</p>}</div>
         <div><p>Supplier state</p><strong>{stateName(invoice.supplier_state)}</strong><p>Place of supply</p><strong>{stateName(invoice.supply_state)}</strong></div></div>
-      <Table headers={['Item','Qty','Rate','Discount','Taxable','GST','Line total']} empty={false}>
-        {invoice.lines.map(line => <tr key={line.id}><td>{line.product_name}</td><td>{quantities.format(line.quantity)} {line.unit}</td><td>{money.format(line.rate)}</td>
-          <td>{money.format(line.discount)}</td><td>{money.format(line.taxable_amount)}</td><td>{line.gst_rate}%</td>
+      <Table headers={['Item','HSN / SAC','Qty','Rate','Discount','Taxable','GST','Line total']} empty={false}>
+        {invoice.lines.map(line => <tr key={line.id}><td>{line.product_name}</td><td>{line.hsn_sac || '—'}</td><td>{quantities.format(line.quantity)} {line.unit}</td><td>{money.format(line.rate)}</td>
+          <td>{money.format(line.discount)}</td><td>{money.format(line.taxable_amount)}</td><td>{line.gst_rate}%<small className="cell-meta">{money.format(line.cgst+line.sgst+line.igst)}</small></td>
           <td>{money.format(line.taxable_amount+line.cgst+line.sgst+line.igst)}</td></tr>)}
       </Table>
       <Totals taxable={invoice.taxable_amount} charges={invoice.charges} discount={invoice.discount}
         cgst={invoice.cgst} sgst={invoice.sgst} igst={invoice.igst} total={invoice.total} split={invoice.supplier_state === invoice.supply_state} localTaxName={localGstName(invoice.supplier_state)} sale/>
-    </article>
-    if (canPrint) footer = <>{footer}<button type="button" className="primary" onClick={() => window.print()}><Printer size={18}/> Print invoice</button></>
+      {words && <div><p>Amount in words</p><strong>{words}</strong></div>}
+      {invoiceMeta?.paid!==undefined && invoiceMeta.balance!==undefined && <dl className="details-list invoice-settlement">
+        <div><dt>Payment status</dt><dd>{invoiceMeta.balance===0?'Paid':invoiceMeta.paid>0?'Partially paid':'Unpaid'}</dd></div>
+        <div><dt>Amount paid</dt><dd>{money.format(invoiceMeta.paid)}</dd></div><div><dt>Balance due</dt><dd>{money.format(invoiceMeta.balance)}</dd></div>
+      </dl>}
+      {(supplier?.terms || supplier?.return_policy) && <div className="invoice-terms">
+        {supplier.terms && <div><h3>Invoice terms</h3><p>{supplier.terms}</p></div>}
+        {supplier.return_policy && <div><h3>Return policy</h3><p>{supplier.return_policy}</p></div>}
+      </div>}
+      {supplier && <div className="invoice-signature">Authorised signature</div>}
+    </article>{clipboardMessage && <p className="no-print" role="status">{clipboardMessage}</p>}</>
+    footer = <>{footer}{canCopy && <button type="button" className="secondary" onClick={async()=>{
+      try {
+        const text=invoiceText.current?.innerText
+        if(!text)throw new Error('Invoice is unavailable')
+        await navigator.clipboard.writeText(text)
+        setClipboardMessage('Invoice copied.')
+      } catch {setClipboardMessage('Clipboard access is unavailable. Select the invoice text to copy it.')}
+    }}><ClipboardCopy size={17}/> Copy invoice</button>}
+    {canPrint && <button type="button" className="primary" onClick={() => window.print()}><Printer size={18}/> Print invoice</button>}</>
   }
 
   return <Modal title={section === 'inventory' ? 'Stock history' : section === 'purchases' ? 'Purchase order' : 'Posted invoice'} close={close} busy={busy} wide>
