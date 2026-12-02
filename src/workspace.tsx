@@ -1,0 +1,300 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Boxes, Building2, Clipboard, ChartNoAxesColumn, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse } from 'lucide-react'
+import { errorMessage, permissionGroups, rpc, type Access, type Assignment, type Directory, type Member, type Role } from './access'
+
+import { Modal, Table } from './controls'
+import { TradeWorkspace } from './trade'
+import type { TradeTab } from './trade-model'
+import { FinanceWorkspace, type FinanceTab } from './finance'
+
+export function Brand() {
+  return <div className="brand"><span className="brand-icon"><Building2 size={23}/></span><span>SR Build Tech<small>Business portal</small></span></div>
+}
+
+type AccessTab = 'members' | 'roles' | 'audit'
+type Tab = AccessTab | TradeTab | FinanceTab
+type Editor = { type: 'invite' } | { type: 'member'; member: Member } | { type: 'role'; role?: Role }
+type Confirmation = { title: string; body: string; operation: string; id: string }
+type InvitationLink = { email: string; url: string }
+
+const titles = { members: 'Members', roles: 'Roles', audit: 'Activity', inventory: 'Inventory',
+  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports' }
+const tradeTabs = [
+  { key: 'inventory' as const, icon: Boxes },
+  { key: 'sales' as const, icon: FileText },
+  { key: 'customers' as const, icon: UsersRound },
+  { key: 'vendors' as const, icon: Warehouse },
+  { key: 'purchases' as const, icon: Truck },
+]
+const financeTabs = [
+  { key: 'payments' as const, icon: Wallet }, { key: 'expenses' as const, icon: ReceiptText },
+  { key: 'reports' as const, icon: ChartNoAxesColumn },
+]
+function isFinanceTab(tab: Tab | undefined): tab is FinanceTab {
+  return tab === 'payments' || tab === 'expenses' || tab === 'reports'
+}
+function isAccessTab(tab: Tab | undefined): tab is AccessTab {
+  return tab === 'members' || tab === 'roles' || tab === 'audit'
+}
+const date = (value: string) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+export function Workspace({ access, signOut, busy, accountError }: {
+  access: Access; signOut: () => void; busy: boolean; accountError: string
+}) {
+  const can = (permission: string) => access.permissions.includes(permission)
+  const tabs = [
+    { key: 'members' as const, icon: UsersRound, allowed: can('access.manage_users') },
+    { key: 'roles' as const, icon: ShieldCheck, allowed: can('access.manage_roles') },
+    { key: 'audit' as const, icon: History, allowed: can('access.view_audit') },
+  ].filter(item => item.allowed)
+  const businessTabs = tradeTabs.filter(item => can(item.key + '.view') || can(item.key + '.create'))
+  const accountsTabs = financeTabs.filter(item => can(item.key + '.view')
+    || (item.key === 'payments' && can('payments.manage_payments'))
+    || (item.key === 'expenses' && can('expenses.create')))
+  const allTabs = [...tabs, ...businessTabs, ...accountsTabs]
+  const [selected, setSelected] = useState<Tab>(() => tabs[0]?.key ?? businessTabs[0]?.key ?? accountsTabs[0]?.key ?? 'members')
+  const tab = allTabs.some(item => item.key === selected) ? selected : allTabs[0]?.key
+  const finance = isFinanceTab(tab) ? tab : undefined
+  const trade = tab && !isAccessTab(tab) && !isFinanceTab(tab) ? tab : undefined
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
+  const [query, setQuery] = useState('')
+  const [page, setPage] = useState(0)
+  const [directory, setDirectory] = useState<Directory | null>(null)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [editor, setEditor] = useState<Editor | null>(null)
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
+  const [invite, setInvite] = useState<InvitationLink | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [revision, setRevision] = useState(0)
+
+  useEffect(() => {
+    if (!isAccessTab(tab)) return
+    let current = true
+    rpc<Directory>('erp_access_directory').then(data => {
+      if (current) { setDirectory(data); setError('') }
+    }).catch(err => {
+      if (current) { setDirectory(null); setError(errorMessage(err)) }
+    })
+    return () => { current = false }
+  }, [access, tab, revision])
+
+  async function change(operation: string, payload: object) {
+    setSaving(true)
+    try {
+      const result = await rpc<{ email?: string; token?: string }>('erp_change_access', { operation, payload })
+      setRevision(value => value + 1)
+      setEditor(null)
+      setConfirmation(null)
+      if (result.token && result.email) {
+        setInvite({ email: result.email, url: window.location.origin + window.location.pathname + '#invite=' + result.token })
+        setNotice('')
+      } else setNotice({
+        'role.save': 'Role saved.', 'role.delete': 'Role deleted.', 'member.update': 'Member access updated.',
+        'invitation.revoke': 'Invitation revoked.',
+      }[operation] || 'Changes saved.')
+    } finally { setSaving(false) }
+  }
+
+  const roles = directory?.roles ?? []
+  const roleOf = (id: string) => roles.find(role => role.id === id)
+  const scope = (assignment: Assignment) => {
+    const role = roleOf(assignment.role_id)
+    return role && role.kind !== 'owner' && (role.kind !== 'admin' || can('access.manage_admins'))
+      && [...role.permissions, ...assignment.grants].filter(p => !assignment.denials.includes(p)).every(can)
+  }
+  const matches = (...values: string[]) => values.join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  const members = (directory?.members ?? []).filter(m => matches(m.email, roleOf(m.role_id)?.name || '', m.active ? 'Active' : 'Suspended'))
+  const invitations = (directory?.invitations ?? []).filter(i => matches(i.email, roleOf(i.role_id)?.name || ''))
+  const shownRoles = roles.filter(r => matches(r.name, r.kind))
+  const audit = (directory?.audit ?? []).filter(a => matches(a.actor_email, a.action, JSON.stringify(a.details)))
+  const rows = tab === 'members' ? members.length : tab === 'roles' ? shownRoles.length : audit.length
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(rows / 12) - 1))
+  const paged = <T,>(list: T[]) => list.slice(currentPage * 12, currentPage * 12 + 12)
+
+  function select(next: Tab) {
+    setSelected(next)
+    setMobileOpen(false)
+    setQuery('')
+    setPage(0)
+    setNotice('')
+  }
+
+  return <div className={collapsed ? 'shell collapsed' : 'shell'}>
+    {mobileOpen && <button className="scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)}/>}
+    <aside className={'sidebar' + (mobileOpen ? ' open' : '')}>
+      <Brand/>
+      {businessTabs.length > 0 && <nav aria-label="Operations">
+        <div className="nav-heading">Operations</div>
+        {businessTabs.map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
+          aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => select(key)}><Icon size={19}/><span>{titles[key]}</span></button>)}
+      </nav>}
+      {accountsTabs.length > 0 && <nav aria-label="Finance">
+        <div className="nav-heading">Finance</div>
+        {accountsTabs.map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
+          aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => select(key)}><Icon size={19}/><span>{titles[key]}</span></button>)}
+      </nav>}
+      {tabs.length > 0 && <nav aria-label="Access management">
+        <div className="nav-heading">Access management</div>
+        {tabs.map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => select(key)}><Icon size={19}/><span>{titles[key]}</span></button>)}
+      </nav>}
+      <div className="sidebar-footer"><ShieldCheck size={18}/><span>Private workspace</span></div>
+    </aside>
+    <div className="workspace">
+      <header className="topbar">
+        <button className="icon-button desktop-toggle" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(!collapsed)}><Menu size={19}/></button>
+        <button className="icon-button mobile-toggle" aria-label="Open navigation" onClick={() => setMobileOpen(!mobileOpen)}><Menu size={19}/></button>
+        <span className="breadcrumb">{finance ? 'Finance' : trade ? 'Operations' : tab ? 'Access management' : 'Workspace'}</span>
+        <div className="account"><span className="avatar">{access.email.slice(0, 2).toUpperCase()}</span><span className="account-details">{access.email}<small>{access.role}</small></span>
+          <button className="icon-button" title="Sign out" aria-label="Sign out" disabled={busy} onClick={signOut}><LogOut size={18}/></button></div>
+      </header>
+      <main className="content">
+        {finance ? <FinanceWorkspace key={finance} section={finance} access={access}/> : trade ? <>
+          {accountError && <div className="notice error" role="alert">{accountError}</div>}
+          <TradeWorkspace key={trade} section={trade} access={access}/>
+        </> : <>
+        <div className="page-heading">
+          <div><h1>{tab ? titles[tab] : 'Your workspace'}</h1><p>{tab === 'members' ? 'Invite staff and manage who can use the portal.' : tab === 'roles' ? 'Define which actions each role can perform.' : tab === 'audit' ? 'Review the 100 most recent sign-ins, access changes, and business events.' : 'Your account is active. Assigned modules will appear here as they become available.'}</p></div>
+          {directory && tab === 'members' && <button className="primary" onClick={() => setEditor({ type: 'invite' })}><UserRoundPlus size={18}/> Add member</button>}
+          {directory && tab === 'roles' && <button className="primary" onClick={() => setEditor({ type: 'role' })}><Plus size={18}/> Create role</button>}
+        </div>
+        {(error || accountError) && <div className="notice error" role="alert">{error || accountError}{error && <button className="secondary" onClick={() => setRevision(revision + 1)}>Retry</button>}</div>}
+        {notice && <div className="notice" role="status">{notice}</div>}
+        {!tab && <section className="panel empty"><LockKeyhole/><h2>{access.role}</h2><p>{access.email}</p></section>}
+        {tab && !directory && !error && <section className="panel empty" role="status">Loading access records…</section>}
+        {tab && directory && <>
+          {tab === 'members' && <div className="stats">
+            <Stat title="Active members" count={directory.members.filter(m => m.active).length} icon={<UsersRound size={20}/>}/>
+            <Stat title="Pending invitations" count={directory.invitations.filter(i => new Date(i.expires_at).getTime() > Date.now()).length} icon={<Mail size={20}/>}/>
+            <Stat title="Suspended members" count={directory.members.filter(m => !m.active).length} icon={<LockKeyhole size={20}/>}/>
+          </div>}
+          <section className="panel">
+            <div className="panel-head"><h2>{tab === 'members' ? 'Team directory' : tab === 'roles' ? 'Role directory' : 'Audit history'}</h2><label className="search"><Search size={18}/><input aria-label={'Search ' + titles[tab].toLowerCase()} placeholder="Search…" value={query} onChange={e => { setQuery(e.target.value); setPage(0) }}/></label></div>
+            {tab === 'members' && <Table headers={['Member', 'Role', 'Status', 'Actions']} empty={!members.length && 'No matching members.'}>
+              {paged(members).map(member => <tr key={member.user_id}><td className="identity"><span className="avatar">{member.email.slice(0, 2).toUpperCase()}</span>{member.email}</td><td>{roleOf(member.role_id)?.name}</td><td><span className={'badge ' + (member.active ? 'green' : '')}>{member.active ? 'Active' : 'Suspended'}</span></td>
+                <td>{roleOf(member.role_id)?.kind === 'owner' ? <span className="protected"><LockKeyhole size={14}/> Protected</span> : scope(member) && member.email !== access.email ? <button className="quiet" onClick={() => setEditor({ type: 'member', member })}>Edit access</button> : '—'}</td></tr>)}
+            </Table>}
+            {tab === 'roles' && <Table headers={['Role', 'Type', 'Permissions', 'Actions']} empty={!shownRoles.length && 'No matching roles.'}>
+              {paged(shownRoles).map(role => <tr key={role.id}><td><strong>{role.name}</strong></td><td><span className="badge">{role.kind === 'custom' ? 'Custom' : 'Built in'}</span></td><td>{role.kind === 'owner' ? 'Full access' : role.permissions.length}</td><td>
+                {role.kind === 'custom' && role.permissions.every(can) && (access.owner || !directory.members.some(m => m.role_id === role.id) && !directory.invitations.some(i => i.role_id === role.id)) ? <div className="row-actions"><button className="quiet" onClick={() => setEditor({ type: 'role', role })}>Edit</button><button className="quiet danger" onClick={() => setConfirmation({ operation: 'role.delete', id: role.id, title: 'Delete role?', body: role.name + ' will be removed if it has no members or pending invitations.' })}>Delete</button></div> : '—'}
+              </td></tr>)}
+            </Table>}
+            {tab === 'audit' && <Table headers={['When', 'Actor', 'Action', 'Details']} empty={!audit.length && 'No matching activity.'}>
+              {paged(audit).map(log => <tr key={log.id}><td>{date(log.occurred_at)}</td><td>{log.actor_email}</td><td>{auditLabel(log.action)}</td><td>{Object.keys(log.details).length ? <details><summary>View details</summary><pre>{JSON.stringify(log.details, null, 2)}</pre></details> : '—'}</td></tr>)}
+            </Table>}
+            {rows > 12 && <div className="pager"><span>{currentPage * 12 + 1}–{Math.min((currentPage + 1) * 12, rows)} of {rows}</span><button className="secondary" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button><button className="secondary" disabled={(currentPage + 1) * 12 >= rows} onClick={() => setPage(currentPage + 1)}>Next</button></div>}
+          </section>
+          {tab === 'members' && <section className="panel">
+            <div className="panel-head"><h2>Invitations</h2></div>
+            <Table headers={['Email', 'Role', 'Expires', 'Actions']} empty={!invitations.length && 'No outstanding invitations.'}>
+              {invitations.map(i => <tr key={i.id}><td>{i.email}</td><td>{roleOf(i.role_id)?.name}</td><td>{date(i.expires_at)} {new Date(i.expires_at).getTime() <= Date.now() && <span className="badge">Expired</span>}</td><td>{scope(i) ? <button className="quiet danger" onClick={() => setConfirmation({ operation: 'invitation.revoke', id: i.id, title: 'Revoke invitation?', body: 'The existing link for ' + i.email + ' will stop working.' })}>Revoke</button> : '—'}</td></tr>)}
+            </Table>
+          </section>}
+        </>}
+        </>}
+      </main>
+    </div>
+    {editor && <AccessEditor editor={editor} close={() => setEditor(null)} change={change} roles={roles} access={access} saving={saving}/>}
+    {confirmation && <Confirm confirmation={confirmation} close={() => setConfirmation(null)} change={change} saving={saving}/>}
+    {invite && <ShareInvite invite={invite} close={() => setInvite(null)}/>}
+  </div>
+}
+
+function auditLabel(action: string) {
+  return ({
+    'session.opened': 'Signed in', 'owner.bootstrapped': 'Super Admin activated',
+    'invitation.accepted': 'Invitation accepted', 'invitation.create': 'Invitation created',
+    'invitation.revoke': 'Invitation revoked', 'member.update': 'Member access updated',
+    'role.save': 'Role saved', 'role.delete': 'Role deleted',
+    'category.create': 'Category added', 'product.create': 'Product added', 'product.edit': 'Product updated',
+    'customer.create': 'Customer added', 'customer.edit': 'Customer updated', 'vendor.create': 'Vendor added',
+    'vendor.edit': 'Vendor updated', 'stock.opening': 'Opening stock recorded',
+    'finance.post': 'Finance entry posted', 'finance.reverse': 'Finance entry reversed',
+    'purchase.create': 'Purchase ordered', 'purchase.receive': 'Goods received', 'invoice.post': 'Invoice posted',
+  } as Record<string, string>)[action] || action
+}
+function Stat({ title, count, icon }: { title: string; count: number; icon: ReactNode }) {
+  return <div className="stat"><div><p>{title}</p><strong>{count}</strong></div><span className="feature-icon">{icon}</span></div>
+}
+function AccessEditor({ editor, close, change, access, roles, saving }: {
+  editor: Editor; close: () => void; change: (operation: string, payload: object) => Promise<void>; access: Access; roles: Role[]; saving: boolean
+}) {
+  const originalRole = editor.type === 'role' ? editor.role : undefined
+  const member = editor.type === 'member' ? editor.member : undefined
+  const eligible = roles.filter(role => role.kind !== 'owner' && (role.kind !== 'admin' || access.permissions.includes('access.manage_admins')))
+  const [roleId, setRoleId] = useState(member?.role_id ?? '')
+  const [name, setName] = useState(originalRole?.name ?? '')
+  const [email, setEmail] = useState('')
+  const [active, setActive] = useState(member?.active ?? true)
+  const [permissions, setPermissions] = useState(originalRole?.permissions ?? [])
+  const [grants, setGrants] = useState(member?.grants ?? [])
+  const [denials, setDenials] = useState(member?.denials ?? [])
+  const [failure, setFailure] = useState('')
+  const base = roles.find(role => role.id === roleId)?.permissions ?? []
+  const title = editor.type === 'role' ? originalRole ? 'Edit role' : 'Create role' : member ? 'Edit member access' : 'Add member'
+  const visibleScope = new Set([...access.permissions, ...base, ...grants, ...denials])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setFailure('')
+    try {
+      if (editor.type === 'role') await change('role.save', { id: originalRole?.id, name: name.trim(), permissions })
+      else if (member) await change('member.update', { id: member.user_id, role_id: roleId, active, grants, denials })
+      else await change('invitation.create', { email, role_id: roleId, grants, denials })
+    } catch (err) { setFailure(errorMessage(err)) }
+  }
+  return <Modal title={title} close={close} busy={saving}><form onSubmit={submit}>
+    <div className="modal-body">
+      {editor.type === 'role' ? <label>Role name<input required maxLength={60} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Branch manager"/></label> : <>
+        {member ? <p className="member-email">{member.email}</p> : <label>Google account email<input required type="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} placeholder="name@gmail.com"/></label>}
+        <label>Role<select required value={roleId} onChange={e => setRoleId(e.target.value)}><option value="">Select a role</option>{eligible.map(role => <option value={role.id} key={role.id}>{role.name}</option>)}</select></label>
+        {member && <label>Account status<select value={String(active)} onChange={e => setActive(e.target.value === 'true')}><option value="true">Active</option><option value="false">Suspended</option></select></label>}
+      </>}
+      {(editor.type === 'role' || roleId) && <fieldset className="permission-set"><legend>{editor.type === 'role' ? 'Role permissions' : 'Individual permissions'}</legend>
+        {editor.type !== 'role' && <p className="hint">Use the role defaults or allow and deny specific actions.</p>}
+        {permissionGroups.map(group => {
+          const entries = group.permissions.filter(p => visibleScope.has(p.key))
+          if (!entries.length) return null
+          return <details key={group.label}><summary>{group.label}</summary><div className="permissions">
+            {entries.map(p => editor.type === 'role' ?
+              <label key={p.key} className="checkbox"><input type="checkbox" checked={permissions.includes(p.key)} onChange={e => setPermissions(e.target.checked ? [...permissions, p.key] : permissions.filter(key => key !== p.key))}/>{p.label}</label> :
+              <label className="permission-row" key={p.key}><span>{p.label}</span><select value={denials.includes(p.key) ? 'deny' : grants.includes(p.key) ? 'allow' : 'inherit'} onChange={e => {
+                setGrants([...grants.filter(key => key !== p.key), ...(e.target.value === 'allow' ? [p.key] : [])])
+                setDenials([...denials.filter(key => key !== p.key), ...(e.target.value === 'deny' ? [p.key] : [])])
+              }}><option value="inherit">Role default ({base.includes(p.key) ? 'allowed' : 'denied'})</option><option value="allow" disabled={!access.permissions.includes(p.key)}>Allow</option><option value="deny">Deny</option></select></label>)}
+          </div></details>
+        })}
+      </fieldset>}
+      {failure && <div className="notice error" role="alert">{failure}</div>}
+    </div><div className="modal-footer"><button type="button" className="secondary" disabled={saving} onClick={close}>Cancel</button><button className="primary" disabled={saving}>{saving ? 'Saving…' : editor.type === 'invite' ? 'Create invitation' : 'Save changes'}</button></div>
+  </form></Modal>
+}
+
+function Confirm({ confirmation, close, change, saving }: { confirmation: Confirmation; close: () => void; change: (operation: string, payload: object) => Promise<void>; saving: boolean }) {
+  const [failure, setFailure] = useState('')
+  return <Modal title={confirmation.title} busy={saving} close={close}>
+    <div className="modal-body"><p>{confirmation.body}</p>{failure && <div className="notice error" role="alert">{failure}</div>}</div>
+    <div className="modal-footer"><button className="secondary" disabled={saving} onClick={close}>Cancel</button><button className="primary destructive" disabled={saving} onClick={() => change(confirmation.operation, { id: confirmation.id }).catch(err => setFailure(errorMessage(err)))}>{saving ? 'Saving…' : confirmation.operation === 'role.delete' ? 'Delete role' : 'Revoke invitation'}</button></div>
+  </Modal>
+}
+function ShareInvite({ invite, close }: { invite: InvitationLink; close: () => void }) {
+  const [message, setMessage] = useState('')
+  const gmail = new URL('https://mail.google.com/mail/')
+  gmail.search = new URLSearchParams({ view: 'cm', fs: '1', to: invite.email, su: 'Your SR Build Tech invitation',
+    body: 'You have been invited to the SR Build Tech portal. Open this link and sign in using the Google account that received this email. The link expires in seven days and can be used once.\n\n' + invite.url }).toString()
+  return <Modal title="Invitation ready" close={close}>
+    <div className="modal-body">
+      <p>Send the invitation to <strong>{invite.email}</strong> from Gmail. The link can be used once and expires in seven days.</p>
+      <label>Invitation link<input readOnly value={invite.url} onFocus={e => e.target.select()}/></label>
+      {message && <p role="status">{message}</p>}
+    </div>
+    <div className="modal-footer">
+      <button className="secondary" onClick={async () => {
+        try { await navigator.clipboard.writeText(invite.url); setMessage('Link copied.') }
+        catch { setMessage('Select and copy the invitation link above.') }
+      }}><Clipboard size={17}/> Copy link</button>
+      <a className="primary" href={gmail.href} target="_blank" rel="noopener noreferrer"><Mail size={18}/> Open Gmail draft</a>
+    </div>
+  </Modal>
+}

@@ -1,0 +1,45 @@
+import { createClient } from '@supabase/supabase-js'
+
+const url = import.meta.env.VITE_SUPABASE_URL
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+export const supabase = url && key ? createClient(url, key, {
+  auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true },
+}) : null
+
+export const modules = {
+  dashboard: 'Dashboard', inventory: 'Inventory', sales: 'Sales & invoices',
+  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases',
+  reorders: 'Reorders', payments: 'Payments & accounts', expenses: 'Expenses',
+  delivery: 'Delivery', reports: 'Reports', hr: 'HR & staff', excel: 'Excel tools',
+  settings: 'Settings', access: 'Access administration',
+}
+export const actions = {
+  view: 'View', create: 'Create', edit: 'Edit', archive: 'Archive', export: 'Export',
+  print: 'Print', approve: 'Approve', manage_payments: 'Manage payments',
+  view_purchase_prices: 'View purchase prices', view_profit: 'View profit',
+  manage_users: 'Manage users', manage_roles: 'Manage roles', manage_admins: 'Manage admins',
+  view_audit: 'View audit history',
+}
+export const permissionGroups = Object.entries(modules).map(([module, label]) => ({
+  label,
+  permissions: (module === 'access' ? Object.keys(actions).slice(10) : Object.keys(actions).slice(0, 10))
+    .map(action => ({ key: module + '.' + action, label: actions[action as keyof typeof actions] })),
+}))
+export type Access = { email: string; role: string; owner: boolean; permissions: string[] }
+export type Role = { id: string; name: string; kind: 'owner' | 'admin' | 'preset' | 'custom'; permissions: string[] }
+export type Assignment = { role_id: string; grants: string[]; denials: string[] }
+export type Member = Assignment & { user_id: string; email: string; active: boolean }
+export type Invitation = Assignment & { id: string; email: string; expires_at: string }
+export type Audit = { id: number; actor_email: string; action: string; target: string; occurred_at: string; details: Record<string, unknown> }
+export type Directory = { members: Member[]; roles: Role[]; invitations: Invitation[]; audit: Audit[] }
+
+export async function rpc<T>(name: string, args?: Record<string, unknown>): Promise<T> {
+  if (!supabase) throw new Error('Supabase configuration is required.')
+  const { data, error } = await supabase.rpc(name, args)
+  if (error) throw new Error(error.code === '23505' ? 'That name or pending invitation already exists.' : error.message)
+  return data as T
+}
+
+export function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : 'Something went wrong. Please try again.'
+}

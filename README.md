@@ -1,0 +1,68 @@
+# SR Build Tech Business Portal
+
+The portal supports Google authentication, access management, inventory, purchase receiving, and sales invoicing. React and Vite render the portal. Supabase Auth establishes identity. PostgreSQL owns membership, permission checks, invitation acceptance and audit history.
+
+## Local setup
+
+1. Apply the SQL files in `supabase/migrations/` in filename order using the Supabase SQL Editor, or use `supabase db push` from a linked Supabase CLI checkout. An existing Phase 1 database only needs the trade migration.
+2. In Google Cloud, configure the OAuth consent screen and a Web application OAuth client. Add the callback shown in Supabase under **Authentication → Sign In / Providers → Google** to the client’s authorized redirect URIs. Enable Google in Supabase and enter the OAuth client ID and secret there. If the Google consent app is in testing mode, add the owner and test invitees as test users.
+3. In Supabase **Authentication → URL Configuration**, add the frontend URLs you will use, including `http://localhost:5173/` for development. Set the production URL as the Site URL before deploying.
+4. Copy `.env.example` to `.env.local` and fill in the Supabase project URL and publishable key. The frontend uses these values at build time. Keep OAuth secrets, database credentials, and any Supabase service-role key out of the frontend.
+5. Run `npm ci`, then `npm run dev`.
+
+## Bootstrap the Super Admin
+
+1. Have the business owner open the portal and sign in with their verified Google account. The portal shows an access gate while the account awaits setup.
+2. In the Supabase SQL Editor, run the following as the database administrator, replacing the example with the owner’s verified Google email.
+
+   ```sql
+   select erp_access.bootstrap_owner('owner@example.com');
+   ```
+
+3. Reload the portal as the owner. The setup function is restricted to database administrators and succeeds only once. The portal protects the owner from suspension, reassignment or invitation. Keep the Google account recovery and second-factor settings current.
+
+## Invite and manage staff
+
+Create a role in **Roles**, or choose a built-in role from **Members → Add member**. Choose the Gmail or Google Workspace address and set optional individual overrides. An explicit deny takes precedence over the role and any grant. Choose the built-in **Admin** role and grant the desired actions to create an additional administrator.
+
+After creating the invitation, open its Gmail draft and send it from Gmail, or copy the link. Share production invitations from the production domain. An invitation expires after seven days and can be redeemed once by the matching verified Google account. Revoke an old link before issuing a replacement. A suspended membership loses server-side access immediately. Re-enable the existing membership to restore it.
+
+The three administration permissions control user management, role management, and management of administrators. Delegated admins can grant only permissions they hold. The Super Admin can edit custom roles already assigned to members or pending invitations. The audit view requires its own permission and shows up to 100 recent access events.
+
+## Verification and deployment
+
+Run `npm test` to apply the migration to an isolated PostgreSQL runtime with Supabase Auth fixtures and exercise access RPCs using anonymous and authenticated database roles. Run `npm run build` to type-check and build the frontend.
+
+For a real-provider smoke test, sign in as the owner, create an invitation, open it with a different Google account, then redeem it with the intended account. Verify it cannot be reused and that the recipient can sign out and back in. Suspend the recipient and confirm an already open session cannot read protected data. Verify that the Gmail draft contains the correct recipient and link before sending.
+
+Deploy the Vite `dist/` directory to a static HTTPS host with the correct Supabase build environment, and add the exact production redirect URL to Supabase. Use each subsequent module’s action keys in server-side checks and PostgreSQL RLS policies via `public.erp_has_permission(text)`. Use separate protected queries or views for sensitive cost and profit fields.
+
+## Phase 2 operations
+
+- Add categories, products, customers, and vendors. Product records define a stock unit, fractional precision, selling rate, GST rate and discount ceiling. Products begin at zero. To migrate existing stock, record its quantity and per-unit cost from the product’s **History** before the first movement.
+- Create a purchase order in **Purchases**, then open it and choose **Receive goods**. Record partial receipts against outstanding lines. Order creation leaves stock unchanged. Receiving records the movement and updates weighted-average stock cost.
+- Create an invoice in **Sales & invoices**, select a customer and products, choose the supplier state and place of supply, and enter any discount and additional charges. Review the GST line above the grand total before posting. Posting assigns an invoice number, saves the billing and rate snapshots, and writes the stock deductions in one transaction. Use **Print invoice** from the posted record if your role permits it.
+
+Amounts are in INR. Rates are tax-exclusive. Discounts reduce the taxable value before GST. The invoice calculates rounded per-line GST and GST on explicitly rated additional charges. Same-state transactions split the tax into CGST and SGST or UTGST. Inter-state transactions use IGST. The database recalculates all amounts and checks available stock at posting. Supply state, GST rates, and cost inputs must reflect the actual transaction.
+
+Inventory uses a single stock location and a weighted-average cost per product. Purchase freight and loading are apportioned by pre-tax line value (by quantity for a zero-value order). Purchase GST is tracked separately from inventory cost, assuming the tax is recoverable. The schema preserves the cost per unit on each posted invoice line for later profit reporting. Roles need the relevant purchase-price permission to read purchase costs. Sensitive cost snapshots are excluded from invoice reads.
+
+The current invoice supports the stock and GST workflow. Set up supplier GST registration details and review the business’s document and tax requirements before using it as a statutory tax invoice. Returns and credit notes, enhanced invoice templates, and multi-warehouse inventory are future work.
+
+### Trade verification
+
+Run `npm test` and `npm run build`. Trade tests cover partial receipts, weighted costing, stock history, atomic rollback, duplicate request protection, sales discounts, GST modes, write permissions, and purchase-cost visibility. Before deployment, run the order-to-receipt and invoice-to-stock flows as the owner and a restricted employee on the target Supabase environment.
+
+## Phase 3 payments and financial reports
+
+From **Payments & accounts**, select a posted invoice or a fully received purchase and record a payment. Payment amounts are capped at the document balance. Record separate entries for each payment method when a customer splits a payment. Record expenses from **Expenses**. To correct a posting, use **Reverse** and enter a reason. The original and its offset remain in the ledger.
+
+The reports use Indian Standard Time. Sales revenue excludes GST and includes additional charges. Cost of goods sold comes from the weighted-cost snapshots on posted invoice lines. Gross profit is net sales less that cost. Operating result also subtracts recorded expenses. The operational report recognizes expenses on their booking dates. Net cash and non-cash movement cover posted activity within the selected dates. They do not represent reconciled bank or cash balances. Vendor balances begin after final receipt and do not track supplier advances.
+
+Access to financial reports requires **Reports → View**. Cost and profit figures additionally require **Reports → View profit**. Payment posting and reversal require **Payments & accounts → Manage payments**. Expense posting and reversal use **Expenses → Create** and **Expenses → Archive**.
+
+## Vercel deployment from GitHub
+
+Set the Vercel project root to the root of the GitHub repository and its production branch to `main`. The tracked `vercel.json` sets the Vite build and output directory. Commit source, migrations, the lockfile, and tests. Local credentials, dependencies, and generated build files are excluded by Git.
+
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the Vercel project's production environment before building. Use the project's browser-safe Supabase key. Add the Vercel production URL to Supabase's allowed auth redirects. Deployments from GitHub build the frontend. They do not apply the SQL migrations. Apply any pending files from `supabase/migrations/` in order in the target Supabase project, then verify the owner can sign in and open each new module.

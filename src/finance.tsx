@@ -1,0 +1,199 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Plus, ReceiptText, Search } from 'lucide-react'
+import { type Access, errorMessage, rpc } from './access'
+import { Modal, Table } from './controls'
+import { money } from './trade-model'
+
+export type FinanceTab = 'payments' | 'expenses' | 'reports'
+type Section = 'receivables' | 'payables' | 'payments' | 'expenses'
+type Kind = 'customer_payment' | 'vendor_payment' | 'expense'
+type Balance = { id: string; number: string; party: string; total: number; paid: number; due: number }
+type Entry = {
+  id: string; entry_number: number; kind: Kind; amount: number; method: keyof typeof methods; booked_on: string
+  memo: string; category?: string; reversal_of?: string; reversed: boolean; party?: string; document?: string
+}
+type Editor = { kind: Kind; balance?: Balance; entry?: Entry }
+type Report = {
+  revenue: number; gst: number; receipts: number; vendor_payments: number; expense_payments: number
+  cash_net: number; noncash_net: number; cogs?: number; gross_profit?: number; operating_result?: number
+}
+const methods = { cash: 'Cash', upi: 'UPI', bank_transfer: 'Bank transfer', credit_card: 'Credit card', debit_card: 'Debit card' }
+const label = { receivables: 'Receivables', payables: 'Payables', payments: 'Payment history', expenses: 'Expenses' }
+const indianDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+
+export function FinanceWorkspace({ section, access }: { section: FinanceTab; access: Access }) {
+  if (section === 'reports') return <FinanceReport/>
+  return <FinanceDirectory key={section} section={section} access={access}/>
+}
+
+function FinanceDirectory({ section, access }: { section: 'payments' | 'expenses'; access: Access }) {
+  const isExpense = section === 'expenses'
+  const can = (permission: string) => access.permissions.includes(permission)
+  const managesPayments = can('payments.manage_payments')
+  const canViewPayments = can('payments.view')
+  const canViewExpenses = can('expenses.view')
+  const canAddExpense = can('expenses.create')
+  const canReverse = isExpense ? can('expenses.archive') : managesPayments
+  const [selected, setSelected] = useState<Section>(isExpense ? 'expenses' : 'receivables')
+  const canRead = selected === 'expenses' ? canViewExpenses
+    : selected === 'payments' ? canViewPayments : canViewPayments || managesPayments
+  const isBalance = selected === 'receivables' || selected === 'payables'
+  const [rows, setRows] = useState<Balance[] | Entry[]>()
+  const [page, setPage] = useState(0)
+  const [query, setQuery] = useState('')
+  const [revision, setRevision] = useState(0)
+  const [editor, setEditor] = useState<Editor>()
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    if (!canRead) return
+    let current = true
+    const timer = setTimeout(() => {
+      rpc<Balance[] | Entry[]>('erp_finance_directory', { section: selected, page_number: page, search_term: query })
+        .then(data => { if (current) { setRows(data); setError('') } })
+        .catch(err => { if (current) { setRows(undefined); setError(errorMessage(err)) } })
+    }, 160)
+    return () => { current = false; clearTimeout(timer) }
+  }, [selected, page, query, revision, canRead])
+
+  function switchTo(next: Section) {
+    if (selected === next) return
+    setRows(undefined)
+    setError('')
+    setPage(0)
+    setQuery('')
+    setSelected(next)
+  }
+
+  return <>
+    <div className="page-heading">
+      <div><h1>{isExpense ? 'Expenses' : 'Payments & accounts'}</h1>
+        <p>{isExpense ? 'Record operating expenses and review their payment history.' : 'Track customer balances, vendor balances, and payment activity.'}</p></div>
+      {isExpense && canAddExpense && <button className="primary" onClick={() => setEditor({ kind: 'expense' })}><Plus size={18}/> Record expense</button>}
+    </div>
+    {notice && <div className="notice" role="status">{notice}</div>}
+    {error && <div className="notice error" role="alert">{error}<button className="secondary" onClick={() => setRevision(value => value + 1)}>Retry</button></div>}
+    {!isExpense && <div className="finance-tabs" aria-label="Payment sections">
+      {(['receivables', 'payables', ...(canViewPayments ? ['payments'] : [])] as Section[]).map(key =>
+        <button key={key} className={selected === key ? 'primary' : 'secondary'} aria-pressed={selected === key} onClick={() => switchTo(key)}>{label[key]}</button>)}
+    </div>}
+    {canRead && <section className="panel">
+      <div className="panel-head"><h2>{label[selected]}</h2>
+        <label className="search"><Search size={18}/><input aria-label={'Search ' + label[selected].toLowerCase()} placeholder="Search…" value={query} onChange={event => { setQuery(event.target.value); setPage(0); setRows(undefined) }}/></label></div>
+      {selected === 'payables' && <p className="finance-hint">Vendor balances appear once the purchase is fully received.</p>}
+      {!rows && !error && <div className="empty" role="status">Loading records…</div>}
+      {rows && (isBalance ?
+        <Table headers={['Document', selected === 'receivables' ? 'Customer' : 'Vendor', 'Total', 'Paid', 'Balance due', 'Actions']} empty={!rows.length && 'No matching documents.'}>
+          {(rows as Balance[]).slice(0,25).map(row => <tr key={row.id}>
+            <td><strong>{row.number}</strong></td><td>{row.party}</td><td>{money.format(row.total)}</td><td>{money.format(row.paid)}</td>
+            <td><strong>{money.format(row.due)}</strong></td><td>{managesPayments && row.due > 0 ? <button className="quiet" onClick={() => setEditor({ kind: selected === 'receivables' ? 'customer_payment' : 'vendor_payment', balance: row })}>Record payment</button> :
+              row.due === 0 ? <span className="badge green">Settled</span> : '—'}</td></tr>)}
+        </Table> :
+        <Table headers={['Date', isExpense ? 'Category' : 'Document', 'Amount', 'Method', 'Memo', 'Actions']} empty={!rows.length && 'No matching entries.'}>
+          {(rows as Entry[]).slice(0,25).map(row => <tr key={row.id}>
+            <td>{row.booked_on}</td><td><strong>{row.category || row.document}</strong>{row.party && <small className="cell-meta">{row.party}</small>}</td>
+            <td>{money.format(row.amount)}{row.reversal_of && <small className="cell-meta">Reversal</small>}{row.reversed && <small className="cell-meta">Reversed</small>}</td>
+            <td>{methods[row.method]}</td><td className="address-cell">{row.memo || '—'}</td>
+            <td>{canReverse && !row.reversed && !row.reversal_of ? <button className="quiet danger" onClick={() => setEditor({ kind: row.kind, entry: row })}>Reverse</button> : '—'}</td></tr>)}
+        </Table>)}
+      {(page > 0 || (rows?.length ?? 0) > 25) && <div className="pager"><span>Page {page + 1}</span>
+        <button className="secondary" disabled={!page} onClick={() => { setRows(undefined); setPage(value => value - 1) }}>Previous</button>
+        <button className="secondary" disabled={(rows?.length ?? 0) <= 25} onClick={() => { setRows(undefined); setPage(value => value + 1) }}>Next</button></div>}
+    </section>}
+    {editor && <FinanceEditor editor={editor} close={() => setEditor(undefined)} done={message => {
+      setRevision(value => value + 1)
+      setEditor(undefined)
+      setNotice(message)
+    }}/>}
+  </>
+}
+
+function FinanceEditor({ editor, close, done }: { editor: Editor; close: () => void; done: (message: string) => void }) {
+  const expense = editor.kind === 'expense'
+  const reverse = Boolean(editor.entry)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const request = useRef<{ key: string; input: string } | null>(null)
+  const title = reverse ? 'Reverse entry' : expense ? 'Record expense' : 'Record payment'
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    const payload = { kind: editor.kind, ...Object.fromEntries(new FormData(event.currentTarget)),
+      ...(editor.entry && { entry_id: editor.entry.id }), ...(editor.balance && { document_id: editor.balance.id }) }
+    const input = JSON.stringify(payload)
+    if (request.current?.input !== input) request.current = { key: crypto.randomUUID(), input }
+    setBusy(true)
+    try {
+      await rpc('erp_finance_change', { operation: reverse ? 'finance.reverse' : 'finance.post', request_id: request.current.key, payload })
+      done(reverse ? 'Reversal recorded. The original entry is retained.' : expense ? 'Expense recorded.' : 'Payment recorded.')
+    } catch (err) { setError(errorMessage(err)) }
+    finally { setBusy(false) }
+  }
+
+  return <Modal title={title} close={close} busy={busy}>
+    <form onSubmit={save}>
+      <div className="modal-body">
+        {editor.balance && <div className="notice">{editor.balance.number} · {editor.balance.party} · {money.format(editor.balance.due)} due</div>}
+        {editor.entry && <div className="notice">This posts an offsetting entry of {money.format(editor.entry.amount)} and keeps the original in history.</div>}
+        <fieldset className="finance-fields" disabled={busy}>
+          {expense && !reverse && <label>Category<input name="category" maxLength={80} placeholder="e.g. Rent or utilities" required/></label>}
+          {!reverse && <div className="field-grid">
+            <label>Amount (₹)<input name="amount" type="number" min=".01" step=".01" max={editor.balance?.due ?? 9999999999} required/></label>
+            <label>Payment method<select name="method" defaultValue="" required><option value="" disabled>Select method</option>
+              {Object.entries(methods).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></label>
+          </div>}
+          <label>Booking date<input name="booked_on" type="date" min={editor.entry?.booked_on ?? '2000-01-01'} max={indianDate()} defaultValue={indianDate()} required/></label>
+          <label>{reverse ? 'Reason for reversal' : expense ? 'Description' : 'Reference or memo'}<textarea name="memo" maxLength={300} rows={3} required={reverse || expense}/></label>
+        </fieldset>
+        {error && <div className="notice error" role="alert">{error}</div>}
+      </div>
+      <div className="modal-footer"><button type="button" className="secondary" disabled={busy} onClick={close}>Cancel</button>
+        <button className={'primary' + (reverse ? ' destructive' : '')} disabled={busy}>{busy ? 'Saving…' : reverse ? 'Confirm reversal' : 'Save entry'}</button></div>
+    </form>
+  </Modal>
+}
+
+function FinanceReport() {
+  const today = indianDate()
+  const [from,setFrom] = useState(today.slice(0,8) + '01')
+  const [to,setTo] = useState(today)
+  const [period,setPeriod] = useState({ from, to })
+  const [report,setReport] = useState<Report>()
+  const [error,setError] = useState('')
+  useEffect(() => {
+    let current = true
+    rpc<Report>('erp_finance_report', { from_date: period.from, to_date: period.to })
+      .then(result => { if (current) { setReport(result); setError('') } })
+      .catch(err => { if (current) { setReport(undefined); setError(errorMessage(err)) } })
+    return () => { current = false }
+  }, [period])
+  const results = report ? [
+    ['Sales before GST',report.revenue], ['Sales GST',report.gst],
+    ...(report.cogs === undefined ? [] : [['Cost of goods sold',report.cogs], ['Gross profit',report.gross_profit!], ['Operating result',report.operating_result!]] as [string,number][]),
+  ] as [string,number][] : []
+  return <>
+    <div className="page-heading"><div><h1>Financial reports</h1><p>Review sales, costs, and payment activity by date.</p></div></div>
+    <form className="panel finance-filter" onSubmit={event => { event.preventDefault(); setError(''); setReport(undefined); setPeriod({ from, to }) }}>
+      <label>From<input type="date" value={from} onChange={event => setFrom(event.target.value)} required/></label>
+      <label>Through<input type="date" min={from} value={to} onChange={event => setTo(event.target.value)} required/></label>
+      <button className="primary">Apply dates</button>
+    </form>
+    {error && <div className="notice error" role="alert">{error}</div>}
+    {!report && !error && <div className="panel empty" role="status">Loading report…</div>}
+    {report && <>
+      <div className="stats finance-stats">{results.map(([title,value]) => <div className="stat" key={title}><div><p>{title}</p><strong>{money.format(value)}</strong></div><span className="feature-icon"><ReceiptText size={19}/></span></div>)}</div>
+      <section className="panel">
+        <div className="panel-head"><h2>Payment activity</h2><span className="hint">Indian Standard Time</span></div>
+        <Table headers={['Activity', 'Amount']} empty={false}>
+          {([
+            ['Customer receipts',report.receipts],['Vendor payments',report.vendor_payments],
+            ['Expense payments',report.expense_payments],['Net cash movement',report.cash_net],
+            ['Net non-cash movement',report.noncash_net],
+          ] as [string,number][]).map(([title,value]) => <tr key={title}><td>{title}</td><td>{money.format(value)}</td></tr>)}
+        </Table>
+      </section>
+    </>}
+  </>
+}

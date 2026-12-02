@@ -1,0 +1,431 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Boxes, Plus, Printer, Search, Trash2, Truck } from 'lucide-react'
+import { errorMessage, rpc, type Access } from './access'
+import {
+  type Category, type Contact, type DocumentRow, type DraftLine, type Invoice,
+  type Movements, type Product, type Purchase, type TradeTab, documentNumber,
+  formatDate, localGstName, money, previewTotals, quantities, stateName, states,
+} from './trade-model'
+import { Modal, Table } from './controls'
+
+const copy = {
+  inventory: { title: 'Inventory', description: 'Track materials, stock levels, and every receipt or sale.', add: 'Add product' },
+  customers: { title: 'Customers', description: 'Manage billing contacts for sales and invoices.', add: 'Add customer' },
+  vendors: { title: 'Vendors', description: 'Manage suppliers and their purchasing details.', add: 'Add vendor' },
+  purchases: { title: 'Purchases', description: 'Create purchase orders and record goods as they arrive.', add: 'New purchase' },
+  sales: { title: 'Sales & invoices', description: 'Build GST invoices and deduct stock when you post a sale.', add: 'New invoice' },
+}
+type Row = Product | Contact | DocumentRow
+type Directory = { rows: Row[]; categories?: Category[] }
+type Editor = { kind: 'category' | 'record'; row?: Row }
+type Submit = (operation: string, payload: object) => Promise<void>
+const PAGE_SIZE = 25
+
+export function TradeWorkspace({ section, access }: { section: TradeTab; access: Access }) {
+  const can = (action: string) => access.permissions.includes(section + '.' + action)
+  const canRead = can('view')
+  const [data, setData] = useState<Directory | null>(null)
+  const [query, setQuery] = useState('')
+  const [page, setPage] = useState(0)
+  const [revision, setRevision] = useState(0)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [editor, setEditor] = useState<Editor>()
+  const [detailId, setDetailId] = useState<string>()
+  const [busy, setBusy] = useState(false)
+  const request = useRef<{ key: string; input: string } | null>(null)
+  const labels = copy[section]
+  const isDocument = section === 'sales' || section === 'purchases'
+  const hasInventoryCost = access.permissions.includes('inventory.view_purchase_prices')
+  const hasPurchaseCost = access.permissions.includes('purchases.view_purchase_prices')
+
+  useEffect(() => {
+    if (!canRead) return
+    let current = true
+    const timer = setTimeout(() => {
+      rpc<Directory>('erp_trade_directory', { section, page_number: page, search_term: query }).then(value => {
+        if (current) { setData(value); setError('') }
+      }).catch(err => {
+        if (current) { setData(null); setError(errorMessage(err)) }
+      })
+    }, 175)
+    return () => { current = false; clearTimeout(timer) }
+  }, [canRead, page, query, revision, section])
+
+  async function submit(operation: string, payload: object) {
+    const input = JSON.stringify([operation, payload])
+    if (request.current?.input !== input) request.current = { key: crypto.randomUUID(), input }
+    setBusy(true)
+    try {
+      const { id } = await rpc<{ id: string }>('erp_trade_change', { operation, request_id: request.current.key, payload })
+      request.current = null
+      setEditor(undefined)
+      setRevision(value => value + 1)
+      setNotice({
+        'invoice.post': 'Invoice posted and stock deducted.',
+        'purchase.create': 'Purchase order saved. Receive the goods when they arrive.',
+        'purchase.receive': 'Goods received and stock updated.',
+      }[operation] || 'Record saved.')
+      if (canRead && (operation === 'invoice.post' || operation === 'purchase.create')) setDetailId(id)
+    } finally { setBusy(false) }
+  }
+
+  function showEditor(next: Editor) {
+    request.current = null
+    setNotice('')
+    setEditor(next)
+  }
+
+  const rows = data?.rows.slice(0, PAGE_SIZE) ?? []
+  const categories = data?.categories ?? []
+  const headers = section === 'inventory'
+    ? ['Product', 'Category', 'On hand', 'Status', 'Selling rate', ...(hasInventoryCost ? ['Avg. cost'] : []), 'Actions']
+    : isDocument
+    ? ['Document', section === 'sales' ? 'Customer' : 'Vendor', 'Date', 'Status', ...(section === 'sales' || hasPurchaseCost ? ['Total'] : []), 'Actions']
+    : ['Name', 'Phone', 'GSTIN', 'Address', 'Actions']
+
+  return <>
+    <div className="page-heading">
+      <div><h1>{labels.title}</h1><p>{labels.description}</p></div>
+      {can('create') && <div className="row-actions">
+        {section === 'inventory' && <button className="secondary" onClick={() => showEditor({ kind: 'category' })}>Add category</button>}
+        <button className="primary" onClick={() => showEditor({ kind: 'record' })}><Plus size={18}/>{labels.add}</button>
+      </div>}
+    </div>
+    {notice && <div className="notice" role="status">{notice}</div>}
+    {error && <div className="notice error" role="alert">{error}<button className="secondary" onClick={() => setRevision(value => value + 1)}>Retry</button></div>}
+    {canRead && <section className="panel">
+      <div className="panel-head"><h2>{section === 'sales' ? 'Invoice directory' : section === 'purchases' ? 'Purchase orders' : section === 'inventory' ? 'Product directory' : 'Contact directory'}</h2>
+        <label className="search"><Search size={18}/><input aria-label={'Search ' + labels.title.toLowerCase()} value={query} placeholder="Search…" onChange={event => { setQuery(event.target.value); setPage(0) }}/></label>
+      </div>
+      {!data && !error && <div className="empty" role="status">Loading records…</div>}
+      {data && <Table headers={headers} empty={!rows.length && (query ? 'No matching records.' : 'No records yet.')}>
+        {rows.map(row => {
+          if (section === 'inventory') {
+            const item = row as Product
+            const status = item.stock === 0 ? 'Out of stock' : item.stock <= item.low_stock ? 'Low stock' : 'In stock'
+            return <tr key={item.id}><td><strong>{item.name}</strong><small className="cell-meta">{item.sku}</small></td>
+              <td>{categories.find(category => category.id === item.category_id)?.name ?? '—'}</td>
+              <td>{quantities.format(item.stock)} {item.unit}</td><td><span className={'badge ' + (status === 'In stock' ? 'green' : status === 'Low stock' ? 'amber' : '')}>{status}</span></td>
+              <td>{money.format(item.sale_rate)}</td>{hasInventoryCost && <td>{item.average_cost === undefined ? '—' : money.format(item.average_cost)}</td>}
+              <td><div className="row-actions"><button className="quiet" onClick={() => setDetailId(item.id)}>History</button>
+                {can('edit') && <button className="quiet" onClick={() => showEditor({ kind: 'record', row })}>Edit</button>}</div></td></tr>
+          }
+          if (isDocument) {
+            const item = row as DocumentRow
+            return <tr key={item.id}><td><strong>{documentNumber(section,item.number)}</strong>{item.vendor_reference && <small className="cell-meta">{item.vendor_reference}</small>}</td>
+              <td>{item.party}</td><td>{formatDate(item.created_at)}</td><td><span className={'badge ' + (item.status === 'Received' || section === 'sales' ? 'green' : '')}>{item.status ?? 'Posted'}</span></td>
+              {(section === 'sales' || hasPurchaseCost) && <td>{item.total === undefined ? '—' : money.format(item.total)}</td>}
+              <td><button className="quiet" onClick={() => setDetailId(item.id)}>Open</button></td></tr>
+          }
+          const item = row as Contact
+          return <tr key={item.id}><td><strong>{item.name}</strong></td><td>{item.phone || '—'}</td><td>{item.gstin || '—'}</td><td className="address-cell">{item.address || '—'}</td>
+            <td>{can('edit') ? <button className="quiet" onClick={() => showEditor({ kind: 'record', row })}>Edit</button> : '—'}</td></tr>
+        })}
+      </Table>}
+      {(page > 0 || (data?.rows.length ?? 0) > PAGE_SIZE) && <div className="pager"><span>Page {page + 1}</span>
+        <button className="secondary" disabled={page === 0} onClick={() => { setData(null); setPage(value => value - 1) }}>Previous</button>
+        <button className="secondary" disabled={(data?.rows.length ?? 0) <= PAGE_SIZE} onClick={() => { setData(null); setPage(value => value + 1) }}>Next</button></div>}
+    </section>}
+    {editor && (isDocument ?
+      <DocumentEditor section={section} close={() => setEditor(undefined)} submit={submit} busy={busy}/> :
+      <RecordEditor section={section} editor={editor} categories={categories} close={() => setEditor(undefined)} submit={submit} busy={busy}/>)}
+    {canRead && detailId && (section === 'inventory' || isDocument) && <TradeDetail section={section} id={detailId} revision={revision}
+      close={() => setDetailId(undefined)} canReceive={can('approve')} canOpenStock={can('edit') && hasInventoryCost} canPrint={can('print')} busy={busy} submit={submit}/>}
+  </>
+}
+
+function RecordEditor({ section, editor, categories, close, submit, busy }: {
+  section: 'inventory' | 'customers' | 'vendors'; editor: Editor; categories: Category[]; close: () => void; submit: Submit; busy: boolean
+}) {
+  const isProduct = section === 'inventory' && editor.kind === 'record'
+  const isCategory = editor.kind === 'category'
+  const product = isProduct ? editor.row as Product | undefined : undefined
+  const contact = !isProduct && !isCategory ? editor.row as Contact | undefined : undefined
+  const [fractional,setFractional] = useState(product?.fractional ?? false)
+  const [error,setError] = useState('')
+  const fieldName = isCategory ? 'category' : isProduct ? 'product' : section === 'customers' ? 'customer' : 'vendor'
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    const fields = Object.fromEntries(new FormData(event.currentTarget))
+    const payload = { ...fields, ...(editor.row && { id: editor.row.id }), ...(isProduct && { fractional }) }
+    try { await submit(fieldName + (editor.row ? '.edit' : '.create'),payload) }
+    catch (err) { setError(errorMessage(err)) }
+  }
+  return <Modal title={(editor.row ? 'Edit ' : 'Add ') + fieldName} close={close} busy={busy}>
+    <form onSubmit={save}>
+      <div className="modal-body">
+        <label>Name<input name="name" required maxLength={isCategory ? 100 : 150} defaultValue={product?.name ?? contact?.name}/></label>
+        {isProduct && <>
+          <div className="field-grid"><label>SKU<input name="sku" required maxLength={40} defaultValue={product?.sku}/></label>
+            <label>Category<select name="category_id" defaultValue={product?.category_id ?? ''}><option value="">Uncategorised</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label></div>
+          <div className="field-grid"><label>Stock unit<input name="unit" required maxLength={40} placeholder="e.g. Bag or tonne" defaultValue={product?.unit}/></label>
+            <label>Low-stock threshold<input name="low_stock" type="number" min="0" required step={fractional ? '.001' : '1'} defaultValue={product?.low_stock ?? 0}/></label></div>
+          <label className="checkbox"><input type="checkbox" checked={fractional} onChange={event => setFractional(event.target.checked)}/> Allow fractional quantities</label>
+          <div className="field-grid"><label>Selling rate (₹)<input name="sale_rate" type="number" min="0" step=".01" required defaultValue={product?.sale_rate}/></label>
+            <label>GST rate (%)<input name="gst_rate" type="number" min="0" max="100" step=".01" required defaultValue={product?.gst_rate ?? 0}/></label></div>
+          <label>Maximum discount (%)<input name="max_discount" type="number" min="0" max="100" step=".01" required defaultValue={product?.max_discount ?? 0}/></label>
+        </>}
+        {!isProduct && !isCategory && <>
+          <label>Phone<input type="tel" name="phone" maxLength={50} defaultValue={contact?.phone}/></label>
+          <label>GSTIN <span className="optional">Optional</span><input name="gstin" maxLength={15} minLength={15} autoCapitalize="characters" defaultValue={contact?.gstin}/></label>
+          <label>Billing address<textarea name="address" maxLength={1000} rows={3} defaultValue={contact?.address}/></label>
+        </>}
+        {error && <div className="notice error" role="alert">{error}</div>}
+      </div>
+      <FormFooter busy={busy} close={close} label="Save record"/>
+    </form>
+  </Modal>
+}
+
+function FormFooter({ busy, close, label, disabled = false }: { busy: boolean; close: () => void; label: string; disabled?: boolean }) {
+  return <div className="modal-footer"><button type="button" className="secondary" disabled={busy} onClick={close}>Cancel</button>
+    <button className="primary" disabled={busy || disabled}>{busy ? 'Saving…' : label}</button></div>
+}
+
+function RecordPicker<T extends Contact | Product>({ section, choice, label, selected, onSelect, available }: {
+  section: 'sales' | 'purchases'; choice: 'products' | 'parties'; label: string;
+  selected?: T; onSelect: (record: T) => void; available?: (record: T) => boolean
+}) {
+  const [term,setTerm] = useState('')
+  const [records,setRecords] = useState<T[]>([])
+  const [open,setOpen] = useState(false)
+  const [error,setError] = useState('')
+  const [loading,setLoading] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    let current = true
+    const timer = setTimeout(() => {
+      setLoading(true)
+      rpc<T[]>('erp_trade_choices',{ section, choice, search_term: term }).then(value => {
+        if (current) { setRecords(value); setError('') }
+      }).catch(err => {
+        if (current) { setRecords([]); setError(errorMessage(err)) }
+      }).finally(() => { if (current) setLoading(false) })
+    },200)
+    return () => { current = false; clearTimeout(timer) }
+  },[section,choice,term,open])
+  const options = records.filter(row => !available || available(row))
+  return <div className="picker">
+    <label>{label}<input value={open ? term : selected?.name ?? ''} placeholder={'Search ' + label.toLowerCase()} onFocus={() => { if (!open) { setRecords([]); setLoading(true); setTerm(''); setOpen(true) } }}
+      onChange={event => { setRecords([]); setError(''); setLoading(true); setTerm(event.target.value) }} onKeyDown={event => {
+        if (event.key === 'Escape' && open) { event.stopPropagation(); event.preventDefault(); setOpen(false) }
+        if (event.key === 'Enter' && open) { event.preventDefault(); if (options.length === 1) { onSelect(options[0]); setOpen(false) } }
+      }}/></label>
+    {open && <div className="picker-results">
+      {error ? <p role="alert">{error}</p> : loading ? <p role="status">Searching…</p> : options.length ? options.map(row =>
+        <button key={row.id} type="button" onClick={() => { onSelect(row); setOpen(false) }}><strong>{row.name}</strong>{'sku' in row ? <small>{row.sku} · {quantities.format(row.stock)} {row.unit} on hand</small> : row.phone && <small>{row.phone}</small>}</button>) :
+        <p>No selectable records.</p>}
+      <button className="quiet" type="button" onClick={() => setOpen(false)}>Close search</button>
+    </div>}
+  </div>
+}
+
+const newLine = (): DraftLine => ({ key: crypto.randomUUID(), quantity: '1', rate: '', gst: '0', discount: '0' })
+
+function StateField({ label, value, change }: { label: string; value: string; change: (value: string) => void }) {
+  return <label>{label}<select value={value} onChange={event => change(event.target.value)} required><option value="">Select a state</option>
+    {states.map(([code,name]) => <option key={code} value={code}>{code} · {name}</option>)}</select></label>
+}
+
+function DocumentEditor({ section, close, submit, busy }: {
+  section: 'purchases' | 'sales'; close: () => void; submit: Submit; busy: boolean
+}) {
+  const sale = section === 'sales'
+  const [party,setParty] = useState<Contact>()
+  const [lines,setLines] = useState<DraftLine[]>(() => [newLine()])
+  const [reference,setReference] = useState('')
+  const [supplierState,setSupplierState] = useState('')
+  const [supplyState,setSupplyState] = useState('')
+  const [extra,setExtra] = useState('0')
+  const [extraGst,setExtraGst] = useState('0')
+  const [error,setError] = useState('')
+  const [review,setReview] = useState(false)
+  const sameState = supplierState === supplyState
+  const totals = previewTotals(lines,sale,extra,extraGst,sameState)
+  const canSave = Boolean(party && lines.every(line => line.product) && totals)
+  function patch(key: string, update: Partial<DraftLine>) {
+    setLines(previous => previous.map(line => line.key === key ? { ...line,...update } : line))
+  }
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    if (!party || !canSave) return
+    if (sale && !review) { setReview(true); return }
+    const payload = {
+      party_id: party.id,
+      ...(sale ? { supplier_state: supplierState, supply_state: supplyState, charges:extra || '0', charge_gst_rate:extraGst || '0' } :
+        { reference, freight:extra || '0', loading:extraGst || '0' }),
+      lines: lines.map(line => ({
+        product_id:line.product!.id, quantity:line.quantity, ...(sale ?
+          { discount:line.discount || '0', expected_rate:line.product!.sale_rate, expected_gst_rate:line.product!.gst_rate } :
+          { rate:line.rate, gst_rate:line.gst }),
+      })),
+    }
+    try { await submit(sale ? 'invoice.post' : 'purchase.create',payload) }
+    catch(err) { setError(errorMessage(err)); setReview(false) }
+  }
+  return <Modal title={sale ? review ? 'Review invoice' : 'New invoice' : 'New purchase order'} close={close} busy={busy} wide>
+    <form onSubmit={save}>
+      <div className="modal-body">
+        {review ? <div className="notice">Posting this invoice for {party?.name} will deduct its quantities from stock.</div> :
+          <>
+            <div className="field-grid">
+              <RecordPicker<Contact> section={section} choice="parties" label={sale ? 'Customer' : 'Vendor'} selected={party} onSelect={record => {
+                setParty(record)
+                if (sale && states.some(([code]) => code === record.gstin.slice(0,2))) setSupplyState(record.gstin.slice(0,2))
+              }}/>
+              {!sale && <label>Vendor invoice reference<input value={reference} onChange={event => setReference(event.target.value)} maxLength={120}/></label>}
+            </div>
+            {sale && <div className="field-grid"><StateField label="Supplier state" value={supplierState} change={setSupplierState}/>
+              <StateField label="Place of supply" value={supplyState} change={setSupplyState}/></div>}
+          </>}
+        <div className="document-lines">
+          {lines.map((line,index) => <fieldset key={line.key} className="document-line">
+            <legend>{review ? line.product?.name : 'Item ' + (index + 1)}</legend>
+            {review ? <p>{quantities.format(Number(line.quantity))} {line.product?.unit} × {money.format(line.product?.sale_rate ?? 0)} · {line.product?.gst_rate}% GST{Number(line.discount) > 0 ? ' · ' + line.discount + '% discount' : ''}</p> :
+              <>
+                <div className="line-picker"><RecordPicker<Product> section={section} choice="products" label="Product" selected={line.product}
+                  available={record => !lines.some(other => other.key !== line.key && other.product?.id === record.id)}
+                  onSelect={product => patch(line.key,{ product, gst:String(product.gst_rate), discount:'0' })}/>
+                  {lines.length > 1 && <button type="button" className="icon-button danger" aria-label={'Remove item ' + (index + 1)} onClick={() => setLines(lines.filter(other => other.key !== line.key))}><Trash2 size={17}/></button>}
+                </div>
+                <div className="field-grid line-fields">
+                  <label>Quantity{line.product && ' (' + line.product.unit + ')'}<input type="number" required
+                    min={line.product?.fractional ? '.001' : '1'} step={line.product?.fractional ? '.001' : '1'}
+                    max={sale && line.product ? line.product.stock : undefined} value={line.quantity}
+                    onChange={event => patch(line.key,{ quantity:event.target.value })}/></label>
+                  {sale ? <>
+                    <div className="read-value"><span>Selling rate</span><strong>{line.product ? money.format(line.product.sale_rate) : '—'}</strong></div>
+                    <label>Discount (%)<input type="number" min="0" max={line.product?.max_discount ?? 0} step=".01" value={line.discount} onChange={event => patch(line.key,{ discount:event.target.value })}/></label>
+                    <div className="read-value"><span>GST rate</span><strong>{line.product ? line.product.gst_rate + '%' : '—'}</strong></div>
+                  </> : <>
+                    <label>Cost per unit (₹)<input type="number" min="0" step=".01" required value={line.rate} onChange={event => patch(line.key,{ rate:event.target.value })}/></label>
+                    <label>GST rate (%)<input type="number" min="0" max="100" step=".01" required value={line.gst} onChange={event => patch(line.key,{ gst:event.target.value })}/></label>
+                  </>}
+                </div>
+              </>}
+            </fieldset>)}
+        </div>
+        {!review && <>
+          <div><button type="button" className="secondary" disabled={lines.length >= 100} onClick={() => setLines([...lines,newLine()])}><Plus size={17}/> Add item</button></div>
+          <div className="field-grid"><label>{sale ? 'Additional charges (₹)' : 'Freight (₹)'}<input type="number" min="0" step=".01" value={extra} onChange={event => setExtra(event.target.value)}/></label>
+            <label>{sale ? 'GST on charges (%)' : 'Loading (₹)'}<input type="number" min="0" max={sale ? '100' : undefined} step=".01" value={extraGst} onChange={event => setExtraGst(event.target.value)}/></label></div>
+        </>}
+        {totals && <Totals {...totals} split={sale && sameState} localTaxName={localGstName(supplierState)} sale={sale}/>}
+        {error && <div className="notice error" role="alert">{error}</div>}
+      </div>
+      {review ? <div className="modal-footer"><button type="button" className="secondary" disabled={busy} onClick={() => setReview(false)}>Back to editing</button>
+        <button className="primary" disabled={busy}>{busy ? 'Posting…' : 'Post invoice'}</button></div> :
+        <FormFooter busy={busy} close={close} disabled={!canSave} label={sale ? 'Review invoice' : 'Save purchase order'}/>}
+    </form>
+  </Modal>
+}
+
+type Summary = { taxable: number; charges: number; discount?: number; cgst: number; sgst: number; igst: number; total: number; split: boolean; sale: boolean; localTaxName?: string }
+function Totals({ taxable,charges,discount,cgst,sgst,igst,total,split,sale,localTaxName }: Summary) {
+  const gst = cgst + sgst + igst
+  return <dl className="totals">
+    <div><dt>{sale ? 'Taxable items' : 'Subtotal'}</dt><dd>{money.format(taxable)}</dd></div>
+    {Boolean(discount) && <div><dt>Discount applied</dt><dd>{money.format(discount!)}</dd></div>}
+    <div><dt>{sale ? 'Additional charges' : 'Freight and loading'}</dt><dd>{money.format(charges)}</dd></div>
+    {sale && <div><dt>{split ? 'CGST / ' + (localTaxName || 'SGST') : 'IGST'}</dt><dd>{split ? money.format(cgst) + ' / ' + money.format(sgst) : money.format(igst)}</dd></div>}
+    <div className="gst-total"><dt>GST</dt><dd>{money.format(gst)}</dd></div>
+    <div className="grand-total"><dt>Grand total</dt><dd>{money.format(total)}</dd></div>
+  </dl>
+}
+
+function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrint,busy,submit }: {
+  section: 'inventory' | 'purchases' | 'sales'; id: string; revision: number; close: () => void
+  canReceive: boolean; canOpenStock: boolean; canPrint: boolean; busy: boolean; submit: Submit
+}) {
+  const [data,setData] = useState<Movements | Purchase | Invoice>()
+  const [error,setError] = useState('')
+  const [receive,setReceive] = useState(false)
+  const [opening,setOpening] = useState(false)
+  const [receiving,setReceiving] = useState<Record<string,string>>({})
+  useEffect(() => {
+    let current = true
+    rpc<Movements | Purchase | Invoice>('erp_trade_detail',{ section,record_id:id }).then(record => {
+      if (current) { setData(record); setError('') }
+    }).catch(err => { if (current) setError(errorMessage(err)) })
+    return () => { current = false }
+  },[section,id,revision])
+
+  async function saveReceipt(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    if (opening) {
+      const fields = Object.fromEntries(new FormData(event.currentTarget))
+      try { await submit('stock.opening',{ id,...fields }); setOpening(false) }
+      catch(err) { setError(errorMessage(err)) }
+      return
+    }
+    if (!receive) return
+    const lines = Object.entries(receiving).filter(([,quantity]) => Number(quantity) > 0).map(([line_id,quantity]) => ({ line_id,quantity }))
+    if (!lines.length) { setError('Enter a received quantity for at least one line.'); return }
+    try { await submit('purchase.receive',{ id,lines }); setReceive(false); setReceiving({}) }
+    catch(err) { setError(errorMessage(err)) }
+  }
+
+  let body: ReactNode = <p role="status">Loading record…</p>
+  let footer: ReactNode = <button type="button" className="secondary" onClick={close}>Close</button>
+  if (data && section === 'inventory') {
+    const item = data as Movements
+    body = <><div className="detail-header"><span className="feature-icon"><Boxes size={22}/></span><div><h2>{item.name}</h2><p>{quantities.format(item.stock)} {item.unit} on hand</p></div></div>
+      <Table headers={['Date','Movement','Quantity']} empty={!item.lines.length && 'No stock movements recorded.'}>
+        {item.lines.map(line => <tr key={line.id}><td>{formatDate(line.created_at)}</td><td>{line.source === 'opening' ? 'Opening stock' : line.source === 'receipt' ? 'Purchase receipt' : 'Sale'}</td>
+          <td>{line.quantity > 0 ? '+' : ''}{quantities.format(line.quantity)} {item.unit}</td></tr>)}
+      </Table>
+      {opening && <div className="field-grid"><label>Opening quantity ({item.unit})<input required name="quantity" type="number" min={item.fractional ? '.001' : '1'} step={item.fractional ? '.001' : '1'}/></label>
+        <label>Opening cost per unit (₹)<input required name="rate" type="number" min="0" step=".01"/></label></div>}</>
+    if (opening) footer = <><button type="button" className="secondary" disabled={busy} onClick={() => { setOpening(false); setError('') }}>Cancel</button>
+      <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Confirm opening stock'}</button></>
+    else if (canOpenStock && !item.lines.length) footer = <>{footer}<button type="button" className="primary" onClick={() => setOpening(true)}>Record opening stock</button></>
+  } else if (data && section === 'purchases') {
+    const order = data as Purchase
+    body = <><div className="detail-header"><span className="feature-icon"><Truck size={22}/></span><div><h2>{documentNumber(section,order.number)}</h2><p>{order.party} · {order.status}</p>{order.vendor_reference && <p>Vendor reference {order.vendor_reference}</p>}</div></div>
+      <Table headers={['Product','Ordered','Received',...(order.total !== undefined ? ['Rate','GST'] : []),...(receive ? ['Receive now'] : [])]} empty={false}>
+        {order.lines.map(line => {
+          const outstanding = (Math.round(line.quantity * 1000) - Math.round(line.received * 1000)) / 1000
+          return <tr key={line.id}><td>{line.name}</td><td>{quantities.format(line.quantity)} {line.unit}</td><td>{quantities.format(line.received)} {line.unit}</td>
+            {order.total !== undefined && <><td>{money.format(line.rate ?? 0)}</td><td>{money.format(line.tax ?? 0)}</td></>}
+            {receive && <td>{outstanding > 0 ? <input aria-label={'Receive ' + line.name} type="number" min="0" max={outstanding}
+              step={line.fractional ? '.001' : '1'} placeholder={'Up to ' + outstanding} value={receiving[line.id] ?? ''}
+              onChange={event => setReceiving({ ...receiving,[line.id]:event.target.value })}/> : 'Complete'}</td>}
+          </tr>
+        })}
+      </Table>
+      {order.total !== undefined && <Totals taxable={order.subtotal ?? 0} charges={(order.freight ?? 0) + (order.loading ?? 0)}
+        cgst={0} sgst={0} igst={order.gst ?? 0} total={order.total} split={false} sale={false}/>}</>
+    if (receive) footer = <><button type="button" className="secondary" disabled={busy} onClick={() => { setReceive(false); setReceiving({}); setError('') }}>Cancel receipt</button>
+      <button className="primary" disabled={busy}>{busy ? 'Receiving…' : 'Confirm receipt'}</button></>
+    else if (canReceive && order.status !== 'Received') footer = <>{footer}<button type="button" className="primary" onClick={() => setReceive(true)}><Truck size={18}/> Receive goods</button></>
+  } else if (data && section === 'sales') {
+    const invoice = data as Invoice
+    body = <article className="invoice-print">
+      <div className="invoice-heading"><div><p>SR Build Tech</p><h2>Invoice {documentNumber(section,invoice.number)}</h2></div><div>{formatDate(invoice.created_at)}</div></div>
+      <div className="invoice-parties"><div><p>Bill to</p><strong>{invoice.party}</strong>
+        {invoice.customer_snapshot.address && <p>{invoice.customer_snapshot.address}</p>}{invoice.customer_snapshot.phone && <p>{invoice.customer_snapshot.phone}</p>}
+        {invoice.customer_snapshot.gstin && <p>GSTIN {invoice.customer_snapshot.gstin}</p>}</div>
+        <div><p>Supplier state</p><strong>{stateName(invoice.supplier_state)}</strong><p>Place of supply</p><strong>{stateName(invoice.supply_state)}</strong></div></div>
+      <Table headers={['Item','Qty','Rate','Discount','Taxable','GST','Line total']} empty={false}>
+        {invoice.lines.map(line => <tr key={line.id}><td>{line.product_name}</td><td>{quantities.format(line.quantity)} {line.unit}</td><td>{money.format(line.rate)}</td>
+          <td>{money.format(line.discount)}</td><td>{money.format(line.taxable_amount)}</td><td>{line.gst_rate}%</td>
+          <td>{money.format(line.taxable_amount+line.cgst+line.sgst+line.igst)}</td></tr>)}
+      </Table>
+      <Totals taxable={invoice.taxable_amount} charges={invoice.charges} discount={invoice.discount}
+        cgst={invoice.cgst} sgst={invoice.sgst} igst={invoice.igst} total={invoice.total} split={invoice.supplier_state === invoice.supply_state} localTaxName={localGstName(invoice.supplier_state)} sale/>
+    </article>
+    if (canPrint) footer = <>{footer}<button type="button" className="primary" onClick={() => window.print()}><Printer size={18}/> Print invoice</button></>
+  }
+
+  return <Modal title={section === 'inventory' ? 'Stock history' : section === 'purchases' ? 'Purchase order' : 'Posted invoice'} close={close} busy={busy} wide>
+    <form onSubmit={saveReceipt}>
+      <div className="modal-body">{error && <div className="notice error" role="alert">{error}</div>}{(!error || data) && body}</div>
+      <div className="modal-footer">{footer}</div>
+    </form>
+  </Modal>
+}

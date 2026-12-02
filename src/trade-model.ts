@@ -1,0 +1,77 @@
+export type TradeTab = 'inventory' | 'customers' | 'vendors' | 'purchases' | 'sales'
+export type Product = {
+  id: string; name: string; sku: string; category_id?: string; unit: string; fractional: boolean
+  stock: number; low_stock: number; sale_rate: number; gst_rate: number; max_discount: number; average_cost?: number
+}
+export type Contact = { id: string; name: string; phone: string; address?: string; gstin: string }
+export type Category = { id: string; name: string }
+export type DocumentRow = { id: string; number: number; party: string; created_at: string; status?: string; vendor_reference?: string; total?: number }
+export type PurchaseLine = { id: string; name: string; unit: string; fractional: boolean; quantity: number; received: number; rate?: number; gst_rate?: number; tax?: number; taxable_amount?: number }
+export type InvoiceLine = { id: string; product_name: string; unit: string; quantity: number; rate: number; discount: number; taxable_amount: number; gst_rate: number; cgst: number; sgst: number; igst: number }
+export type Purchase = DocumentRow & { subtotal?: number; gst?: number; freight?: number; loading?: number; lines: PurchaseLine[] }
+export type Invoice = DocumentRow & { customer_snapshot: Contact; supplier_state: string; supply_state: string; taxable_amount: number; discount: number; charges: number; cgst: number; sgst: number; igst: number; total: number; lines: InvoiceLine[] }
+export type Movements = { name: string; unit: string; stock: number; fractional: boolean; lines: { id: number; source: string; quantity: number; created_at: string }[] }
+export type DraftLine = { key: string; product?: Product; quantity: string; rate: string; gst: string; discount: string }
+
+export const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })
+export const quantities = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 })
+export const formatDate = (value: string) => new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+export function documentNumber(section: 'purchases' | 'sales', value: number) {
+  return (section === 'sales' ? 'INV-' : 'PO-') + String(value).padStart(5, '0')
+}
+
+export const states: [string,string][] = [
+  ['01','Jammu and Kashmir'],['02','Himachal Pradesh'],['03','Punjab'],['04','Chandigarh'],
+  ['05','Uttarakhand'],['06','Haryana'],['07','Delhi'],['08','Rajasthan'],['09','Uttar Pradesh'],
+  ['10','Bihar'],['11','Sikkim'],['12','Arunachal Pradesh'],['13','Nagaland'],['14','Manipur'],
+  ['15','Mizoram'],['16','Tripura'],['17','Meghalaya'],['18','Assam'],['19','West Bengal'],
+  ['20','Jharkhand'],['21','Odisha'],['22','Chhattisgarh'],['23','Madhya Pradesh'],['24','Gujarat'],
+  ['26','Dadra and Nagar Haveli and Daman and Diu'],['27','Maharashtra'],['29','Karnataka'],
+  ['30','Goa'],['31','Lakshadweep'],['32','Kerala'],['33','Tamil Nadu'],['34','Puducherry'],
+  ['35','Andaman and Nicobar Islands'],['36','Telangana'],['37','Andhra Pradesh'],['38','Ladakh'],
+]
+const stateNames = new Map(states)
+export const localGstName = (state: string) => ['04','26','31','35','38'].includes(state) ? 'UTGST' : 'SGST'
+export const stateName = (code: string) => stateNames.get(code) ?? code
+
+function scaled(value: string | number, places: number) {
+  const raw = String(value || '0')
+  if (!/^[0-9]+(?:\.[0-9]+)?$/.test(raw)) throw new Error('Invalid number')
+  const [whole, fraction = ''] = raw.split('.')
+  if (fraction.length > places) throw new Error('Invalid precision')
+  return BigInt(whole + fraction.padEnd(places, '0'))
+}
+function roundRatio(numerator: bigint, denominator: bigint) {
+  return (numerator + denominator / 2n) / denominator
+}
+export function previewTotals(lines: DraftLine[], sale: boolean, extra: string, extraGst: string, sameState: boolean) {
+  const totals = { taxable: 0n, discount: 0n, cgst: 0n, sgst: 0n, igst: 0n, charges: 0n }
+  function addGst(base: bigint, rate: bigint) {
+    const split = sale && sameState
+    const component = roundRatio(base * rate, split ? 20000n : 10000n)
+    if (split) {
+      totals.cgst += component
+      totals.sgst += component
+    } else totals.igst += component
+  }
+  try {
+    for (const line of lines) {
+      if (!line.product) continue
+      const quantity = scaled(line.quantity, 3)
+      const base = roundRatio(quantity * scaled(sale ? line.product.sale_rate : line.rate, 2), 1000n)
+      const discount = sale ? roundRatio(base * scaled(line.discount, 2), 10000n) : 0n
+      if (discount > base) return null
+      totals.discount += discount
+      totals.taxable += base - discount
+      addGst(base - discount, scaled(sale ? line.product.gst_rate : line.gst, 2))
+    }
+    totals.charges = scaled(extra, 2) + (sale ? 0n : scaled(extraGst, 2))
+    if (sale) addGst(totals.charges, scaled(extraGst, 2))
+    const { taxable, discount, cgst, sgst, igst, charges } = totals
+    return {
+      taxable: Number(taxable) / 100, discount: Number(discount) / 100, charges: Number(charges) / 100,
+      cgst: Number(cgst) / 100, sgst: Number(sgst) / 100, igst: Number(igst) / 100,
+      total: Number(taxable + charges + cgst + sgst + igst) / 100,
+    }
+  } catch { return null }
+}

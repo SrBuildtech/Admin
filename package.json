@@ -1,0 +1,8 @@
+{
+  "name": "sr-build-tech",
+  "private": true,
+  "type": "module",
+  "scripts": {"dev":"vite","build":"tsc --noEmit && vite build","test":"node --test tests/*.test.mjs"},
+  "dependencies": {"@supabase/supabase-js":"^2","lucide-react":"^0.577","react":"^19","react-dom":"^19"},
+  "devDependencies": {"@electric-sql/pglite":"^0.3","@types/react":"^19","@types/react-dom":"^19","typescript":"^5.9","vite":"^7"}
+}
