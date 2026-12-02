@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw } from 'lucide-react'
+import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark } from 'lucide-react'
 import { errorMessage, permissionGroups, rpc, type Access, type Assignment, type Directory, type Member, type Role } from './access'
 
 import { Modal, Table } from './controls'
@@ -12,19 +12,20 @@ import { Dashboard } from './dashboard'
 import { Exchange } from './exchange'
 import { BillingSettings } from './billing'
 import { ReturnsWorkspace } from './returns'
+import { Treasury } from './treasury'
 
 export function Brand() {
   return <div className="brand"><span className="brand-icon"><Building2 size={23}/></span><span>SR Build Tech<small>Business portal</small></span></div>
 }
 
 type AccessTab = 'members' | 'roles' | 'audit'
-type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab | FulfilTab | 'dashboard' | 'excel' | 'settings' | 'returns' | 'supplier_returns'
+type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab | FulfilTab | 'dashboard' | 'excel' | 'settings' | 'returns' | 'supplier_returns' | 'treasury'
 type Editor = { type: 'invite' } | { type: 'member'; member: Member } | { type: 'role'; role?: Role }
 type Confirmation = { title: string; body: string; operation: string; id: string }
 type InvitationLink = { email: string; url: string }
 
 const titles = { members: 'Members', roles: 'Roles', audit: 'Activity', inventory: 'Inventory',
-  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates', staff: 'HR & staff', delivery: 'Delivery', warehouse: 'Warehouses', dashboard: 'Dashboard', excel: 'Import & export', settings: 'Invoice settings', returns: 'Returns & credits', supplier_returns: 'Supplier returns' }
+  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates', staff: 'HR & staff', delivery: 'Delivery', warehouse: 'Warehouses', dashboard: 'Dashboard', excel: 'Import & export', settings: 'Invoice settings', returns: 'Returns & credits', supplier_returns: 'Supplier returns', treasury: 'Cash & bank' }
 const tradeTabs = [
   { key: 'inventory' as const, icon: Boxes },
   { key: 'sales' as const, icon: FileText },
@@ -85,7 +86,8 @@ export function Workspace({ access, signOut, busy, accountError }: {
     ...(can('sales.view')?[{key:'returns' as const,icon:RotateCcw}]:[]),
     ...(can('purchases.view')?[{key:'supplier_returns' as const,icon:RotateCcw}]:[]),
   ]
-  const allTabs = [...returnTabs,...overviewTabs,...tabs, ...businessTabs, ...accountsTabs, ...workflowTabs, ...teamTabs]
+  const treasuryTabs = can('payments.view') || can('payments.manage_payments') ? [{key:'treasury' as const,icon:Landmark}] : []
+  const allTabs = [...treasuryTabs,...returnTabs,...overviewTabs,...tabs, ...businessTabs, ...accountsTabs, ...workflowTabs, ...teamTabs]
   const [returnInvoice,setReturnInvoice]=useState<DocumentRow>()
   const [reorderProduct,setReorderProduct] = useState<Product>()
   const [selected, setSelected] = useState<Tab>(() => (can('dashboard.view') ? 'dashboard' : undefined) ?? tabs[0]?.key ?? businessTabs[0]?.key ?? accountsTabs[0]?.key ?? workflowTabs[0]?.key ?? teamTabs[0]?.key ?? 'members')
@@ -94,7 +96,7 @@ export function Workspace({ access, signOut, busy, accountError }: {
   const operations = isOperationsTab(tab) ? tab : undefined
   const fulfil = isFulfilTab(tab) ? tab : undefined
   const [paymentSection,setPaymentSection] = useState<'receivables'|'payables'>('receivables')
-  const trade = tab && tab!=='dashboard' && tab!=='excel' && tab!=='settings' && tab!=='returns' && tab!=='supplier_returns' && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) && !isFulfilTab(tab) ? tab : undefined
+  const trade = tab && tab!=='dashboard' && tab!=='excel' && tab!=='settings' && tab!=='returns' && tab!=='supplier_returns' && tab!=='treasury' && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) && !isFulfilTab(tab) ? tab : undefined
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [query, setQuery] = useState('')
@@ -179,9 +181,9 @@ export function Workspace({ access, signOut, busy, accountError }: {
         {[...workflowTabs,...returnTabs].map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
           aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => {if(key==='returns' || key==='supplier_returns')setReturnInvoice(undefined);select(key)}}><Icon size={19}/><span>{titles[key]}</span></button>)}
       </nav>}
-      {accountsTabs.length > 0 && <nav aria-label="Finance">
+      {(accountsTabs.length > 0 || treasuryTabs.length > 0) && <nav aria-label="Finance">
         <div className="nav-heading">Finance</div>
-        {accountsTabs.map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
+        {[...accountsTabs,...treasuryTabs].map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
           aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => select(key)}><Icon size={19}/><span>{titles[key]}</span></button>)}
       </nav>}
       {teamTabs.length > 0 && <nav aria-label="Staff and logistics">
@@ -199,12 +201,12 @@ export function Workspace({ access, signOut, busy, accountError }: {
       <header className="topbar">
         <button className="icon-button desktop-toggle" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(!collapsed)}><Menu size={19}/></button>
         <button className="icon-button mobile-toggle" aria-label="Open navigation" onClick={() => setMobileOpen(!mobileOpen)}><Menu size={19}/></button>
-        <span className="breadcrumb">{finance ? 'Finance' : fulfil ? 'Staff & logistics' : trade || operations ? 'Operations' : tab ? 'Access management' : 'Workspace'}</span>
+        <span className="breadcrumb">{finance || tab==='treasury' ? 'Finance' : fulfil ? 'Staff & logistics' : trade || operations ? 'Operations' : tab ? 'Access management' : 'Workspace'}</span>
         <div className="account"><span className="avatar">{access.email.slice(0, 2).toUpperCase()}</span><span className="account-details">{access.email}<small>{access.role}</small></span>
           <button className="icon-button" title="Sign out" aria-label="Sign out" disabled={busy} onClick={signOut}><LogOut size={18}/></button></div>
       </header>
       <main className="content">
-        {tab==='returns' || tab==='supplier_returns' ? <ReturnsWorkspace key={tab+(returnInvoice?.id ?? 'directory')}
+        {tab==='treasury' ? <Treasury access={access}/> : tab==='returns' || tab==='supplier_returns' ? <ReturnsWorkspace key={tab+(returnInvoice?.id ?? 'directory')}
           supplier={tab==='supplier_returns'} initialDocument={returnInvoice} access={access}/> : tab==='dashboard' ? <Dashboard navigate={(destination,kind)=>{
           if(destination==='payments')setPaymentSection(kind==='payables'?'payables':'receivables')
           select(destination)
@@ -286,6 +288,9 @@ function auditLabel(action: string) {
     'staff.link': 'Staff portal link updated', 'attendance.save': 'Attendance recorded', 'leave.create': 'Leave requested',
     'leave.decide': 'Leave decision recorded', 'payroll.create': 'Staff payment recorded',
     'delivery.create': 'Delivery scheduled', 'delivery.update': 'Delivery updated', 'delivery.cancel': 'Delivery cancelled',
+    'treasury.account': 'Cash or bank account added', 'treasury.assign': 'Cash or bank movement assigned',
+    'treasury.transfer': 'Internal transfer recorded', 'treasury.transfer_reverse': 'Internal transfer reversed',
+    'treasury.reconcile': 'Account reconciled', 'treasury.reopen': 'Account reconciliation reopened',
     'return.reverse': 'Return reversal posted', 'purchase.return': 'Supplier return posted', 'sales.return': 'Credit note posted', 'billing.profile': 'Invoice settings updated', 'excel.import': 'Excel import saved', 'payment.due_date': 'Payment due date updated',
     'finance.post': 'Finance entry posted', 'finance.reverse': 'Finance entry reversed',
     'purchase.create': 'Purchase ordered', 'purchase.receive': 'Goods received', 'invoice.post': 'Invoice posted',

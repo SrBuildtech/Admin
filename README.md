@@ -135,3 +135,13 @@ Open the posted customer credit note or supplier return and choose **Reverse**. 
 The portal appends an **RR** record, marks the original note reversed, and keeps the audit history. It offsets the credit, stock movement, and any refund on the reversal date. For customer restock reversals, stock leaves at the current weighted-average cost. For supplier reversals, stock is restored at the cost recorded when it left. Amounts already booked in prior reporting periods retain their original dates.
 
 If the original note recorded a refund, enter the method and reference for the actual refund offset. For a customer refund this is money recovered from the customer. For a supplier refund this is money paid back to the supplier. The ERP records these movements without sending or collecting funds. Reversals use the usual approval, inventory, and payment permissions. Apply the return reversals migration after the supplier returns migration before production use.
+
+## Phase 12 cash and bank reconciliation
+
+Open **Cash & bank**. Add an account with the balance immediately before the first day you intend to track. The opening balance is an account starting point and is excluded from sales and expenses. In **Unassigned movements**, link the existing payments, expenses, and refunds to their accounts. Use cash accounts for cash and bank accounts for UPI, card, or bank transfers. A payment and its reversal share an account. Refunds and refund offsets are assigned separately because their actual payment methods can differ.
+
+Use **Record transfer** for completed cash deposits, withdrawals, and transfers between tracked accounts. The transfer debits one and credits the other without affecting sales or expenses. If a transfer is entered in error, use **Reverse transfer** to record the offset. Account balances reflect assigned movements and recorded transfers. Bank feeds and automatic bank or UPI payments are outside this phase.
+
+Open an account and choose **Reconcile account** to compare its balance through a date with a bank statement or a physical cash count. Matching balances close the period. Reopen the most recent closed period with a reason before correcting its movements. Reopening preserves the original reconciliation record. The read permission is Payments View and changes require Manage payments.
+
+Apply the treasury migration after return reversals. Existing payments and refunds stay unassigned until staff link them to their actual accounts.
