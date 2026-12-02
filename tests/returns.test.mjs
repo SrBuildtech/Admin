@@ -57,7 +57,9 @@ before(async () => {
   await change('stock.opening',{id:product,quantity:'20',rate:'50'})
   await db.exec('reset role')
   await db.exec(await readFile(new URL('../supabase/migrations/20261203000700_invoice_profile.sql',import.meta.url),'utf8'))
-  await db.exec(await readFile(new URL('../supabase/migrations/20261203000800_returns.sql',import.meta.url),'utf8'))
+  for (const file of ['20261203000800_returns.sql','20261203000900_supplier_returns.sql']) {
+    await db.exec(await readFile(new URL('../supabase/migrations/' + file,import.meta.url),'utf8'))
+  }
   await as(owner)
 })
 after(() => db.close())
@@ -112,8 +114,8 @@ test('partial return restocks at original cost, credits GST and records only the
   assert.equal(cash.amount,-82)
   assert.equal(cash.document,'CN-00001')
   assert.deepEqual(await report(),{revenue:100,gst:18,receipts:118,vendor_payments:0,expense_payments:0,
-    cash_net:118,noncash_net:0,cogs:50,gross_profit:50,operating_result:50})
-  await assert.rejects(finance('finance.reverse',{kind:'customer_payment',entry_id:payment.id,memo:'Mistake'}),/matching customer receipt/)
+    cash_net:118,noncash_net:0,cogs:50,gross_profit:50,supplier_return_variance:0,operating_result:50})
+  await assert.rejects(finance('finance.reverse',{kind:'customer_payment',entry_id:payment.id,memo:'Mistake'}),/matching payment/)
 })
 
 test('remaining quantity caps deliveries and credits, and damaged returns do not restore inventory',async()=>{

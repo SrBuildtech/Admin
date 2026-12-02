@@ -15,7 +15,7 @@ type Entry = {
 type Editor = { kind: Kind; balance?: Balance; entry?: Entry }
 type Report = {
   revenue: number; gst: number; receipts: number; vendor_payments: number; expense_payments: number
-  cash_net: number; noncash_net: number; cogs?: number; gross_profit?: number; operating_result?: number
+  cash_net: number; noncash_net: number; supplier_return_variance?:number; cogs?: number; gross_profit?: number; operating_result?: number
 }
 const methods = { cash: 'Cash', upi: 'UPI', bank_transfer: 'Bank transfer', credit_card: 'Credit card', debit_card: 'Debit card' }
 const label = { receivables: 'Receivables', payables: 'Payables', payments: 'Payment history', expenses: 'Expenses' }
@@ -207,7 +207,7 @@ function FinanceReport() {
   }, [period])
   const results = report ? [
     ['Net sales before GST',report.revenue], ['Sales GST',report.gst],
-    ...(report.cogs === undefined ? [] : [['Cost of goods sold',report.cogs], ['Gross profit',report.gross_profit!], ['Operating result',report.operating_result!]] as [string,number][]),
+    ...(report.cogs === undefined ? [] : [['Cost of goods sold',report.cogs], ['Gross profit',report.gross_profit!], ...(report.supplier_return_variance===undefined?[]:[['Supplier return variance',report.supplier_return_variance]]), ['Operating result',report.operating_result!]] as [string,number][]),
   ] as [string,number][] : []
   return <>
     <div className="page-heading"><div><h1>Financial reports</h1><p>Review sales, costs, and payment activity by date.</p></div></div>
@@ -224,7 +224,7 @@ function FinanceReport() {
         <div className="panel-head"><h2>Payment activity</h2><span className="hint">Indian Standard Time</span></div>
         <Table headers={['Activity', 'Amount']} empty={false}>
           {([
-            ['Customer receipts net of refunds',report.receipts],['Vendor payments',report.vendor_payments],
+            ['Customer receipts net of refunds',report.receipts],['Vendor payments net of refunds',report.vendor_payments],
             ['Expense payments',report.expense_payments],['Net cash movement',report.cash_net],
             ['Net non-cash movement',report.noncash_net],
           ] as [string,number][]).map(([title,value]) => <tr key={title}><td>{title}</td><td>{money.format(value)}</td></tr>)}

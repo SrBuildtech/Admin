@@ -29,6 +29,7 @@ const exports = {
   sales:['sales','Invoices','number party total created_at'],
   quotations:['sales','Quotations','number customer_name status valid_through subtotal gst total'],
   purchases:['purchases','Purchases','number party vendor_reference status total created_at'],
+  supplier_returns:['purchases','Supplier returns','number purchase_number supplier_reference party warehouse reason taxable gst total refund refund_method refund_reference created_at'],
   purchase_history:['purchases','Historical purchases','vendor reference invoice_date sku product_name quantity unit rate gst freight_loading total'],
   payments:['payments','Payments','entry_number document party kind method amount booked_on memo reversed refund_entry'],
   expenses:['expenses','Expenses','entry_number category method amount booked_on memo reversed'],
@@ -38,7 +39,7 @@ const exports = {
   reports:['reports','Financial report','metric amount'],
 } as const
 type ExportKey = keyof typeof exports
-const datedDatasets: ExportKey[] = ['sales','purchases','quotations','payments','expenses','delivery','reorders','reports','purchase_history']
+const datedDatasets: ExportKey[] = ['sales','purchases','quotations','payments','expenses','delivery','reorders','reports','purchase_history','supplier_returns']
 const cutoverHints: Partial<Record<ImportKey,string>> = {
   purchase_history:'One row per vendor invoice and SKU. GST and freight are line amounts. This records purchase history without receiving stock.',
   opening_receivables:'Enter the unpaid amount per legacy invoice on the cutover date. Use the exact customer name.',
@@ -195,7 +196,9 @@ function ExportForm({available,access}: {available: ExportKey[];access: Access})
     try {
       let keys = exports[dataset][2].split(' ')
       if (!access.permissions.includes('inventory.view_purchase_prices')) keys=keys.filter(key=>key!=='average_cost')
-      if (['purchases','purchase_history'].includes(dataset) && !access.permissions.includes('purchases.view_purchase_prices')) keys=keys.filter(key=>!['total','rate','gst','freight_loading'].includes(key))
+      if (['purchases','purchase_history','supplier_returns'].includes(dataset) && !access.permissions.includes('purchases.view_purchase_prices')) keys=keys.filter(key=>!['total','taxable','rate','gst','freight_loading','refund','refund_method','refund_reference'].includes(key))
+      if (dataset==='supplier_returns' && !access.permissions.some(p=>p==='payments.view' || p==='payments.manage_payments'))
+        keys=keys.filter(key=>!['refund','refund_method','refund_reference'].includes(key))
       let rows=await rpc<ExportRow[]>('erp_exchange_export',{dataset,search_term:query,from_date:dated && from || null,to_date:dated && to || null})
       if(dataset==='reports')rows=rows.map(row=>({...row,metric:label(String(row.metric))}))
       const columns: Column[]=keys.map(key=>({key,label:label(key)}))

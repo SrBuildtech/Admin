@@ -417,7 +417,7 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
     const item = data as Movements
     body = <><div className="detail-header"><span className="feature-icon"><Boxes size={22}/></span><div><h2>{item.name}</h2><p>{quantities.format(item.stock)} {item.unit} on hand</p></div></div>
       <Table headers={['Date','Movement','Quantity']} empty={!item.lines.length && 'No stock movements recorded.'}>
-        {item.lines.map(line => <tr key={line.id}><td>{formatDate(line.created_at)}</td><td>{line.source === 'opening' ? 'Opening stock' : line.source === 'receipt' ? 'Purchase receipt' : line.source==='return'?'Customer return':'Sale'}</td>
+        {item.lines.map(line => <tr key={line.id}><td>{formatDate(line.created_at)}</td><td>{line.source === 'opening' ? 'Opening stock' : line.source === 'receipt' ? 'Purchase receipt' : line.source==='return'?'Customer return':line.source==='supplier_return'?'Supplier return':'Sale'}</td>
           <td>{line.quantity > 0 ? '+' : ''}{quantities.format(line.quantity)} {item.unit}</td></tr>)}
       </Table>
       {opening && <div className="field-grid"><label>Opening quantity ({item.unit})<input required name="quantity" type="number" min={item.fractional ? '.001' : '1'} step={item.fractional ? '.001' : '1'}/></label>
@@ -443,6 +443,8 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
         cgst={0} sgst={0} igst={order.gst ?? 0} total={order.total} split={false} sale={false}/>}</>
     if (receive) footer = <><button type="button" className="secondary" disabled={busy} onClick={() => { setReceive(false); setReceiving({}); setError('') }}>Cancel receipt</button>
       <button className="primary" disabled={busy}>{busy ? 'Receiving…' : 'Confirm receipt'}</button></>
+    else if (order.status==='Received' && onReturn) footer = <>{footer}<button type="button" className="secondary"
+      onClick={()=>onReturn(order)}><RotateCcw size={17}/> Create supplier return</button></>
     else if (canReceive && order.status !== 'Received') footer = <>{footer}<button type="button" className="primary" onClick={() => setReceive(true)}><Truck size={18}/> Receive goods</button></>
   } else if (data && section === 'sales') {
     const invoice = data as Invoice

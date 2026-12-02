@@ -18,13 +18,13 @@ export function Brand() {
 }
 
 type AccessTab = 'members' | 'roles' | 'audit'
-type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab | FulfilTab | 'dashboard' | 'excel' | 'settings' | 'returns'
+type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab | FulfilTab | 'dashboard' | 'excel' | 'settings' | 'returns' | 'supplier_returns'
 type Editor = { type: 'invite' } | { type: 'member'; member: Member } | { type: 'role'; role?: Role }
 type Confirmation = { title: string; body: string; operation: string; id: string }
 type InvitationLink = { email: string; url: string }
 
 const titles = { members: 'Members', roles: 'Roles', audit: 'Activity', inventory: 'Inventory',
-  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates', staff: 'HR & staff', delivery: 'Delivery', warehouse: 'Warehouses', dashboard: 'Dashboard', excel: 'Import & export', settings: 'Invoice settings', returns: 'Returns & credits' }
+  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates', staff: 'HR & staff', delivery: 'Delivery', warehouse: 'Warehouses', dashboard: 'Dashboard', excel: 'Import & export', settings: 'Invoice settings', returns: 'Returns & credits', supplier_returns: 'Supplier returns' }
 const tradeTabs = [
   { key: 'inventory' as const, icon: Boxes },
   { key: 'sales' as const, icon: FileText },
@@ -81,7 +81,10 @@ export function Workspace({ access, signOut, busy, accountError }: {
     { key:'excel' as const, icon:FileSpreadsheet, allowed:can('excel.view') },
     { key:'settings' as const, icon:Settings2, allowed:can('settings.view') },
   ].filter(item=>item.allowed)
-  const returnTabs = can('sales.view') ? [{key:'returns' as const,icon:RotateCcw}] : []
+  const returnTabs = [
+    ...(can('sales.view')?[{key:'returns' as const,icon:RotateCcw}]:[]),
+    ...(can('purchases.view')?[{key:'supplier_returns' as const,icon:RotateCcw}]:[]),
+  ]
   const allTabs = [...returnTabs,...overviewTabs,...tabs, ...businessTabs, ...accountsTabs, ...workflowTabs, ...teamTabs]
   const [returnInvoice,setReturnInvoice]=useState<DocumentRow>()
   const [reorderProduct,setReorderProduct] = useState<Product>()
@@ -91,7 +94,7 @@ export function Workspace({ access, signOut, busy, accountError }: {
   const operations = isOperationsTab(tab) ? tab : undefined
   const fulfil = isFulfilTab(tab) ? tab : undefined
   const [paymentSection,setPaymentSection] = useState<'receivables'|'payables'>('receivables')
-  const trade = tab && tab!=='dashboard' && tab!=='excel' && tab!=='settings' && tab!=='returns' && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) && !isFulfilTab(tab) ? tab : undefined
+  const trade = tab && tab!=='dashboard' && tab!=='excel' && tab!=='settings' && tab!=='returns' && tab!=='supplier_returns' && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) && !isFulfilTab(tab) ? tab : undefined
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [query, setQuery] = useState('')
@@ -174,7 +177,7 @@ export function Workspace({ access, signOut, busy, accountError }: {
       {(workflowTabs.length > 0 || returnTabs.length > 0) && <nav aria-label="Sales and purchasing workflows">
         <div className="nav-heading">Sales & purchasing</div>
         {[...workflowTabs,...returnTabs].map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
-          aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => {if(key==='returns')setReturnInvoice(undefined);select(key)}}><Icon size={19}/><span>{titles[key]}</span></button>)}
+          aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => {if(key==='returns' || key==='supplier_returns')setReturnInvoice(undefined);select(key)}}><Icon size={19}/><span>{titles[key]}</span></button>)}
       </nav>}
       {accountsTabs.length > 0 && <nav aria-label="Finance">
         <div className="nav-heading">Finance</div>
@@ -201,14 +204,18 @@ export function Workspace({ access, signOut, busy, accountError }: {
           <button className="icon-button" title="Sign out" aria-label="Sign out" disabled={busy} onClick={signOut}><LogOut size={18}/></button></div>
       </header>
       <main className="content">
-        {tab==='returns' ? <ReturnsWorkspace key={returnInvoice?.id ?? 'directory'} initialInvoice={returnInvoice} access={access}/> : tab==='dashboard' ? <Dashboard navigate={(destination,kind)=>{
+        {tab==='returns' || tab==='supplier_returns' ? <ReturnsWorkspace key={tab+(returnInvoice?.id ?? 'directory')}
+          supplier={tab==='supplier_returns'} initialDocument={returnInvoice} access={access}/> : tab==='dashboard' ? <Dashboard navigate={(destination,kind)=>{
           if(destination==='payments')setPaymentSection(kind==='payables'?'payables':'receivables')
           select(destination)
         }}/> : tab==='excel' ? <Exchange access={access}/> : tab==='settings' ? <BillingSettings access={access}/> : fulfil ? <Fulfilment key={fulfil} tab={fulfil} access={access}/> : operations ? <OperationsWorkspace key={operations} tab={operations} access={access}
           initialProduct={reorderProduct} clearInitial={() => setReorderProduct(undefined)}/> : finance ? <FinanceWorkspace key={finance} section={finance} access={access} initialBalance={paymentSection}/> : trade ? <>
           {accountError && <div className="notice error" role="alert">{accountError}</div>}
           <TradeWorkspace key={trade} section={trade} access={access}
-            onReturn={can('sales.view') && can('sales.approve') ? invoice=>{setReturnInvoice(invoice);select('returns')} : undefined}
+            onReturn={trade==='purchases'
+              ? ['purchases.view','purchases.approve','purchases.view_purchase_prices','inventory.edit'].every(can)
+                ? purchase=>{setReturnInvoice(purchase);select('supplier_returns')} : undefined
+              : can('sales.view') && can('sales.approve') ? invoice=>{setReturnInvoice(invoice);select('returns')} : undefined}
             onReorder={can('reorders.view') && can('reorders.create') ? product => {
               setReorderProduct(product)
               select('reorders')
@@ -279,7 +286,7 @@ function auditLabel(action: string) {
     'staff.link': 'Staff portal link updated', 'attendance.save': 'Attendance recorded', 'leave.create': 'Leave requested',
     'leave.decide': 'Leave decision recorded', 'payroll.create': 'Staff payment recorded',
     'delivery.create': 'Delivery scheduled', 'delivery.update': 'Delivery updated', 'delivery.cancel': 'Delivery cancelled',
-    'sales.return': 'Credit note posted', 'billing.profile': 'Invoice settings updated', 'excel.import': 'Excel import saved', 'payment.due_date': 'Payment due date updated',
+    'purchase.return': 'Supplier return posted', 'sales.return': 'Credit note posted', 'billing.profile': 'Invoice settings updated', 'excel.import': 'Excel import saved', 'payment.due_date': 'Payment due date updated',
     'finance.post': 'Finance entry posted', 'finance.reverse': 'Finance entry reversed',
     'purchase.create': 'Purchase ordered', 'purchase.receive': 'Goods received', 'invoice.post': 'Invoice posted',
   } as Record<string, string>)[action] || action
