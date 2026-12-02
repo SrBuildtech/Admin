@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale } from 'lucide-react'
+import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned } from 'lucide-react'
 import { errorMessage, permissionGroups, rpc, type Access, type Assignment, type Directory, type Member, type Role } from './access'
 
 import { Modal, Table } from './controls'
@@ -7,19 +7,20 @@ import { TradeWorkspace } from './trade'
 import type { Product, TradeTab } from './trade-model'
 import { FinanceWorkspace, type FinanceTab } from './finance'
 import { OperationsWorkspace, type OperationsTab } from './operations'
+import { Fulfilment, type FulfilTab } from './fulfilment'
 
 export function Brand() {
   return <div className="brand"><span className="brand-icon"><Building2 size={23}/></span><span>SR Build Tech<small>Business portal</small></span></div>
 }
 
 type AccessTab = 'members' | 'roles' | 'audit'
-type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab
+type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab | FulfilTab
 type Editor = { type: 'invite' } | { type: 'member'; member: Member } | { type: 'role'; role?: Role }
 type Confirmation = { title: string; body: string; operation: string; id: string }
 type InvitationLink = { email: string; url: string }
 
 const titles = { members: 'Members', roles: 'Roles', audit: 'Activity', inventory: 'Inventory',
-  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates' }
+  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates', staff: 'HR & staff', delivery: 'Delivery', warehouse: 'Warehouses' }
 const tradeTabs = [
   { key: 'inventory' as const, icon: Boxes },
   { key: 'sales' as const, icon: FileText },
@@ -37,6 +38,14 @@ const operationsTabs = [
   { key: 'reorders' as const, icon: ClipboardList, allow: (can: (p: string) => boolean) => can('reorders.view') },
   { key: 'rates' as const, icon: Scale, allow: (can: (p: string) => boolean) => can('vendors.view') && can('vendors.view_purchase_prices') },
 ]
+const fulfilTabs = [
+  { key: 'warehouse' as const, icon: Warehouse, allow: (can: (p: string) => boolean) => can('inventory.view') || can('inventory.create') },
+  { key: 'delivery' as const, icon: MapPinned, allow: (can: (p: string) => boolean) => can('delivery.view') || can('delivery.create') },
+  { key: 'staff' as const, icon: BadgeCheck, allow: (can: (p: string) => boolean) => can('hr.view') || can('hr.create') },
+]
+function isFulfilTab(tab: Tab | undefined): tab is FulfilTab {
+  return tab === 'warehouse' || tab === 'delivery' || tab === 'staff'
+}
 function isOperationsTab(tab: Tab | undefined): tab is OperationsTab {
   return tab === 'followups' || tab === 'quotations' || tab === 'reorders' || tab === 'rates'
 }
@@ -62,13 +71,15 @@ export function Workspace({ access, signOut, busy, accountError }: {
     || (item.key === 'payments' && can('payments.manage_payments'))
     || (item.key === 'expenses' && can('expenses.create')))
   const workflowTabs = operationsTabs.filter(item => item.allow(can))
-  const allTabs = [...tabs, ...businessTabs, ...accountsTabs, ...workflowTabs]
+  const teamTabs = fulfilTabs.filter(item => item.allow(can))
+  const allTabs = [...tabs, ...businessTabs, ...accountsTabs, ...workflowTabs, ...teamTabs]
   const [reorderProduct,setReorderProduct] = useState<Product>()
-  const [selected, setSelected] = useState<Tab>(() => tabs[0]?.key ?? businessTabs[0]?.key ?? accountsTabs[0]?.key ?? workflowTabs[0]?.key ?? 'members')
+  const [selected, setSelected] = useState<Tab>(() => tabs[0]?.key ?? businessTabs[0]?.key ?? accountsTabs[0]?.key ?? workflowTabs[0]?.key ?? teamTabs[0]?.key ?? 'members')
   const tab = allTabs.some(item => item.key === selected) ? selected : allTabs[0]?.key
   const finance = isFinanceTab(tab) ? tab : undefined
   const operations = isOperationsTab(tab) ? tab : undefined
-  const trade = tab && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) ? tab : undefined
+  const fulfil = isFulfilTab(tab) ? tab : undefined
+  const trade = tab && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) && !isFulfilTab(tab) ? tab : undefined
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [query, setQuery] = useState('')
@@ -153,6 +164,11 @@ export function Workspace({ access, signOut, busy, accountError }: {
         {accountsTabs.map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
           aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => select(key)}><Icon size={19}/><span>{titles[key]}</span></button>)}
       </nav>}
+      {teamTabs.length > 0 && <nav aria-label="Staff and logistics">
+        <div className="nav-heading">Staff & logistics</div>
+        {teamTabs.map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
+          aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => select(key)}><Icon size={19}/><span>{titles[key]}</span></button>)}
+      </nav>}
       {tabs.length > 0 && <nav aria-label="Access management">
         <div className="nav-heading">Access management</div>
         {tabs.map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => select(key)}><Icon size={19}/><span>{titles[key]}</span></button>)}
@@ -163,12 +179,12 @@ export function Workspace({ access, signOut, busy, accountError }: {
       <header className="topbar">
         <button className="icon-button desktop-toggle" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(!collapsed)}><Menu size={19}/></button>
         <button className="icon-button mobile-toggle" aria-label="Open navigation" onClick={() => setMobileOpen(!mobileOpen)}><Menu size={19}/></button>
-        <span className="breadcrumb">{finance ? 'Finance' : trade || operations ? 'Operations' : tab ? 'Access management' : 'Workspace'}</span>
+        <span className="breadcrumb">{finance ? 'Finance' : fulfil ? 'Staff & logistics' : trade || operations ? 'Operations' : tab ? 'Access management' : 'Workspace'}</span>
         <div className="account"><span className="avatar">{access.email.slice(0, 2).toUpperCase()}</span><span className="account-details">{access.email}<small>{access.role}</small></span>
           <button className="icon-button" title="Sign out" aria-label="Sign out" disabled={busy} onClick={signOut}><LogOut size={18}/></button></div>
       </header>
       <main className="content">
-        {operations ? <OperationsWorkspace key={operations} tab={operations} access={access}
+        {fulfil ? <Fulfilment key={fulfil} tab={fulfil} access={access}/> : operations ? <OperationsWorkspace key={operations} tab={operations} access={access}
           initialProduct={reorderProduct} clearInitial={() => setReorderProduct(undefined)}/> : finance ? <FinanceWorkspace key={finance} section={finance} access={access}/> : trade ? <>
           {accountError && <div className="notice error" role="alert">{accountError}</div>}
           <TradeWorkspace key={trade} section={trade} access={access}
@@ -237,6 +253,11 @@ function auditLabel(action: string) {
     'quotation.create': 'Quotation created', 'quotation.status': 'Quotation status changed', 'quotation.convert': 'Quotation invoiced',
     'reorder.create': 'Reorder requested', 'reorder.update': 'Reorder updated', 'reorder.status': 'Reorder status changed',
     'reorder.order': 'Purchase order created from request', 'rate.create': 'Vendor rate recorded',
+    'warehouse.create': 'Warehouse added', 'warehouse.transfer': 'Stock transferred',
+    'staff.create': 'Staff record added', 'staff.update': 'Staff record updated', 'staff.archive': 'Staff record deactivated',
+    'staff.link': 'Staff portal link updated', 'attendance.save': 'Attendance recorded', 'leave.create': 'Leave requested',
+    'leave.decide': 'Leave decision recorded', 'payroll.create': 'Staff payment recorded',
+    'delivery.create': 'Delivery scheduled', 'delivery.update': 'Delivery updated', 'delivery.cancel': 'Delivery cancelled',
     'finance.post': 'Finance entry posted', 'finance.reverse': 'Finance entry reversed',
     'purchase.create': 'Purchase ordered', 'purchase.receive': 'Goods received', 'invoice.post': 'Invoice posted',
   } as Record<string, string>)[action] || action

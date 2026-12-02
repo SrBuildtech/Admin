@@ -200,3 +200,7 @@ textarea { width: 100%; font: inherit; resize: vertical; color: #23372c; padding
 }
 .operations-selection { padding: 1rem; max-width: 28rem; }
 .wrap-notes { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 10rem; max-width: 22rem; }
+.details-list { margin: 0; display: grid; gap: .65rem; }
+.details-list > div { display: grid; grid-template-columns: minmax(8rem,1fr) 1.7fr; gap: .5rem; align-items: start; border-bottom: 1px solid var(--line); padding-bottom: .45rem; }
+.details-list dt { color: var(--muted); }
+.details-list dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }

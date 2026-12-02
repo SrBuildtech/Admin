@@ -7,6 +7,7 @@ import {
   formatDate, localGstName, money, previewTotals, quantities, stateName, states,
 } from './trade-model'
 import { Modal, Table } from './controls'
+import { WarehouseField } from './fulfil-fields'
 
 const copy = {
   inventory: { title: 'Inventory', description: 'Track materials, stock levels, and every receipt or sale.', add: 'Add product' },
@@ -57,7 +58,8 @@ export function TradeWorkspace({ section, access, onReorder }: { section: TradeT
     if (request.current?.input !== input) request.current = { key: crypto.randomUUID(), input }
     setBusy(true)
     try {
-      const { id } = await rpc<{ id: string }>('erp_trade_change', { operation, request_id: request.current.key, payload })
+      const endpoint = 'warehouse_id' in payload && payload.warehouse_id ? 'erp_fulfil_trade_change' : 'erp_trade_change'
+      const { id } = await rpc<{ id: string }>(endpoint, { operation, request_id: request.current.key, payload })
       request.current = null
       setEditor(undefined)
       setRevision(value => value + 1)
@@ -238,6 +240,7 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
   const [lines,setLines] = useState<DraftLine[]>(() => [newLine()])
   const [reference,setReference] = useState('')
   const [validThrough,setValidThrough] = useState('')
+  const [warehouse,setWarehouse] = useState('')
   const [supplierState,setSupplierState] = useState('')
   const [supplyState,setSupplyState] = useState('')
   const [extra,setExtra] = useState('0')
@@ -257,6 +260,7 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
     if (sale && !quote && !review) { setReview(true); return }
     const payload = {
       party_id: party.id,
+      ...(sale && !quote && warehouse && { warehouse_id:warehouse }),
       ...(quote && { customer_id:party.id, valid_through:validThrough }),
       ...(sale ? { supplier_state: supplierState, supply_state: supplyState, charges:extra || '0', charge_gst_rate:extraGst || '0' } :
         { reference, freight:extra || '0', loading:extraGst || '0' }),
@@ -282,6 +286,7 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
               {quote && <label>Valid through<input required type="date" value={validThrough} onChange={event => setValidThrough(event.target.value)}/></label>}
               {!sale && <label>Vendor invoice reference<input value={reference} onChange={event => setReference(event.target.value)} maxLength={120}/></label>}
             </div>
+            {sale && !quote && <WarehouseField label="Dispatch stock from" value={warehouse} select={setWarehouse}/>}
             {sale && <div className="field-grid"><StateField label="Supplier state" value={supplierState} change={setSupplierState}/>
               <StateField label="Place of supply" value={supplyState} change={setSupplyState}/></div>}
           </>}
@@ -347,6 +352,7 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
   const [data,setData] = useState<Movements | Purchase | Invoice>()
   const [error,setError] = useState('')
   const [receive,setReceive] = useState(false)
+  const [location,setLocation] = useState('')
   const [opening,setOpening] = useState(false)
   const [receiving,setReceiving] = useState<Record<string,string>>({})
   useEffect(() => {
@@ -362,14 +368,14 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
     setError('')
     if (opening) {
       const fields = Object.fromEntries(new FormData(event.currentTarget))
-      try { await submit('stock.opening',{ id,...fields }); setOpening(false) }
+      try { await submit('stock.opening',{ id,...fields,...(location && { warehouse_id:location }) }); setOpening(false) }
       catch(err) { setError(errorMessage(err)) }
       return
     }
     if (!receive) return
     const lines = Object.entries(receiving).filter(([,quantity]) => Number(quantity) > 0).map(([line_id,quantity]) => ({ line_id,quantity }))
     if (!lines.length) { setError('Enter a received quantity for at least one line.'); return }
-    try { await submit('purchase.receive',{ id,lines }); setReceive(false); setReceiving({}) }
+    try { await submit('purchase.receive',{ id,lines,...(location && { warehouse_id:location }) }); setReceive(false); setReceiving({}) }
     catch(err) { setError(errorMessage(err)) }
   }
 
@@ -427,7 +433,7 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
 
   return <Modal title={section === 'inventory' ? 'Stock history' : section === 'purchases' ? 'Purchase order' : 'Posted invoice'} close={close} busy={busy} wide>
     <form onSubmit={saveReceipt}>
-      <div className="modal-body">{error && <div className="notice error" role="alert">{error}</div>}{(!error || data) && body}</div>
+      <div className="modal-body">{error && <div className="notice error" role="alert">{error}</div>}{(!error || data) && body}{(opening || receive) && <WarehouseField label={receive ? 'Receive into warehouse' : 'Opening stock warehouse'} value={location} select={setLocation}/>}</div>
       <div className="modal-footer">{footer}</div>
     </form>
   </Modal>

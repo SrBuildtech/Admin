@@ -45,9 +45,9 @@ Deploy the Vite `dist/` directory to a static HTTPS host with the correct Supaba
 
 Amounts are in INR. Rates are tax-exclusive. Discounts reduce the taxable value before GST. The invoice calculates rounded per-line GST and GST on explicitly rated additional charges. Same-state transactions split the tax into CGST and SGST or UTGST. Inter-state transactions use IGST. The database recalculates all amounts and checks available stock at posting. Supply state, GST rates, and cost inputs must reflect the actual transaction.
 
-Inventory uses a single stock location and a weighted-average cost per product. Purchase freight and loading are apportioned by pre-tax line value (by quantity for a zero-value order). Purchase GST is tracked separately from inventory cost, assuming the tax is recoverable. The schema preserves the cost per unit on each posted invoice line for later profit reporting. Roles need the relevant purchase-price permission to read purchase costs. Sensitive cost snapshots are excluded from invoice reads.
+Inventory uses a company-wide weighted-average cost per product and tracks quantities by warehouse. Purchase freight and loading are apportioned by pre-tax line value (by quantity for a zero-value order). Purchase GST is tracked separately from inventory cost, assuming the tax is recoverable. The schema preserves the cost per unit on each posted invoice line for later profit reporting. Roles need the relevant purchase-price permission to read purchase costs. Sensitive cost snapshots are excluded from invoice reads.
 
-The current invoice supports the stock and GST workflow. Set up supplier GST registration details and review the business’s document and tax requirements before using it as a statutory tax invoice. Returns and credit notes, enhanced invoice templates, and multi-warehouse inventory are future work.
+The current invoice supports the stock and GST workflow. Set up supplier GST registration details and review the business’s document and tax requirements before using it as a statutory tax invoice. Returns and credit notes, and enhanced invoice templates are future work.
 
 ### Trade verification
 
@@ -75,3 +75,11 @@ Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the Vercel projec
 - **Vendor rates** compares the latest recorded quote and per-unit freight with the last received purchase rate and landed cost. The comparison requires **Vendors → View** and **Vendors → View purchase prices**. Recording vendor quotes also requires **Vendors → Edit**.
 
 Follow-up reminders are in-app. Reorder Excel and PDF exports are reserved for the export phase. Apply the operations migration to the target Supabase project before enabling these workflows there.
+
+## Phase 5 staff, delivery, and warehouses
+
+- **HR & staff** keeps the employee directory, attendance, leave decisions, and salary or advance records. Creating or deactivating staff does not change portal access. Link an existing account with a matching email from the employee detail view. Invites and access suspension are still handled in Members. Payroll history requires **HR & staff → Manage payments**. Salary records are separate from financial expenses and cash movement. For linked employees, sales, collections, and audit activity follow the viewer's existing module permissions.
+- **Delivery** schedules a quantity against an invoice item and tracks preparing, dispatch, partial receipt, and completion. An invoice item can be split across deliveries. Progress uses cumulative delivered quantity and a proof reference. Delivery activity does not change invoice totals or deduct stock again.
+- **Warehouses** assigns pre-existing balances and stock history to Main Shop during migration. Add locations and transfer stock between them. Invoice posting, accepted quote conversion, opening stock, and purchase receipts can select a location. Company-wide weighted-average cost is retained. Warehouse valuation requires **Inventory → View purchase prices**.
+
+Apply the fulfilment migration to production Supabase. Government-ID and photo uploads, proof attachments, and payroll-to-ledger automation are outside this phase. Signed receipt references can be stored as proof of delivery.

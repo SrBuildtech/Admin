@@ -3,6 +3,7 @@ import { Plus, Printer, Search } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
 import { Modal, Table } from './controls'
 import { DocumentEditor } from './trade'
+import { WarehouseField } from './fulfil-fields'
 import { formatDate, money, quantities } from './trade-model'
 
 export type OperationsTab = 'followups' | 'quotations' | 'reorders' | 'rates'
@@ -43,6 +44,7 @@ export function OperationsWorkspace({ tab, access, initialProduct, clearInitial 
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
   const [actionError,setActionError] = useState('')
+  const [warehouse,setWarehouse] = useState('')
   const [notice,setNotice] = useState('')
   const request = useRef<{ key: string; input: string } | null>(null)
   const isLow = section === 'low_stock'
@@ -65,13 +67,15 @@ export function OperationsWorkspace({ tab, access, initialProduct, clearInitial 
 
   function resetList() { setRows(undefined); setPage(0); setQuery(''); setError('') }
   function edit(next: Editor) { request.current = null; setEditor(next) }
-  function confirm(next: Action) { request.current = null; setActionError(''); setAction(next) }
+  function confirm(next: Action) { request.current = null; setActionError(''); setWarehouse(''); setAction(next) }
   async function submit(operation: string, payload: object) {
     const input = JSON.stringify([operation,payload])
     if (request.current?.input !== input) request.current = { key:crypto.randomUUID(),input }
     setBusy(true)
     try {
-      await rpc('erp_operations_change',{ operation,payload,request_id:request.current.key })
+      const endpoint = operation==='quotation.convert' && 'warehouse_id' in payload && payload.warehouse_id
+        ? 'erp_fulfil_trade_change' : 'erp_operations_change'
+      await rpc(endpoint,{ operation,payload,request_id:request.current.key })
       request.current = null
       setEditor(undefined); setAction(undefined); setQuote(undefined)
       setNotice(operation === 'quotation.convert' ? 'Invoice posted. Find it in Sales & invoices.' :
@@ -153,9 +157,10 @@ export function OperationsWorkspace({ tab, access, initialProduct, clearInitial 
       busy={busy} submit={submit} close={() => setEditor(undefined)}/>}
     {quote && !action && <QuoteView quote={quote} close={() => setQuote(undefined)} confirm={confirm} can={can}/>}
     {action && <Modal title={action.title} busy={busy} close={() => setAction(undefined)}>
-      <div className="modal-body"><p>{action.message}</p>{actionError && <div className="notice error" role="alert">{actionError}</div>}</div>
+      <div className="modal-body"><p>{action.message}</p>{action.operation==='quotation.convert' && <WarehouseField label="Dispatch stock from" value={warehouse} select={setWarehouse}/>}
+      {actionError && <div className="notice error" role="alert">{actionError}</div>}</div>
       <div className="modal-footer"><button className="secondary" disabled={busy} onClick={() => setAction(undefined)}>Back</button>
-        <button className="primary" disabled={busy} onClick={() => submit(action.operation,{ id:action.id,status:action.status })
+        <button className="primary" disabled={busy} onClick={() => submit(action.operation,{ id:action.id,status:action.status,...(warehouse && { warehouse_id:warehouse }) })
           .catch(err => setActionError(errorMessage(err)))}>{busy ? 'Saving…' : 'Confirm'}</button></div>
     </Modal>}
   </>
