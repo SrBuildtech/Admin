@@ -286,7 +286,7 @@ function auditLabel(action: string) {
     'staff.link': 'Staff portal link updated', 'attendance.save': 'Attendance recorded', 'leave.create': 'Leave requested',
     'leave.decide': 'Leave decision recorded', 'payroll.create': 'Staff payment recorded',
     'delivery.create': 'Delivery scheduled', 'delivery.update': 'Delivery updated', 'delivery.cancel': 'Delivery cancelled',
-    'purchase.return': 'Supplier return posted', 'sales.return': 'Credit note posted', 'billing.profile': 'Invoice settings updated', 'excel.import': 'Excel import saved', 'payment.due_date': 'Payment due date updated',
+    'return.reverse': 'Return reversal posted', 'purchase.return': 'Supplier return posted', 'sales.return': 'Credit note posted', 'billing.profile': 'Invoice settings updated', 'excel.import': 'Excel import saved', 'payment.due_date': 'Payment due date updated',
     'finance.post': 'Finance entry posted', 'finance.reverse': 'Finance entry reversed',
     'purchase.create': 'Purchase ordered', 'purchase.receive': 'Goods received', 'invoice.post': 'Invoice posted',
   } as Record<string, string>)[action] || action

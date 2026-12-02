@@ -10,7 +10,7 @@ type Kind = 'customer_payment' | 'vendor_payment' | 'expense'
 type Balance = { id: string; number: string; party: string; total: number; paid: number; due: number; opening?:boolean; credit?:number }
 type Entry = {
   id: string; entry_number: number; kind: Kind; amount: number; method: keyof typeof methods; booked_on: string
-  memo: string; category?: string; reversal_of?: string; reversed: boolean; party?: string; document?: string; opening?:boolean; refund_entry?:boolean
+  memo: string; category?: string; reversal_of?: string; reversed: boolean; party?: string; document?: string; opening?:boolean; refund_entry?:boolean; refund_reversal?:boolean
 }
 type Editor = { kind: Kind; balance?: Balance; entry?: Entry }
 type Report = {
@@ -107,7 +107,7 @@ function FinanceDirectory({ section, access, initialBalance }: { section: 'payme
         <Table headers={['Date', isExpense ? 'Category' : 'Document', 'Amount', 'Method', 'Memo', 'Actions']} empty={!rows.length && 'No matching entries.'}>
           {(rows as Entry[]).slice(0,25).map(row => <tr key={row.id}>
             <td>{row.booked_on}</td><td><strong>{row.category || row.document}</strong>{row.opening && <small className="cell-meta">Opening balance</small>}{row.party && <small className="cell-meta">{row.party}</small>}</td>
-            <td>{money.format(row.amount)}{row.reversal_of && <small className="cell-meta">Reversal</small>}{row.reversed && <small className="cell-meta">Reversed</small>}{row.refund_entry && <small className="cell-meta">Refund</small>}</td>
+            <td>{money.format(row.amount)}{row.reversal_of && <small className="cell-meta">Reversal</small>}{row.reversed && <small className="cell-meta">Reversed</small>}{row.refund_entry && <small className="cell-meta">{row.refund_reversal?'Refund reversal':'Refund'}</small>}</td>
             <td>{methods[row.method]}</td><td className="address-cell">{row.memo || '—'}</td>
             <td>{canReverse && !row.reversed && !row.reversal_of && !row.refund_entry ? <button className="quiet danger" onClick={() => setEditor({ kind: row.kind, entry: row })}>Reverse</button> : '—'}</td></tr>)}
         </Table>)}

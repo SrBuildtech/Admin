@@ -13,10 +13,12 @@ type Preview = { gst?:number; lines:ReturnLine[]; taxable:number; cgst:number; s
 type Note = Omit<Preview,'refund'> & {
   id:string; number:number; invoice_number:number; invoice_date:string; purchase_number?:number; purchase_date?:string; supplier_reference?:string; vendor?:Contact; created_at:string; party:string; reason:string;
   supplier?:Supplier | null; customer:Contact; supplier_state:string; supply_state:string;
-  refund?:number; refund_method?:string; refund_reference?:string
+  refund?:number; refund_method?:string; refund_reference?:string; reversal_number?:number; reversed_at?:string; reversal_reason?:string
+  refund_reversal_method?:string; refund_reversal_reference?:string
 }
 const methods = { cash:'Cash',upi:'UPI',bank_transfer:'Bank transfer',credit_card:'Credit card',debit_card:'Debit card' }
 const noteNumber = (value:number,supplier:boolean) => (supplier?'SRN-':'CN-')+String(value).padStart(5,'0')
+const reversalNumber = (value:number) => 'RR-'+String(value).padStart(5,'0')
 const sourceNumber = (value:number,supplier:boolean) => documentNumber(supplier?'purchases':'sales',value)
 const returnsRpc = (operation:string,supplier:boolean) => (supplier?'erp_supplier_returns_':'erp_returns_')+operation
 
@@ -57,7 +59,7 @@ export function ReturnsWorkspace({access, initialDocument, supplier = false}: {a
       {!rows && !error && <div className="empty" role="status">{supplier?'Loading supplier returns…':'Loading credit notes…'}</div>}
       {rows && <Table headers={[supplier?'Return note':'Credit note',supplier?'Purchase order':'Original invoice',supplier?'Vendor':'Customer','Posted',...(canSeePrice?['Total credit']:[]),'Actions']}
         empty={!rows.length && (supplier?'No matching supplier returns.':'No matching credit notes.')}>
-        {rows.slice(0,25).map(row=><tr key={row.id}><td><strong>{noteNumber(row.number,supplier)}</strong></td>
+        {rows.slice(0,25).map(row=><tr key={row.id}><td><strong>{noteNumber(row.number,supplier)}</strong>{row.reversed_at && <small className="cell-meta">Reversed</small>}</td>
           <td>{sourceNumber(supplier?row.purchase_number!:row.invoice_number,supplier)}{supplier && <small className="cell-meta">{row.supplier_reference}</small>}</td>
           <td>{row.party}</td><td>{formatDate(row.created_at)}</td>{canSeePrice && <td>{money.format(row.total)}</td>}
           <td><button className="quiet" onClick={()=>setSelected(row.id)}>Open</button></td></tr>)}</Table>}
@@ -67,7 +69,10 @@ export function ReturnsWorkspace({access, initialDocument, supplier = false}: {a
     </section>
     {create && canApprove && <ReturnEditor supplier={supplier} initialDocument={initialDocument} canRestock={canRestock} canRefund={canRefund} close={()=>setCreate(false)}
       posted={id=>{setCreate(false);setSelected(id);setNotice(supplier?'Supplier return posted.':'Credit note posted.');refresh(value=>value+1)}}/>}
-    {selected && <CreditDocument supplier={supplier} prices={canSeePrice} id={selected} close={()=>setSelected(undefined)} canPrint={canPrint}/>}
+    {selected && <CreditDocument supplier={supplier} prices={canSeePrice} id={selected} close={()=>setSelected(undefined)}
+      canPrint={canPrint} canReverse={canApprove} canRestock={canRestock} canRefund={canRefund} reversed={()=>{
+        setNotice('Return reversal posted.');refresh(value=>value+1)
+      }}/>}
   </>
 }
 
@@ -220,16 +225,24 @@ function CreditTotals({taxable,cgst,sgst,igst,total,split,state,refund,supplier=
   </dl>
 }
 
-function CreditDocument({id,close,canPrint,supplier,prices}: {id:string;close:()=>void;canPrint:boolean;supplier:boolean;prices:boolean}) {
+function CreditDocument({id,close,canPrint,supplier,prices,canReverse,canRestock,canRefund,reversed}: {
+  id:string;close:()=>void;canPrint:boolean;supplier:boolean;prices:boolean;
+  canReverse:boolean;canRestock:boolean;canRefund:boolean;reversed:()=>void
+}) {
   const [note,setNote]=useState<Note>()
   const [error,setError]=useState('')
+  const [reversing,setReversing]=useState(false)
+  const [revision,refresh]=useState(0)
   useEffect(()=>{
     let active=true
     rpc<Note[]>(returnsRpc('read',supplier),{note_key:id}).then(result=>{
       if(active){if(result[0])setNote(result[0]);else setError(supplier?'Supplier return note not found.':'Credit note not found.')}
     }).catch(err=>{if(active)setError(errorMessage(err))})
     return()=>{active=false}
-  },[id,supplier])
+  },[id,supplier,revision])
+  const needsGoods=supplier || Boolean(note?.lines.some(line=>line.restock))
+  if(note && reversing) return <ReversalEditor note={note} supplier={supplier} needsGoods={needsGoods} close={()=>setReversing(false)}
+    posted={()=>{setReversing(false);setNote(undefined);refresh(value=>value+1);reversed()}}/>
   return <Modal title={supplier?'Supplier return note':'Credit note'} close={close} wide>
     <div className="modal-body">
       {error && <div role="alert" className="notice error">{error}</div>}
@@ -244,6 +257,10 @@ function CreditDocument({id,close,canPrint,supplier,prices}: {id:string;close:()
           <div><p>{supplier?'Purchase order':'Original invoice'}</p><strong>{sourceNumber(supplier?note.purchase_number!:note.invoice_number,supplier)}</strong>
           <p>{formatDate(supplier?note.purchase_date!:note.invoice_date)}</p>
           {supplier ? <p>Supplier credit reference · {note.supplier_reference}</p> : <p>Place of supply · {stateName(note.supply_state)}</p>}</div></div>
+        {note.reversed_at && <div className="notice invoice-reversal"><div><strong>Reversed by {reversalNumber(note.reversal_number!)}</strong>
+          <p>{formatDate(note.reversed_at)} · {note.reversal_reason}</p>
+          {note.refund_reversal_reference && <p>Refund reversal · {methods[note.refund_reversal_method as keyof typeof methods]} · {note.refund_reversal_reference}</p>}
+        </div></div>}
         <p>Reason · {note.reason}</p>
         {note.warehouse && <p>{supplier?'Returned from':'Restock location'} · {note.warehouse}</p>}
         <CreditLines lines={note.lines} supplier={supplier} prices={prices}/>
@@ -252,6 +269,47 @@ function CreditDocument({id,close,canPrint,supplier,prices}: {id:string;close:()
       </article>}
     </div>
     <div className="modal-footer"><button className="secondary" onClick={close}>Close</button>
+      {note && !note.reversed_at && canReverse && (!needsGoods || canRestock) && (!note.refund || canRefund) && <button type="button"
+        className="secondary danger" onClick={()=>setReversing(true)}>{supplier?'Reverse supplier return':'Reverse credit note'}</button>}
       {note && canPrint && <button className="primary" onClick={()=>window.print()}><Printer size={17}/> {supplier?'Print return note':'Print credit note'}</button>}</div>
   </Modal>
+}
+
+function ReversalEditor({note,supplier,needsGoods,close,posted}: {
+  note:Note;supplier:boolean;needsGoods:boolean;close:()=>void;posted:()=>void
+}) {
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  const request=useRef<{id:string;input:string} | null>(null)
+  async function reverse(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form=new FormData(event.currentTarget)
+    const payload={kind:supplier?'supplier':'customer',note_id:note.id,reason:form.get('reason'),
+      physical_confirmed:form.has('physical'),method:form.get('method'),reference:form.get('reference')}
+    const input=JSON.stringify(payload)
+    if(request.current?.input!==input)request.current={id:crypto.randomUUID(),input}
+    setBusy(true);setError('')
+    try {
+      await rpc('erp_return_reverse',{payload,request_id:request.current.id})
+      posted()
+    } catch(err){setError(errorMessage(err))}
+    finally{setBusy(false)}
+  }
+  return <Modal title={supplier?'Reverse supplier return':'Reverse credit note'} close={close} busy={busy}><form onSubmit={reverse}>
+    <div className="modal-body">
+      <p>{noteNumber(note.number,supplier)} · {note.party}. A reversal restores the original balance adjustment and keeps both records in the history.</p>
+      <label>Reversal reason<textarea name="reason" required rows={3} maxLength={500}/></label>
+      {needsGoods && <label className="checkbox"><input type="checkbox" name="physical" required/>
+        {supplier?'The goods have been recovered into '+(note.warehouse ?? 'the original warehouse')+'.':'Remove the returned goods from '+(note.warehouse ?? 'the original warehouse')+'.'}</label>}
+      {Boolean(note.refund) && <fieldset className="finance-fields">
+        <p>{supplier?'Record the refund amount paid back to the supplier.':'Record the refund amount recovered from the customer.'} <strong>{money.format(note.refund!)}</strong></p>
+        <div className="field-grid"><label>Reversal payment method<select name="method" required defaultValue=""><option value="">Select method</option>
+          {Object.entries(methods).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+          <label>Reversal payment reference<input name="reference" required maxLength={150}/></label></div>
+      </fieldset>}
+      {error && <div className="notice error" role="alert">{error}</div>}
+    </div>
+    <div className="modal-footer"><button type="button" className="secondary" disabled={busy} onClick={close}>Back</button>
+      <button className="primary destructive" disabled={busy}>{busy?'Posting…':'Post reversal'}</button></div>
+  </form></Modal>
 }

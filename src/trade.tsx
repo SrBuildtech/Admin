@@ -417,7 +417,7 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
     const item = data as Movements
     body = <><div className="detail-header"><span className="feature-icon"><Boxes size={22}/></span><div><h2>{item.name}</h2><p>{quantities.format(item.stock)} {item.unit} on hand</p></div></div>
       <Table headers={['Date','Movement','Quantity']} empty={!item.lines.length && 'No stock movements recorded.'}>
-        {item.lines.map(line => <tr key={line.id}><td>{formatDate(line.created_at)}</td><td>{line.source === 'opening' ? 'Opening stock' : line.source === 'receipt' ? 'Purchase receipt' : line.source==='return'?'Customer return':line.source==='supplier_return'?'Supplier return':'Sale'}</td>
+        {item.lines.map(line => <tr key={line.id}><td>{formatDate(line.created_at)}</td><td>{line.source === 'opening' ? 'Opening stock' : line.source === 'receipt' ? 'Purchase receipt' : line.source==='return'?'Customer return':line.source==='supplier_return'?'Supplier return':line.source==='customer_return_reversal'?'Customer return reversal':line.source==='supplier_return_reversal'?'Supplier return reversal':'Sale'}</td>
           <td>{line.quantity > 0 ? '+' : ''}{quantities.format(line.quantity)} {item.unit}</td></tr>)}
       </Table>
       {opening && <div className="field-grid"><label>Opening quantity ({item.unit})<input required name="quantity" type="number" min={item.fractional ? '.001' : '1'} step={item.fractional ? '.001' : '1'}/></label>

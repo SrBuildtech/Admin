@@ -29,9 +29,9 @@ const exports = {
   sales:['sales','Invoices','number party total created_at'],
   quotations:['sales','Quotations','number customer_name status valid_through subtotal gst total'],
   purchases:['purchases','Purchases','number party vendor_reference status total created_at'],
-  supplier_returns:['purchases','Supplier returns','number purchase_number supplier_reference party warehouse reason taxable gst total refund refund_method refund_reference created_at'],
+  supplier_returns:['purchases','Supplier returns','number purchase_number supplier_reference party warehouse reason taxable gst total refund refund_method refund_reference reversal_number reversed_at reversal_reason refund_reversal_method refund_reversal_reference created_at'],
   purchase_history:['purchases','Historical purchases','vendor reference invoice_date sku product_name quantity unit rate gst freight_loading total'],
-  payments:['payments','Payments','entry_number document party kind method amount booked_on memo reversed refund_entry'],
+  payments:['payments','Payments','entry_number document party kind method amount booked_on memo reversed refund_entry refund_reversal'],
   expenses:['expenses','Expenses','entry_number category method amount booked_on memo reversed'],
   reorders:['reorders','Reorders','sku name category vendor phone quantity unit stock low_stock status created_at'],
   delivery:['delivery','Deliveries','number invoice customer product_name quantity delivered unit status scheduled_on address vehicle driver driver_phone transport loading proof'],
@@ -196,9 +196,9 @@ function ExportForm({available,access}: {available: ExportKey[];access: Access})
     try {
       let keys = exports[dataset][2].split(' ')
       if (!access.permissions.includes('inventory.view_purchase_prices')) keys=keys.filter(key=>key!=='average_cost')
-      if (['purchases','purchase_history','supplier_returns'].includes(dataset) && !access.permissions.includes('purchases.view_purchase_prices')) keys=keys.filter(key=>!['total','taxable','rate','gst','freight_loading','refund','refund_method','refund_reference'].includes(key))
+      if (['purchases','purchase_history','supplier_returns'].includes(dataset) && !access.permissions.includes('purchases.view_purchase_prices')) keys=keys.filter(key=>!['total','taxable','rate','gst','freight_loading','refund','refund_method','refund_reference','refund_reversal_method','refund_reversal_reference'].includes(key))
       if (dataset==='supplier_returns' && !access.permissions.some(p=>p==='payments.view' || p==='payments.manage_payments'))
-        keys=keys.filter(key=>!['refund','refund_method','refund_reference'].includes(key))
+        keys=keys.filter(key=>!['refund','refund_method','refund_reference','refund_reversal_method','refund_reversal_reference'].includes(key))
       let rows=await rpc<ExportRow[]>('erp_exchange_export',{dataset,search_term:query,from_date:dated && from || null,to_date:dated && to || null})
       if(dataset==='reports')rows=rows.map(row=>({...row,metric:label(String(row.metric))}))
       const columns: Column[]=keys.map(key=>({key,label:label(key)}))

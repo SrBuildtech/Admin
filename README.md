@@ -118,7 +118,7 @@ The preview uses the original invoice's taxable line amounts and GST components.
 
 When a credit exceeds the unpaid invoice balance, the preview shows the difference to refund. A user with Manage payments permission records the completed refund method and reference. The portal records the refund in Payment history and subtracts it from customer receipts. Refund posting does not send money through a payment provider. If the preview changes because an invoice payment or another return posted, review again before posting.
 
-Reading a credit note requires Sales View, posting requires Sales Approve, and printing requires Sales Print. Restocking also requires Inventory Edit. Apply the returns migration after the invoice profile migration. Supplier returns are described in Phase 10. Crediting invoice-level charges, reversing posted credit notes, and statutory filing remain outside this workflow.
+Reading a credit note requires Sales View, posting requires Sales Approve, and printing requires Sales Print. Restocking also requires Inventory Edit. Apply the returns migration after the invoice profile migration. Supplier returns are described in Phase 10. Reversals are covered in Phase 11. Crediting invoice-level charges and statutory filing remain outside this workflow.
 
 ## Phase 10 supplier returns
 
@@ -127,3 +127,11 @@ Open a fully received purchase and choose **Create supplier return**, or start i
 Supplier returns reduce stock and payables in the same transaction. The credit uses original purchase prices and GST. Freight and loading remain on the purchase. Stock leaves at the current weighted-average cost, and the difference between that cost and the pre-tax supplier credit appears as **Supplier return variance** in financial reports. When the credit exceeds the unpaid balance, record the refund already received from the supplier. Payment history and cash movement reflect the receipt. Supplier return posting records these events in the ERP and does not initiate a payment or file a statutory document.
 
 Reading supplier return notes requires Purchases View. Prices on notes and exports also require **View purchase prices**. Posting additionally requires Purchases Approve and Inventory Edit. Recording a refund requires Manage payments. Use **Print return note** with Purchases Print, or export from **Import & export** with the corresponding data export permissions. Apply the supplier returns migration after customer returns before using this workflow in production.
+
+## Phase 11 return reversals
+
+Open the posted customer credit note or supplier return and choose **Reverse**. Enter a reason. For a stock correction, confirm the physical movement in the original warehouse. Reverse the newest active note for each invoice or purchase first so partial credits retain their original GST rounding. A customer restock reversal requires the goods to be available in the original warehouse. For a supplier return reversal, recover the goods into the original warehouse before posting.
+
+The portal appends an **RR** record, marks the original note reversed, and keeps the audit history. It offsets the credit, stock movement, and any refund on the reversal date. For customer restock reversals, stock leaves at the current weighted-average cost. For supplier reversals, stock is restored at the cost recorded when it left. Amounts already booked in prior reporting periods retain their original dates.
+
+If the original note recorded a refund, enter the method and reference for the actual refund offset. For a customer refund this is money recovered from the customer. For a supplier refund this is money paid back to the supplier. The ERP records these movements without sending or collecting funds. Reversals use the usual approval, inventory, and payment permissions. Apply the return reversals migration after the supplier returns migration before production use.
