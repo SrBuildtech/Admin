@@ -11,6 +11,12 @@ const imports = {
   customers: { module:'customers', label:'Customers', fields:'name phone address gstin', required:'name', optional:{} },
   vendors: { module:'vendors', label:'Vendors', fields:'name phone address gstin', required:'name', optional:{} },
   opening_stock: { module:'inventory', label:'Opening stock', fields:'sku quantity rate', required:'sku quantity rate', optional:{} },
+  purchase_history: { module:'purchases', label:'Historical purchase lines', fields:'vendor reference invoice_date sku quantity rate gst freight_loading',
+    required:'vendor reference invoice_date sku quantity rate', optional:{ gst:'0',freight_loading:'0' } },
+  opening_receivables: { module:'payments', label:'Opening customer balances', fields:'customer reference as_of amount due_on',
+    required:'customer reference as_of amount', optional:{} },
+  opening_payables: { module:'payments', label:'Opening vendor balances', fields:'vendor reference as_of amount due_on',
+    required:'vendor reference as_of amount', optional:{} },
   staff: { module:'hr', label:'Staff', fields:'code name designation phone alternate_phone email address emergency_contact joined_on', required:'code name joined_on', optional:{} },
 } as const
 type ImportKey = keyof typeof imports
@@ -23,6 +29,7 @@ const exports = {
   sales:['sales','Invoices','number party total created_at'],
   quotations:['sales','Quotations','number customer_name status valid_through subtotal gst total'],
   purchases:['purchases','Purchases','number party vendor_reference status total created_at'],
+  purchase_history:['purchases','Historical purchases','vendor reference invoice_date sku product_name quantity unit rate gst freight_loading total'],
   payments:['payments','Payments','entry_number document party kind method amount booked_on memo reversed'],
   expenses:['expenses','Expenses','entry_number category method amount booked_on memo reversed'],
   reorders:['reorders','Reorders','sku name category vendor phone quantity unit stock low_stock status created_at'],
@@ -31,7 +38,12 @@ const exports = {
   reports:['reports','Financial report','metric amount'],
 } as const
 type ExportKey = keyof typeof exports
-const datedDatasets: ExportKey[] = ['sales','purchases','quotations','payments','expenses','delivery','reorders','reports']
+const datedDatasets: ExportKey[] = ['sales','purchases','quotations','payments','expenses','delivery','reorders','reports','purchase_history']
+const cutoverHints: Partial<Record<ImportKey,string>> = {
+  purchase_history:'One row per vendor invoice and SKU. GST and freight are line amounts. This records purchase history without receiving stock.',
+  opening_receivables:'Enter the unpaid amount per legacy invoice on the cutover date. Use the exact customer name.',
+  opening_payables:'Enter the unpaid amount per legacy bill on the cutover date. Use the exact vendor name.',
+}
 const specialHeadings: Record<string,string> = { sku:'SKU',gstin:'GSTIN',gst:'GST',gst_rate:'GST rate (%)',party:'Contact',joined_on:'Joining date',created_at:'Created at' }
 const label = (key: string) => specialHeadings[key] ?? key.replaceAll('_',' ').replace(/^./,char=>char.toUpperCase())
 type Preview = { rows: { row: number; key: string | null; status: string; message: string }[]; errors: number; saved: boolean; stale:boolean; preview_token:string }
@@ -40,8 +52,11 @@ export function Exchange({access}: {access: Access}) {
   const can = (key: string) => access.permissions.includes(key)
   const availableImports = (Object.keys(imports) as ImportKey[]).filter(key => {
     const source = imports[key]
-    return can('excel.create') && can(source.module+'.view')
-      && (key==='opening_stock' ? can('inventory.edit') && can('inventory.view_purchase_prices') : can(source.module+'.create'))
+    if (!can('excel.create') || !can(source.module+'.view')) return false
+    if (source.module==='payments') return can('payments.manage_payments')
+    if (key==='purchase_history') return can('purchases.create') && can('purchases.view_purchase_prices')
+    if (key==='opening_stock') return can('inventory.edit') && can('inventory.view_purchase_prices')
+    return can(source.module+'.create')
   })
   const availableExports = (Object.keys(exports) as ExportKey[]).filter(key=>can('excel.export') && can(exports[key][0]+'.view') && can(exports[key][0]+'.export'))
   const [direction,setDirection] = useState<'import'|'export'>(availableImports.length?'import':'export')
@@ -120,7 +135,7 @@ function ImportForm({available,access}: {available: ImportKey[];access: Access})
     finally {setBusy(false)}
   }
 
-  const update = !['opening_stock','categories'].includes(dataset) && access.permissions.includes(source.module+'.edit')
+  const update = !cutoverHints[dataset] && !['opening_stock','categories'].includes(dataset) && access.permissions.includes(source.module+'.edit')
   const counts = preview?.rows.reduce<Record<string,number>>((summary,row)=>({ ...summary,[row.status]:(summary[row.status] ?? 0)+1 }),{})
   return <>
     <section className="panel exchange-panel">
@@ -133,6 +148,7 @@ function ImportForm({available,access}: {available: ImportKey[];access: Access})
             <option value="new">Create new records only</option><option value="skip">Skip duplicates</option>
             {update && <option value="update">Add and update existing records</option>}</select></label>
         </div>
+        {cutoverHints[dataset] && <p className="hint">{cutoverHints[dataset]}</p>}
         {mode==='update' && <div className="notice">Matched rows replace editable fields. Include the values you want to keep in the workbook.</div>}
         <div className="exchange-actions">
           <button className="secondary" disabled={busy} onClick={()=>writeWorkbook('sr-build-tech-'+dataset+'-template',fields.map(key=>({key,label:key})),[]).catch(err=>setError(errorMessage(err)))}><Download size={17}/> Download template</button>
@@ -179,7 +195,7 @@ function ExportForm({available,access}: {available: ExportKey[];access: Access})
     try {
       let keys = exports[dataset][2].split(' ')
       if (!access.permissions.includes('inventory.view_purchase_prices')) keys=keys.filter(key=>key!=='average_cost')
-      if (dataset==='purchases' && !access.permissions.includes('purchases.view_purchase_prices')) keys=keys.filter(key=>key!=='total')
+      if (['purchases','purchase_history'].includes(dataset) && !access.permissions.includes('purchases.view_purchase_prices')) keys=keys.filter(key=>!['total','rate','gst','freight_loading'].includes(key))
       let rows=await rpc<ExportRow[]>('erp_exchange_export',{dataset,search_term:query,from_date:dated && from || null,to_date:dated && to || null})
       if(dataset==='reports')rows=rows.map(row=>({...row,metric:label(String(row.metric))}))
       const columns: Column[]=keys.map(key=>({key,label:label(key)}))

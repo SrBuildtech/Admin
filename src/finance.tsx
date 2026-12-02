@@ -7,10 +7,10 @@ import { money } from './trade-model'
 export type FinanceTab = 'payments' | 'expenses' | 'reports'
 type Section = 'receivables' | 'payables' | 'payments' | 'expenses'
 type Kind = 'customer_payment' | 'vendor_payment' | 'expense'
-type Balance = { id: string; number: string; party: string; total: number; paid: number; due: number }
+type Balance = { id: string; number: string; party: string; total: number; paid: number; due: number; opening?:boolean }
 type Entry = {
   id: string; entry_number: number; kind: Kind; amount: number; method: keyof typeof methods; booked_on: string
-  memo: string; category?: string; reversal_of?: string; reversed: boolean; party?: string; document?: string
+  memo: string; category?: string; reversal_of?: string; reversed: boolean; party?: string; document?: string; opening?:boolean
 }
 type Editor = { kind: Kind; balance?: Balance; entry?: Entry }
 type Report = {
@@ -97,7 +97,7 @@ function FinanceDirectory({ section, access, initialBalance }: { section: 'payme
       {rows && (isBalance ?
         <Table headers={['Document', selected === 'receivables' ? 'Customer' : 'Vendor', 'Total', 'Paid', 'Balance due', ...(dueDateAvailable?['Due date']:[]), 'Actions']} empty={!rows.length && 'No matching documents.'}>
           {(rows as Balance[]).slice(0,25).map(row => <tr key={row.id}>
-            <td><strong>{row.number}</strong></td><td>{row.party}</td><td>{money.format(row.total)}</td><td>{money.format(row.paid)}</td>
+            <td><strong>{row.number}</strong>{row.opening && <small className="cell-meta">Opening balance</small>}</td><td>{row.party}</td><td>{money.format(row.total)}</td><td>{money.format(row.paid)}</td>
             <td><strong>{money.format(row.due)}</strong></td>{dueDateAvailable && <td>
               {dueDates[row.id] ?? '—'}{row.due>0 && dueDates[row.id] && dueDates[row.id]<indianDate() && <small className="cell-meta">Overdue</small>}
               {managesPayments && <button className="quiet" onClick={()=>setCalendar(row)}>Edit due date</button>}</td>}
@@ -106,7 +106,7 @@ function FinanceDirectory({ section, access, initialBalance }: { section: 'payme
         </Table> :
         <Table headers={['Date', isExpense ? 'Category' : 'Document', 'Amount', 'Method', 'Memo', 'Actions']} empty={!rows.length && 'No matching entries.'}>
           {(rows as Entry[]).slice(0,25).map(row => <tr key={row.id}>
-            <td>{row.booked_on}</td><td><strong>{row.category || row.document}</strong>{row.party && <small className="cell-meta">{row.party}</small>}</td>
+            <td>{row.booked_on}</td><td><strong>{row.category || row.document}</strong>{row.opening && <small className="cell-meta">Opening balance</small>}{row.party && <small className="cell-meta">{row.party}</small>}</td>
             <td>{money.format(row.amount)}{row.reversal_of && <small className="cell-meta">Reversal</small>}{row.reversed && <small className="cell-meta">Reversed</small>}</td>
             <td>{methods[row.method]}</td><td className="address-cell">{row.memo || '—'}</td>
             <td>{canReverse && !row.reversed && !row.reversal_of ? <button className="quiet danger" onClick={() => setEditor({ kind: row.kind, entry: row })}>Reverse</button> : '—'}</td></tr>)}

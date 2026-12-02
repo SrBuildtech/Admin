@@ -51,7 +51,7 @@ before(async () => {
   customer = (await change('customer.create',{name:'Test customer'})).id
   vendor = (await change('vendor.create',{name:'Test vendor'})).id
   await db.exec('reset role')
-  for (const file of ['20261203000400_fulfilment.sql','20261203000500_insights.sql']) {
+  for (const file of ['20261203000400_fulfilment.sql','20261203000500_insights.sql','20261203000600_cutover.sql']) {
     await db.exec(await readFile(new URL('../supabase/migrations/' + file,import.meta.url),'utf8'))
   }
   await as(owner)

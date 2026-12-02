@@ -7,6 +7,7 @@ import {
   formatDate, localGstName, money, previewTotals, quantities, stateName, states,
 } from './trade-model'
 import { Modal, Table } from './controls'
+import { PurchaseHistory } from './purchase-history'
 import { WarehouseField } from './fulfil-fields'
 
 const copy = {
@@ -26,6 +27,7 @@ export function TradeWorkspace({ section, access, onReorder }: { section: TradeT
   const can = (action: string) => access.permissions.includes(section + '.' + action)
   const canRead = can('view')
   const [data, setData] = useState<Directory | null>(null)
+  const [historical,setHistorical]=useState(false)
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
   const [revision, setRevision] = useState(0)
@@ -41,7 +43,7 @@ export function TradeWorkspace({ section, access, onReorder }: { section: TradeT
   const hasPurchaseCost = access.permissions.includes('purchases.view_purchase_prices')
 
   useEffect(() => {
-    if (!canRead) return
+    if (!canRead || historical) return
     let current = true
     const timer = setTimeout(() => {
       rpc<Directory>('erp_trade_directory', { section, page_number: page, search_term: query }).then(value => {
@@ -51,7 +53,7 @@ export function TradeWorkspace({ section, access, onReorder }: { section: TradeT
       })
     }, 175)
     return () => { current = false; clearTimeout(timer) }
-  }, [canRead, page, query, revision, section])
+  }, [canRead, historical, page, query, revision, section])
 
   async function submit(operation: string, payload: object) {
     const input = JSON.stringify([operation, payload])
@@ -96,7 +98,12 @@ export function TradeWorkspace({ section, access, onReorder }: { section: TradeT
     </div>
     {notice && <div className="notice" role="status">{notice}</div>}
     {error && <div className="notice error" role="alert">{error}<button className="secondary" onClick={() => setRevision(value => value + 1)}>Retry</button></div>}
-    {canRead && <section className="panel">
+    {section==='purchases' && canRead && <div className="finance-tabs" aria-label="Purchase views">
+      <button className={historical?'secondary':'primary'} aria-pressed={!historical} onClick={()=>setHistorical(false)}>Purchase orders</button>
+      <button className={historical?'primary':'secondary'} aria-pressed={historical} onClick={()=>setHistorical(true)}>Historical purchases</button>
+    </div>}
+    {historical && canRead && <PurchaseHistory prices={hasPurchaseCost}/>}
+    {canRead && !historical && <section className="panel">
       <div className="panel-head"><h2>{section === 'sales' ? 'Invoice directory' : section === 'purchases' ? 'Purchase orders' : section === 'inventory' ? 'Product directory' : 'Contact directory'}</h2>
         <label className="search"><Search size={18}/><input aria-label={'Search ' + labels.title.toLowerCase()} value={query} placeholder="Search…" onChange={event => { setQuery(event.target.value); setPage(0) }}/></label>
       </div>
