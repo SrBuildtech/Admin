@@ -233,3 +233,9 @@ Goods costs and GST use the posted line amounts. Freight and loading appear in t
 Open **Finance → Sales trends** and choose Daily, Weekly, Monthly, or Yearly. Periods use Indian Standard Time and calendar dates. Weeks start on Monday. The first and last rows show the part of each period inside the selected dates. Empty periods show zero so gaps in sales remain visible.
 
 The report uses posted invoices including charges, customer credits, and their reversals, with GST shown separately. Each document affects its posting date. Viewing requires Sales View and Reports View. Excel and PDF require Reports Export and include all periods in the selected range. Apply the sales trends migration after product purchases.
+
+## Phase 26 purchase trends
+
+Open **Finance → Purchase trends** and choose Daily, Weekly, Monthly, or Yearly. Fully received purchases appear on their final receipt date. Supplier returns and their reversals change net purchases and GST on their posting dates. Net purchases before GST include freight and loading.
+
+Periods use Indian Standard Time, and weeks start on Monday. Empty periods show zero, and the first and last rows are limited to the dates selected. Viewing requires Purchases View, Purchases View purchase prices, and Reports View. Excel and PDF require Reports Export. Apply the purchase trends migration after sales trends.

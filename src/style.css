@@ -250,8 +250,8 @@ textarea { width: 100%; font: inherit; resize: vertical; color: #23372c; padding
 }
 .aging-buckets { padding: 0 1.1rem; }
 
-.sales-trend-bars li { grid-template-columns: max-content minmax(1.5rem,1fr) max-content; }
-.sales-trend-bars .trend-track { position: relative; }
-.sales-trend-bars .trend-track::before { position: absolute; content: ''; inset: 0 auto 0 50%; width: 1px; background: #93a89e; }
-.sales-trend-bars .trend-track span { position: absolute; }
-.sales-trend-bars .trend-track .negative { background: #a64c2c; }
+.calendar-trend-bars li { grid-template-columns: max-content minmax(1.5rem,1fr) max-content; }
+.calendar-trend-bars .trend-track { position: relative; }
+.calendar-trend-bars .trend-track::before { position: absolute; content: ''; inset: 0 auto 0 50%; width: 1px; background: #93a89e; }
+.calendar-trend-bars .trend-track span { position: absolute; }
+.calendar-trend-bars .trend-track .negative { background: #a64c2c; }
