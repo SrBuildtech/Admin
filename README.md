@@ -227,3 +227,9 @@ Net purchases before GST include recorded freight and loading charges. GST and t
 Open **Finance → Product purchases** and choose a date range. Search by product, SKU, or current category. Orders contribute their full line quantities on the final receipt date. Supplier returns reduce net quantities and goods costs, and supplier return reversals restore them on their own posting dates. Quantities use the unit recorded on the purchase line.
 
 Goods costs and GST use the posted line amounts. Freight and loading appear in the Purchase register. The report uses Indian Standard Time and requires Purchases View, Purchases View purchase prices, and Reports View. Excel and PDF downloads require Reports Export. Apply the product purchases migration after vendor purchasing.
+
+## Phase 25 sales trends
+
+Open **Finance → Sales trends** and choose Daily, Weekly, Monthly, or Yearly. Periods use Indian Standard Time and calendar dates. Weeks start on Monday. The first and last rows show the part of each period inside the selected dates. Empty periods show zero so gaps in sales remain visible.
+
+The report uses posted invoices including charges, customer credits, and their reversals, with GST shown separately. Each document affects its posting date. Viewing requires Sales View and Reports View. Excel and PDF require Reports Export and include all periods in the selected range. Apply the sales trends migration after product purchases.
