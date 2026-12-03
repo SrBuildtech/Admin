@@ -169,3 +169,11 @@ Open **Finance → Product profitability** and choose product or current categor
 With no search filter, the reconciliation shows invoice-level charges and any difference between the original sale cost attributed to the product and the actual cost recorded when reversing a customer return. These amounts reconcile product gross profit to the company gross profit in Financial reports. Operating expenses, supplier return variance, and stock adjustments remain in the operating result. Historical sales group under the product's current category.
 
 Viewing requires Reports View and View profit. Excel and CSV require Reports Export. Apply the profitability migration after stock counts.
+
+## Phase 16 receivables and payables aging
+
+Open **Finance → Aging reports** and choose Receivables or Payables. Search a contact or document reference to narrow the totals. Select a bucket to filter the document list. The current bucket includes balances due today or later. Overdue buckets cover 1–30, 31–60, 61–90, and 91 or more days past due. Documents with no due date have their own bucket.
+
+This is a live report as of the current date in Indian Standard Time. Open amounts use the same posted payments, credits, refunds, reversals, and opening balances as the receivables and payables ledgers. Fully settled documents are omitted. Vendor purchases appear after final receipt. Assign or correct due dates from **Payments & accounts**.
+
+Viewing requires Payments View. Excel and CSV require Payments Export and use the current search and bucket. Apply the aging migration after profitability.

@@ -248,3 +248,4 @@ textarea { width: 100%; font: inherit; resize: vertical; color: #23372c; padding
   .statement-stats { grid-template-columns: 1fr; }
   .statement-stats .stat > div { display: block; }
 }
+.aging-buckets { padding: 0 1.1rem; }
