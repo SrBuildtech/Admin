@@ -197,3 +197,9 @@ Viewing requires Sales View and Reports View. Excel and PDF downloads also requi
 Open **Finance → Purchase register** and filter by posting date, document type, vendor name, or reference. A purchase appears on the date its final receipt is posted, using Indian Standard Time. The report uses recorded goods amounts, GST, freight, and loading. Supplier returns reduce the goods amount and GST, while reversals restore those amounts. Imported purchase history remains available through Import & export.
 
 Viewing requires Purchases View, Purchases View purchase prices, and Reports View. Excel and PDF downloads also require Reports Export. Apply the purchase register migration after the sales register migration.
+
+## Phase 20 inventory availability and valuation
+
+Open **Staff & logistics → Inventory report** for current stock on hand across the company or at a selected warehouse. Filter by category, stock status, product name, or SKU. The report includes zero-stock products even when they have never been stocked at the selected location. Status compares the selected quantity with the product's existing low-stock threshold.
+
+Valuation uses the recorded company-wide weighted-average unit cost. Each product's stock value is rounded to two decimals before summing the filtered total. Cost fields and value sorting require Inventory View purchase prices. Viewing requires Inventory View, and Excel or PDF downloads require Inventory Export. Apply the inventory report migration after the purchase register migration.
