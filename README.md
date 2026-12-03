@@ -67,6 +67,12 @@ Set the Vercel project root to the root of the GitHub repository and its product
 
 Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the Vercel project's production environment before building. Use the project's browser-safe Supabase key. Add the Vercel production URL to Supabase's allowed auth redirects. Deployments from GitHub build the frontend. They do not apply the SQL migrations. Apply any pending files from `supabase/migrations/` in order in the target Supabase project, then verify the owner can sign in and open each new module.
 
+### Custom domain
+
+The portal is served at `https://srbuildtech.com/admin`. Vercel temporarily redirects requests for the custom domain root to `/admin`. Remove that redirect when the public site is ready. Keep the portal's `/admin` route and `/admin/assets/` available if the public site and portal are later served from separate projects. The existing Vercel URL continues to serve the portal.
+
+Allow the exact `https://srbuildtech.com/admin` return URL in Supabase Authentication → URL Configuration and set it as the Site URL after cutover. Google Cloud's OAuth redirect URI stays set to the Supabase Auth callback. If you add the custom domain to the Google client's JavaScript origins, use `https://srbuildtech.com`.
+
 ## Phase 4 sales and purchasing workflows
 
 - **CRM & follow-ups** records customer notes, pipeline stage, due date, lead source, expected value, and an assigned employee. The agenda highlights due and overdue work in the portal. Staff can see follow-ups they created or were assigned. Team-wide viewing and assigning other staff require **Customers → Approve**. Use **Customers → Create** and **Customers → Edit** to add or update follow-ups.
