@@ -203,3 +203,9 @@ Viewing requires Purchases View, Purchases View purchase prices, and Reports Vie
 Open **Staff & logistics → Inventory report** for current stock on hand across the company or at a selected warehouse. Filter by category, stock status, product name, or SKU. The report includes zero-stock products even when they have never been stocked at the selected location. Status compares the selected quantity with the product's existing low-stock threshold.
 
 Valuation uses the recorded company-wide weighted-average unit cost. Each product's stock value is rounded to two decimals before summing the filtered total. Cost fields and value sorting require Inventory View purchase prices. Viewing requires Inventory View, and Excel or PDF downloads require Inventory Export. Apply the inventory report migration after the purchase register migration.
+
+## Phase 21 stock sales activity
+
+Open **Staff & logistics → Stock sales activity**. Choose the sales period and warehouse, then set the minimum number of selling days for fast-moving products. The default is five selling days in the last 30 calendar days. A product is slow-moving when it has sales on fewer days than the threshold, and appears under No sales when it has no posted sales in the period. Dates use Indian Standard Time.
+
+The report counts distinct calendar days with posted sales and shows gross quantities sold before returns. Receipts, transfers, returns and stock adjustments do not count as selling days. Current stock reflects the selected warehouse scope at the time of the report. Viewing requires Inventory View. Excel and PDF require Inventory Export. Apply the sales velocity migration after the inventory report migration.
