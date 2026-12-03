@@ -7,11 +7,11 @@ import { useWarehouses } from './fulfil-fields'
 import { documentNumber, formatDate, localGstName, money, quantities, stateName, type Contact, type DocumentRow } from './trade-model'
 
 type SourceLine = { id:string; product_name:string; unit:string; fractional:boolean; remaining:number; open_delivery:boolean }
-type Source = { id:string; number:number; party:string; lines:SourceLine[] }
+type Source = { id:string; number:number; invoice_ref?:string; party:string; lines:SourceLine[] }
 type ReturnLine = { invoice_line_id?:string; purchase_line_id?:string; gst?:number; item:string; unit:string; quantity:number; hsn_sac?:string; restock:boolean; taxable:number; cgst:number; sgst:number; igst:number }
 type Preview = { gst?:number; lines:ReturnLine[]; taxable:number; cgst:number; sgst:number; igst:number; total:number; refund:number; warehouse?:string }
 type Note = Omit<Preview,'refund'> & {
-  id:string; number:number; invoice_number:number; invoice_date:string; purchase_number?:number; purchase_date?:string; supplier_reference?:string; vendor?:Contact; created_at:string; party:string; reason:string;
+  id:string; number:number; invoice_number:number; invoice_ref?:string; invoice_date:string; purchase_number?:number; purchase_date?:string; supplier_reference?:string; vendor?:Contact; created_at:string; party:string; reason:string;
   supplier?:Supplier | null; customer:Contact; supplier_state:string; supply_state:string;
   refund?:number; refund_method?:string; refund_reference?:string; reversal_number?:number; reversed_at?:string; reversal_reason?:string
   refund_reversal_method?:string; refund_reversal_reference?:string
@@ -19,7 +19,7 @@ type Note = Omit<Preview,'refund'> & {
 const methods = { cash:'Cash',upi:'UPI',bank_transfer:'Bank transfer',credit_card:'Credit card',debit_card:'Debit card' }
 const noteNumber = (value:number,supplier:boolean) => (supplier?'SRN-':'CN-')+String(value).padStart(5,'0')
 const reversalNumber = (value:number) => 'RR-'+String(value).padStart(5,'0')
-const sourceNumber = (value:number,supplier:boolean) => documentNumber(supplier?'purchases':'sales',value)
+const sourceNumber = (value:number,supplier:boolean,reference?:string) => reference ?? documentNumber(supplier?'purchases':'sales',value)
 const returnsRpc = (operation:string,supplier:boolean) => (supplier?'erp_supplier_returns_':'erp_returns_')+operation
 
 export function ReturnsWorkspace({access, initialDocument, supplier = false}: {access:Access;initialDocument?:DocumentRow;supplier?:boolean}) {
@@ -60,7 +60,7 @@ export function ReturnsWorkspace({access, initialDocument, supplier = false}: {a
       {rows && <Table headers={[supplier?'Return note':'Credit note',supplier?'Purchase order':'Original invoice',supplier?'Vendor':'Customer','Posted',...(canSeePrice?['Total credit']:[]),'Actions']}
         empty={!rows.length && (supplier?'No matching supplier returns.':'No matching credit notes.')}>
         {rows.slice(0,25).map(row=><tr key={row.id}><td><strong>{noteNumber(row.number,supplier)}</strong>{row.reversed_at && <small className="cell-meta">Reversed</small>}</td>
-          <td>{sourceNumber(supplier?row.purchase_number!:row.invoice_number,supplier)}{supplier && <small className="cell-meta">{row.supplier_reference}</small>}</td>
+          <td>{sourceNumber(supplier?row.purchase_number!:row.invoice_number,supplier,row.invoice_ref)}{supplier && <small className="cell-meta">{row.supplier_reference}</small>}</td>
           <td>{row.party}</td><td>{formatDate(row.created_at)}</td>{canSeePrice && <td>{money.format(row.total)}</td>}
           <td><button className="quiet" onClick={()=>setSelected(row.id)}>Open</button></td></tr>)}</Table>}
       {(page>0 || (rows?.length ?? 0)>25) && <div className="pager"><span>Page {page+1}</span>
@@ -150,7 +150,7 @@ function ReturnEditor({initialDocument,canRestock,canRefund,close,posted,supplie
   return <Modal title={review?supplier?'Review supplier return':'Review credit note':supplier?'New supplier return':'New customer return'} close={close} busy={busy} wide><form onSubmit={submit}>
     <div className="modal-body">
       {!review && <>
-        <div className="picker"><label>{supplier?'Find received purchase':'Find invoice'}<input value={searching?search:document?sourceNumber(document.number,supplier)+' · '+document.party:''}
+        <div className="picker"><label>{supplier?'Find received purchase':'Find invoice'}<input value={searching?search:document?sourceNumber(document.number,supplier,document.invoice_ref)+' · '+document.party:''}
           placeholder={supplier?'Purchase order number or vendor':'Invoice number or customer'} onFocus={()=>setSearching(true)}
           onChange={event=>{setChoices(undefined);setSearchError('');setSearch(event.target.value)}}
           onKeyDown={event=>{if(searching && event.key==='Enter')event.preventDefault();if(searching && event.key==='Escape'){event.stopPropagation();event.preventDefault();setSearching(false)}}}/></label>
@@ -159,7 +159,7 @@ function ReturnEditor({initialDocument,canRestock,canRefund,close,posted,supplie
               choices.map(row=><button key={row.id} type="button" onClick={()=>{
                 if(row.id!==document?.id){setSource(undefined);setDocument(row);setQuantity({});setRestock({});setWarehouse('');setError('')}
                 setSearching(false)
-              }}><strong>{sourceNumber(row.number,supplier)}</strong><small>{row.party}</small></button>)}
+              }}><strong>{sourceNumber(row.number,supplier,row.invoice_ref)}</strong><small>{row.party}</small></button>)}
             <button className="quiet" type="button" onClick={()=>setSearching(false)}>Close search</button>
           </div>}
         </div>
@@ -180,7 +180,7 @@ function ReturnEditor({initialDocument,canRestock,canRefund,close,posted,supplie
         </>}
       </>}
       {review && <>
-        <div className="notice">{sourceNumber(source!.number,supplier)} · {source?.party} · {reason}</div>
+        <div className="notice">{sourceNumber(source!.number,supplier,source!.invoice_ref)} · {source?.party} · {reason}</div>
         {supplier && <p>Supplier credit reference · {supplierReference}</p>}
         {review.warehouse && <p>{supplier?'Returned from':'Restock location'} · {review.warehouse}</p>}
         <CreditLines lines={review.lines} supplier={supplier}/>
@@ -254,7 +254,7 @@ function CreditDocument({id,close,canPrint,supplier,prices,canReverse,canRestock
         <div className="invoice-parties"><div><p>{supplier?'Vendor':'Customer'}</p><strong>{note.party}</strong>
           {(supplier?note.vendor?.address:note.customer?.address) && <p className="invoice-address">{supplier?note.vendor?.address:note.customer.address}</p>}
           {(supplier?note.vendor?.gstin:note.customer?.gstin) && <p>GSTIN {supplier?note.vendor?.gstin:note.customer.gstin}</p>}</div>
-          <div><p>{supplier?'Purchase order':'Original invoice'}</p><strong>{sourceNumber(supplier?note.purchase_number!:note.invoice_number,supplier)}</strong>
+          <div><p>{supplier?'Purchase order':'Original invoice'}</p><strong>{sourceNumber(supplier?note.purchase_number!:note.invoice_number,supplier,note.invoice_ref)}</strong>
           <p>{formatDate(supplier?note.purchase_date!:note.invoice_date)}</p>
           {supplier ? <p>Supplier credit reference · {note.supplier_reference}</p> : <p>Place of supply · {stateName(note.supply_state)}</p>}</div></div>
         {note.reversed_at && <div className="notice invoice-reversal"><div><strong>Reversed by {reversalNumber(note.reversal_number!)}</strong>

@@ -5,7 +5,7 @@ import { states } from './trade-model'
 
 export type Supplier = {
   legal_name:string; address:string; state_code:string; gstin:string; phone:string; email:string
-  trading_name?:string; terms:string; return_policy:string; payment_days:number | null; revision?:string
+  trading_name?:string; logo_id?:string | null; terms:string; return_policy:string; payment_days:number | null; revision?:string
 }
 export type InvoiceMeta = { due_on?:string | null; total_decimal?:string; paid?:number; balance?:number; credited?:number }
 
@@ -79,6 +79,9 @@ type BusinessSettings = {
   trading_name: string
   warehouse_id: string | null
   revision: string
+  invoice_prefix: string
+  has_logo: boolean
+  reorder_threshold: number
   next_invoice_number: number
   warehouses: { id: string; name: string; main: boolean }[]
 }
@@ -106,8 +109,20 @@ function BusinessSettingsPanel({ mayEdit }: { mayEdit: boolean }) {
     setError('')
     setSaved(false)
     try {
+      const fields = new FormData(form)
+      const logo = fields.get('logo')
+      fields.delete('logo')
+      const payload = Object.fromEntries(fields)
+      if (logo instanceof File && logo.size) {
+        if (logo.size > 153600 || !['image/png', 'image/jpeg'].includes(logo.type)) {
+          throw new Error('Choose a PNG or JPEG logo up to 150 KB.')
+        }
+        const bytes = new Uint8Array(await logo.arrayBuffer())
+        payload.logo_base64 = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''))
+        payload.logo_type = logo.type
+      }
       const updated = await rpc<BusinessSettings>('erp_business_settings_save', {
-        payload: Object.fromEntries(new FormData(form)), expected_revision: settings.revision,
+        payload, expected_revision: settings.revision,
       })
       form.reset()
       setSettings(updated)
@@ -124,9 +139,16 @@ function BusinessSettingsPanel({ mayEdit }: { mayEdit: boolean }) {
     {settings ? <form key={settings.revision} className="exchange-form" onSubmit={save}>
       <fieldset className="finance-fields" disabled={!mayEdit || busy}>
         <label>Trading name on invoices<input name="trading_name" maxLength={150} defaultValue={settings.trading_name}/></label>
+        <label>Invoice logo<input type="file" name="logo" accept="image/png,image/jpeg"/>
+          <small>PNG or JPEG up to 150 KB. {settings.has_logo ? 'A logo is set for new invoices.' : 'New invoices have no logo.'}</small></label>
+        {settings.has_logo && <label className="checkbox"><input type="checkbox" name="remove_logo"/> Remove logo from new invoices</label>}
+        <label>Invoice prefix<input name="invoice_prefix" required maxLength={7} pattern="[A-Za-z][A-Za-z0-9]{0,5}[-]"
+          defaultValue={settings.invoice_prefix ?? 'INV-'}/><small>Start with a letter and end with a hyphen, for example SRBT-.</small></label>
         <label>Next invoice sequence number<input name="next_invoice_number" type="number" step={1}
           min={settings.next_invoice_number} max={999999999} placeholder={String(settings.next_invoice_number)}/>
-          <small>Invoices use INV- followed by the sequence number. Leave this blank to continue the current sequence.</small></label>
+          <small>Leave this blank to continue the current sequence. Changes apply to newly posted invoices.</small></label>
+        <label>Default low-stock threshold for new products<input name="reorder_threshold" type="number"
+          min={0} max={999999999} step={1} required defaultValue={settings.reorder_threshold ?? 0}/></label>
         <label>Default warehouse for new stock transactions<select name="warehouse_id" defaultValue={settings.warehouse_id ?? ''}>
           <option value="">Use {settings.warehouses.find(location => location.main)?.name ?? 'Main Shop'}</option>
           {settings.warehouses.filter(location => !location.main).map(location => <option key={location.id} value={location.id}>{location.name}</option>)}

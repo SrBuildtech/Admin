@@ -148,19 +148,27 @@ test('launch workflows preserve invoice numbering, warehouse stock, payroll, and
     "select (public.erp_trade_directory('sales')->'rows'->0->>'id')::uuid as value"
   ))])
   const branch = (await fulfil('warehouse.create', { name: 'Launch test warehouse' })).id
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6l3sAAAAASUVORK5CYII='
   const settings = await rpc('erp_business_settings_save', [JSON.stringify({
     trading_name: 'Sample Materials', warehouse_id: branch, next_invoice_number: '1000',
+    invoice_prefix: 'srb-', reorder_threshold: '4', logo_base64: png, logo_type: 'image/png',
   }), initial.revision])
   assert.equal(settings.next_invoice_number, 1000)
+  assert.equal(settings.invoice_prefix, 'SRB-')
+  assert.equal(settings.has_logo, true)
   await assert.rejects(rpc('erp_business_settings_save', [JSON.stringify({}), initial.revision]), /changed/)
   await assert.rejects(rpc('erp_business_settings_save', [JSON.stringify({
     next_invoice_number: '999',
   }), settings.revision]), /current next number/)
   assert.equal(await rpc('erp_inventory_default', []), branch)
+  assert.equal(await rpc('erp_inventory_reorder_default', []), 4)
   await rpc('erp_billing_save', [JSON.stringify({ legal_name: 'Sample Supplier', address: 'Registered office',
     state_code: '27', gstin: '27ABCDE1234F1Z0' }), null])
 
-  const item = await makeProduct('LAUNCH', 'Launch test product', 'Piece', null)
+  const item = (await change('product.create', {
+    sku:'LAUNCH', name:'Launch test product', unit:'Piece', sale_rate:'100', gst_rate:'18',
+  })).id
+  assert.equal((await rpc('erp_trade_directory', ['inventory', 0, 'LAUNCH'])).rows[0].low_stock, 4)
   const purchase = await change('purchase.create', { party_id: vendor,
     lines: [{ product_id: item, quantity: '12', rate: '50' }] })
   await receive(purchase.id)
@@ -169,6 +177,19 @@ test('launch workflows preserve invoice numbering, warehouse stock, payroll, and
   const posted = await rpc('erp_trade_detail', ['sales', invoice.id])
   assert.deepEqual([posted.number, posted.total, posted.cgst, posted.sgst], [1000, 354, 27, 27])
   assert.equal(posted.supplier_snapshot.trading_name, 'Sample Materials')
+  assert.equal(posted.invoice_ref, 'SRB-01000')
+  assert.equal((await rpc('erp_trade_directory', ['sales', 0, 'SRB-01000'])).rows[0].invoice_ref, posted.invoice_ref)
+  assert.equal((await rpc('erp_fulfil_choices', ['invoice_lines', posted.invoice_ref]))[0].invoice, posted.invoice_ref)
+  assert.equal((await rpc('erp_finance_directory', ['receivables', 0, posted.invoice_ref]))[0].number, posted.invoice_ref)
+  assert.equal((await rpc('erp_sales_register', [today,today,'invoice',posted.invoice_ref])).rows[0].reference, posted.invoice_ref)
+  assert.equal((await rpc('erp_returns_source', [invoice.id])).invoice_ref, posted.invoice_ref)
+  assert.equal(await rpc('erp_invoice_logo', [invoice.id]), 'data:image/png;base64,' + png)
+  assert.equal(await rpc('erp_invoice_logo', [original.id]), null)
+  await rpc('erp_business_settings_save', [JSON.stringify({
+    trading_name: 'Sample Materials', warehouse_id: branch, invoice_prefix: 'NEXT-', remove_logo: 'on',
+  }), settings.revision])
+  assert.equal((await rpc('erp_trade_detail', ['sales', invoice.id])).invoice_ref, posted.invoice_ref)
+  assert.equal(await rpc('erp_invoice_logo', [invoice.id]), 'data:image/png;base64,' + png)
   assert.deepEqual(await rpc('erp_trade_detail', ['sales', original.id]), original)
   const warehouseStock = await rpc('erp_fulfil_read', ['warehouse_stock', branch])
   assert.equal(warehouseStock.find(row => row.sku === 'LAUNCH').quantity, 9)
@@ -203,6 +224,7 @@ test('launch workflows preserve invoice numbering, warehouse stock, payroll, and
   assert.deepEqual(await rpc('erp_delivery_proofs', [delivery]), [{ id: proof[1], filename: 'receipt.pdf' }])
   await as(clerk)
   await assert.rejects(rpc('erp_delivery_proofs', [delivery]), /Access denied/)
+  await assert.rejects(rpc('erp_invoice_logo', [invoice.id]), /Access denied/)
   await assert.rejects(rpc('erp_delivery_proof_add', proof), /Access denied/)
   await assert.rejects(rpc('erp_salary_with_expense', [salaryRequest, JSON.stringify(salary)]), /Access denied/)
 

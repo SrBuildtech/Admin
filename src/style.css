@@ -171,6 +171,7 @@ textarea { width: 100%; font: inherit; resize: vertical; color: #23372c; padding
 .detail-header + .table-scroll input { min-width: 100px; }
 .invoice-print { display: grid; gap: 1.15rem; min-width: 0; }
 .invoice-heading, .invoice-parties { display: grid; grid-template-columns: 1fr auto; gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.invoice-logo { display: block; max-width: min(100%, 160px); max-height: 64px; object-fit: contain; margin-bottom: .5rem; }
 .invoice-heading h2 { font-size: 1.55rem; margin-top: .25rem; }
 .invoice-parties { grid-template-columns: 1fr 1fr; }
 .invoice-parties p { overflow-wrap: anywhere; }

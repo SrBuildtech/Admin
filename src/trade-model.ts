@@ -7,7 +7,7 @@ export type Product = {
 }
 export type Contact = { id: string; name: string; phone: string; address?: string; gstin: string }
 export type Category = { id: string; name: string }
-export type DocumentRow = { id: string; number: number; party: string; created_at: string; status?: string; vendor_reference?: string; total?: number }
+export type DocumentRow = { id: string; number: number; invoice_ref?: string; party: string; created_at: string; status?: string; vendor_reference?: string; total?: number }
 export type PurchaseLine = { id: string; name: string; unit: string; fractional: boolean; quantity: number; received: number; rate?: number; gst_rate?: number; tax?: number; taxable_amount?: number }
 export type InvoiceLine = { id: string; product_name: string; unit: string; quantity: number; rate: number; discount: number; taxable_amount: number; gst_rate: number; hsn_sac?:string; cgst: number; sgst: number; igst: number }
 export type Purchase = DocumentRow & { subtotal?: number; gst?: number; freight?: number; loading?: number; lines: PurchaseLine[] }

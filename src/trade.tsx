@@ -124,7 +124,7 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
           }
           if (isDocument) {
             const item = row as DocumentRow
-            return <tr key={item.id}><td><strong>{documentNumber(section,item.number)}</strong>{item.vendor_reference && <small className="cell-meta">{item.vendor_reference}</small>}</td>
+            return <tr key={item.id}><td><strong>{item.invoice_ref ?? documentNumber(section,item.number)}</strong>{item.vendor_reference && <small className="cell-meta">{item.vendor_reference}</small>}</td>
               <td>{item.party}</td><td>{formatDate(item.created_at)}</td><td><span className={'badge ' + (item.status === 'Received' || section === 'sales' ? 'green' : '')}>{item.status ?? 'Posted'}</span></td>
               {(section === 'sales' || hasPurchaseCost) && <td>{item.total === undefined ? '—' : money.format(item.total)}</td>}
               <td><button className="quiet" onClick={() => setDetailId(item.id)}>Open</button></td></tr>
@@ -154,6 +154,15 @@ function RecordEditor({ section, editor, categories, close, submit, busy }: {
   const product = isProduct ? editor.row as Product | undefined : undefined
   const contact = !isProduct && !isCategory ? editor.row as Contact | undefined : undefined
   const [fractional,setFractional] = useState(product?.fractional ?? false)
+  const [reorderThreshold,setReorderThreshold] = useState<number>()
+  useEffect(() => {
+    if (!isProduct || product) return
+    let current = true
+    rpc<number>('erp_inventory_reorder_default').then(defaultValue => {
+      if (current) setReorderThreshold(defaultValue)
+    }).catch(() => {})
+    return () => { current = false }
+  }, [isProduct, product])
   const [error,setError] = useState('')
   const fieldName = isCategory ? 'category' : isProduct ? 'product' : section === 'customers' ? 'customer' : 'vendor'
 
@@ -161,6 +170,7 @@ function RecordEditor({ section, editor, categories, close, submit, busy }: {
     event.preventDefault()
     setError('')
     const fields = Object.fromEntries(new FormData(event.currentTarget))
+    if (isProduct && !product && fields.low_stock === '') delete fields.low_stock
     if (!fields.hsn_sac && product?.hsn_sac===undefined) delete fields.hsn_sac
     const payload = { ...fields, ...(editor.row && { id: editor.row.id }), ...(isProduct && { fractional }) }
     try { await submit(fieldName + (editor.row ? '.edit' : '.create'),payload) }
@@ -174,7 +184,8 @@ function RecordEditor({ section, editor, categories, close, submit, busy }: {
           <div className="field-grid"><label>SKU<input name="sku" required maxLength={40} defaultValue={product?.sku}/></label>
             <label>Category<select name="category_id" defaultValue={product?.category_id ?? ''}><option value="">Uncategorised</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label></div>
           <div className="field-grid"><label>Stock unit<input name="unit" required maxLength={40} placeholder="e.g. Bag or tonne" defaultValue={product?.unit}/></label>
-            <label>Low-stock threshold<input name="low_stock" type="number" min="0" required step={fractional ? '.001' : '1'} defaultValue={product?.low_stock ?? 0}/></label></div>
+            <label>Low-stock threshold<input name="low_stock" type="number" min="0" required={Boolean(product)} step={fractional ? '.001' : '1'} defaultValue={product?.low_stock}
+              placeholder={product ? undefined : 'Default: ' + (reorderThreshold ?? 'business setting')}/></label></div>
           <label className="checkbox"><input type="checkbox" checked={fractional} onChange={event => setFractional(event.target.checked)}/> Allow fractional quantities</label>
           <div className="field-grid"><label>Selling rate (₹)<input name="sale_rate" type="number" min="0" step=".01" required defaultValue={product?.sale_rate}/></label>
             <label>GST rate (%)<input name="gst_rate" type="number" min="0" max="100" step=".01" required defaultValue={product?.gst_rate ?? 0}/></label></div>
@@ -374,6 +385,18 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
   const [data,setData] = useState<Movements | Purchase | Invoice>()
   const [invoiceMeta,setInvoiceMeta]=useState<InvoiceMeta>()
   const invoiceText=useRef<HTMLElement>(null)
+  const [logo, setLogo] = useState<{ id: string; url: string | null }>()
+  const [logoError, setLogoError] = useState('')
+  const logoId = section==='sales' ? (data as Invoice | undefined)?.supplier_snapshot?.logo_id : undefined
+  useEffect(() => {
+    if (!logoId) return
+    let current = true
+    setLogoError('')
+    rpc<string | null>('erp_invoice_logo', { invoice_key: id }).then(url => {
+      if (current) setLogo({ id, url })
+    }).catch(err => { if (current) setLogoError(errorMessage(err)) })
+    return () => { current = false }
+  }, [id, logoId])
   const [clipboardMessage,setClipboardMessage]=useState('')
   useEffect(()=>{
     if(section!=='sales')return
@@ -452,9 +475,10 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
     const words=amountInWords(invoiceMeta?.total_decimal ?? invoice.total.toFixed(2))
     body = <><article className="invoice-print" ref={invoiceText}>
       <div className="invoice-heading"><div>
+        {logo?.id === id && logo.url && <img className="invoice-logo" alt="" src={logo.url}/>}
         <p>{supplier?.trading_name || supplier?.legal_name || 'SR Build Tech'}</p>
         {supplier?.trading_name && supplier.trading_name !== supplier.legal_name && <p>{supplier.legal_name}</p>}
-        <h2>{supplier?.gstin && invoice.cgst+invoice.sgst+invoice.igst>0 ? 'Tax invoice' : 'Invoice'} {documentNumber(section,invoice.number)}</h2>
+        <h2>{supplier?.gstin && invoice.cgst+invoice.sgst+invoice.igst>0 ? 'Tax invoice' : 'Invoice'} {invoice.invoice_ref ?? documentNumber(section,invoice.number)}</h2>
         {supplier?.address && <p className="invoice-address">{supplier.address}</p>}
         {supplier?.gstin && <p>GSTIN {supplier.gstin}</p>}
         {(supplier?.phone || supplier?.email) && <p>{[supplier.phone,supplier.email].filter(Boolean).join(' · ')}</p>}
@@ -481,7 +505,7 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
         {supplier.return_policy && <div><h3>Return policy</h3><p>{supplier.return_policy}</p></div>}
       </div>}
       {supplier && <div className="invoice-signature">Authorised signature</div>}
-    </article>{clipboardMessage && <p className="no-print" role="status">{clipboardMessage}</p>}</>
+    </article>{clipboardMessage && <p className="no-print" role="status">{clipboardMessage}</p>}{logoError && <p className="notice error no-print" role="alert">{logoError}</p>}</>
     footer = <>{footer}{onReturn && <button type="button" className="secondary" onClick={()=>onReturn(invoice)}><RotateCcw size={17}/> Create return</button>}{canCopy && <button type="button" className="secondary" onClick={async()=>{
       try {
         const text=invoiceText.current?.innerText
@@ -490,7 +514,12 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
         setClipboardMessage('Invoice copied.')
       } catch {setClipboardMessage('Clipboard access is unavailable. Select the invoice text to copy it.')}
     }}><ClipboardCopy size={17}/> Copy invoice</button>}
-    {canPrint && <button type="button" className="primary" onClick={() => window.print()}><Printer size={18}/> Print invoice</button>}</>
+    {canPrint && <button type="button" className="primary" disabled={Boolean(logoId && logo?.id !== id && !logoError)}
+      onClick={async () => {
+        const image = invoiceText.current?.querySelector('img')
+        await image?.decode().catch(() => {})
+        window.print()
+      }}><Printer size={18}/> Print invoice</button>}</>
   }
 
   return <Modal title={section === 'inventory' ? 'Stock history' : section === 'purchases' ? 'Purchase order' : 'Posted invoice'} close={close} busy={busy} wide>
