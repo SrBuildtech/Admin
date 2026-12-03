@@ -221,3 +221,9 @@ Sales include charges and apply customer credits and reversals on their posting 
 Open **Finance → Vendor purchasing** to rank vendors by net purchases before GST or sort by vendor name or latest completed receipt. Filter by date and vendor name. Purchases are counted once on final receipt. Supplier returns and reversals affect totals on their own posting dates. A vendor with a return or reversal can appear without a received purchase in the period.
 
 Net purchases before GST include recorded freight and loading charges. GST and totals including GST are shown separately. The report covers operational purchase documents and uses Indian Standard Time. Viewing requires Vendors View, Purchases View, Purchases View purchase prices, and Reports View. Excel and PDF downloads require Reports Export. Apply the vendor purchasing migration after the customer sales migration.
+
+## Phase 24 product purchases
+
+Open **Finance → Product purchases** and choose a date range. Search by product, SKU, or current category. Orders contribute their full line quantities on the final receipt date. Supplier returns reduce net quantities and goods costs, and supplier return reversals restore them on their own posting dates. Quantities use the unit recorded on the purchase line.
+
+Goods costs and GST use the posted line amounts. Freight and loading appear in the Purchase register. The report uses Indian Standard Time and requires Purchases View, Purchases View purchase prices, and Reports View. Excel and PDF downloads require Reports Export. Apply the product purchases migration after vendor purchasing.
