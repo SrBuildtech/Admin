@@ -215,3 +215,9 @@ The report counts distinct calendar days with posted sales and shows gross quant
 Open **Finance → Customer sales**. The report ranks customers by net sales before GST by default and can sort by name or most recent invoice. New customers posted their first invoice in the period. Returning customers posted an invoice both before and during the period. Inactive customers have earlier invoices and no invoice in the selected period. No invoice yet means the current customer record has no posted invoice by the period end.
 
 Sales include charges and apply customer credits and reversals on their posting dates, so a credit can reduce net sales even for an inactive customer. Dates use Indian Standard Time. Viewing requires Customers View, Sales View, and Reports View. Excel and PDF downloads require Reports Export. Apply the customer sales migration after the sales velocity migration.
+
+## Phase 23 vendor purchasing
+
+Open **Finance → Vendor purchasing** to rank vendors by net purchases before GST or sort by vendor name or latest completed receipt. Filter by date and vendor name. Purchases are counted once on final receipt. Supplier returns and reversals affect totals on their own posting dates. A vendor with a return or reversal can appear without a received purchase in the period.
+
+Net purchases before GST include recorded freight and loading charges. GST and totals including GST are shown separately. The report covers operational purchase documents and uses Indian Standard Time. Viewing requires Vendors View, Purchases View, Purchases View purchase prices, and Reports View. Excel and PDF downloads require Reports Export. Apply the vendor purchasing migration after the customer sales migration.
