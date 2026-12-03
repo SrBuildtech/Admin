@@ -145,3 +145,11 @@ Use **Record transfer** for completed cash deposits, withdrawals, and transfers 
 Open an account and choose **Reconcile account** to compare its balance through a date with a bank statement or a physical cash count. Matching balances close the period. Reopen the most recent closed period with a reason before correcting its movements. Reopening preserves the original reconciliation record. The read permission is Payments View and changes require Manage payments.
 
 Apply the treasury migration after return reversals. Existing payments and refunds stay unassigned until staff link them to their actual accounts.
+
+## Phase 13 customer and vendor statements
+
+Open **Finance → Statements**, select **Customer** or **Vendor**, find the contact by name, phone, or GSTIN, and choose a date range. The statement shows the balance before the period, chronological entries, running balances, and the closing balance. Dates use Indian Standard Time.
+
+Customer debits increase receivables and vendor credits increase payables. Posted invoices and fully received purchases appear alongside imported opening balances, payments, credits, refunds, and reversals. Supplier purchases enter the statement on their final receipt date. Archived purchase lines and internal cash or bank transfers are reference records outside the counterparty balance.
+
+Periods up to one year are available. The on-screen ledger paginates at 25 lines and preserves the running balance across pages. Use **Excel**, **CSV**, or **PDF** to download the complete selected period, up to 5,000 transactions. Viewing requires Payments View, Excel and CSV require Payments Export, and PDF requires Payments Print. Apply the party statements migration after treasury to enable the new view.

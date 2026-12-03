@@ -241,3 +241,10 @@ textarea { width: 100%; font: inherit; resize: vertical; color: #23372c; padding
   .invoice-heading,.invoice-parties,.invoice-settlement,.invoice-signature { break-inside: avoid; }
   .invoice-terms p { color: #24382e; }
 }
+.statement-filter { max-width: 52rem; }
+.statement-stats { grid-template-columns: repeat(auto-fit,minmax(160px,1fr)); }
+.statement-stats .stat strong { font-size: clamp(1.1rem,3vw,1.65rem); overflow-wrap: anywhere; }
+@media (max-width: 490px) {
+  .statement-stats { grid-template-columns: 1fr; }
+  .statement-stats .stat > div { display: block; }
+}

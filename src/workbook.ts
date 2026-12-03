@@ -30,9 +30,10 @@ export async function writeReportPdf(filename: string, title: string, columns: C
   const [{ jsPDF }, { autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
   const doc = new jsPDF({ orientation:'landscape', format:'a4' })
   doc.setFontSize(18)
-  doc.text(title,14,17)
+  const titleLines=doc.splitTextToSize(title,doc.internal.pageSize.getWidth()-28) as string[]
+  doc.text(titleLines,14,17)
   autoTable(doc,{
-    startY:23,
+    startY:17+titleLines.length*7,
     head:[columns.map(column=>column.label)],
     body:rows.map(row=>columns.map(column=>String(row[column.key] ?? ''))),
     headStyles:{ fillColor:[22,62,45] },
