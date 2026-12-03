@@ -173,7 +173,7 @@ export function Fulfilment({ tab,access }: { tab: FulfilTab; access: Access }) {
   </>
 }
 
-export function SearchChoice({ label,choice,value,select }: { label: string; choice: string; value?: Choice; select: (record: Choice)=>void }) {
+export function SearchChoice({ label,choice,value,select,lookup='erp_fulfil_choices' }: { label: string; choice?: string; value?: Choice; select: (record: Choice)=>void;lookup?:string }) {
   const [open,setOpen] = useState(false)
   const [term,setTerm] = useState('')
   const [rows,setRows] = useState<Choice[]>()
@@ -182,12 +182,12 @@ export function SearchChoice({ label,choice,value,select }: { label: string; cho
     if (!open) return
     let current = true
     const timer = setTimeout(()=>{
-      rpc<Choice[]>('erp_fulfil_choices',{choice,search_term:term}).then(result => {
+      rpc<Choice[]>(lookup,{...(choice&&{choice}),search_term:term}).then(result => {
         if (current) { setRows(result);setError('') }
       }).catch(err=>{ if (current) setError(errorMessage(err)) })
     },150)
     return()=>{clearTimeout(timer);current=false}
-  },[open,term,choice])
+  },[open,term,choice,lookup])
   function choose(row: Choice) {select(row);setOpen(false)}
   const available = rows?.filter(row=>row.available===undefined || row.available>0)
   return <div className="picker"><label>{label}<input placeholder={'Search '+label.toLowerCase()} value={open?term:value?.name ?? ''}

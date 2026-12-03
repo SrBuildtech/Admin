@@ -177,3 +177,11 @@ Open **Finance → Aging reports** and choose Receivables or Payables. Search a 
 This is a live report as of the current date in Indian Standard Time. Open amounts use the same posted payments, credits, refunds, reversals, and opening balances as the receivables and payables ledgers. Fully settled documents are omitted. Vendor purchases appear after final receipt. Assign or correct due dates from **Payments & accounts**.
 
 Viewing requires Payments View. Excel and CSV require Payments Export and use the current search and bucket. Apply the aging migration after profitability.
+
+## Phase 17 warehouse stock movement ledger
+
+Open **Staff & logistics → Stock movement ledger** and select a product, a warehouse or All warehouses, and a date range. The ledger shows opening and closing balances, additions, removals, and the running balance after each posted movement. Dates use Indian Standard Time.
+
+A transfer appears as an outgoing or incoming movement for the selected warehouse. In All warehouses, it appears once with the physical quantity moved and zero change to total stock. Receipts, sales, returns that change stock, return reversals, and stock adjustments are included.
+
+Viewing requires Inventory View. Excel and CSV require Inventory Export. Sales and purchase document references require the respective view permission. Apply the stock ledger migration after aging.
