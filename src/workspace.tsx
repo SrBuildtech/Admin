@@ -348,7 +348,27 @@ function AccessEditor({ editor, close, change, access, roles, saving }: {
   const [failure, setFailure] = useState('')
   const base = roles.find(role => role.id === roleId)?.permissions ?? []
   const title = editor.type === 'role' ? originalRole ? 'Edit role' : 'Create role' : member ? 'Edit member access' : 'Add member'
-  const visibleScope = new Set([...access.permissions, ...base, ...grants, ...denials])
+  const isRole = editor.type === 'role'
+  const adminPermissions = ['access.manage_users', 'access.manage_roles', 'access.manage_admins']
+  const roleScope = access.permissions.includes('access.manage_admins') ? access.permissions
+    : access.permissions.filter(key => !adminPermissions.includes(key))
+  const visibleScope = new Set(isRole ? roleScope : [...access.permissions, ...base, ...grants, ...denials])
+  const visibleGroups = permissionGroups.map(group => ({
+    ...group, permissions: group.permissions.filter(permission => visibleScope.has(permission.key)),
+  })).filter(group => group.permissions.length > 0)
+  const selected = new Set(permissions)
+  const allKeys = visibleGroups.flatMap(group => group.permissions.map(permission => permission.key))
+
+  function selectPermissions(keys: string[], checked: boolean) {
+    setPermissions(previous => {
+      const next = new Set(previous)
+      for (const key of keys) {
+        if (checked) next.add(key)
+        else next.delete(key)
+      }
+      return [...next]
+    })
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -367,13 +387,19 @@ function AccessEditor({ editor, close, change, access, roles, saving }: {
         {member && <label>Account status<select value={String(active)} onChange={e => setActive(e.target.value === 'true')}><option value="true">Active</option><option value="false">Suspended</option></select></label>}
       </>}
       {(editor.type === 'role' || roleId) && <fieldset className="permission-set"><legend>{editor.type === 'role' ? 'Role permissions' : 'Individual permissions'}</legend>
-        {editor.type !== 'role' && <p className="hint">Use the role defaults or allow and deny specific actions.</p>}
-        {permissionGroups.map(group => {
-          const entries = group.permissions.filter(p => visibleScope.has(p.key))
-          if (!entries.length) return null
-          return <details key={group.label}><summary>{group.label}</summary><div className="permissions">
-            {entries.map(p => editor.type === 'role' ?
-              <label key={p.key} className="checkbox"><input type="checkbox" checked={permissions.includes(p.key)} onChange={e => setPermissions(e.target.checked ? [...permissions, p.key] : permissions.filter(key => key !== p.key))}/>{p.label}</label> :
+        {isRole ? <PermissionSelection label="Select all permissions" keys={allKeys} selected={selected}
+          disabled={saving} onSelect={selectPermissions}/> : <p className="hint">Use the role defaults or allow and deny specific actions.</p>}
+        {visibleGroups.map(group => {
+          const entries = group.permissions
+          const keys = entries.map(permission => permission.key)
+          return <details key={group.label}><summary>{group.label}{isRole && <span className="permission-count">
+            {keys.filter(key => selected.has(key)).length} / {keys.length}
+          </span>}</summary><div className="permissions">
+            {isRole && <PermissionSelection label={'Select all in ' + group.label} keys={keys} selected={selected}
+              disabled={saving} onSelect={selectPermissions}/>}
+            {entries.map(p => isRole ?
+              <label key={p.key} className="checkbox"><input type="checkbox" checked={selected.has(p.key)} disabled={saving}
+                onChange={e => selectPermissions([p.key], e.target.checked)}/>{p.label}</label> :
               <label className="permission-row" key={p.key}><span>{p.label}</span><select value={denials.includes(p.key) ? 'deny' : grants.includes(p.key) ? 'allow' : 'inherit'} onChange={e => {
                 setGrants([...grants.filter(key => key !== p.key), ...(e.target.value === 'allow' ? [p.key] : [])])
                 setDenials([...denials.filter(key => key !== p.key), ...(e.target.value === 'deny' ? [p.key] : [])])
@@ -384,6 +410,19 @@ function AccessEditor({ editor, close, change, access, roles, saving }: {
       {failure && <div className="notice error" role="alert">{failure}</div>}
     </div><div className="modal-footer"><button type="button" className="secondary" disabled={saving} onClick={close}>Cancel</button><button className="primary" disabled={saving}>{saving ? 'Saving…' : editor.type === 'invite' ? 'Create invitation' : 'Save changes'}</button></div>
   </form></Modal>
+}
+
+function PermissionSelection({ label, keys, selected, disabled, onSelect }: {
+  label: string; keys: string[]; selected: Set<string>; disabled: boolean
+  onSelect: (keys: string[], checked: boolean) => void
+}) {
+  const count = keys.filter(key => selected.has(key)).length
+  return <label className="checkbox permission-selection">
+    <input type="checkbox" checked={keys.length > 0 && count === keys.length} disabled={disabled || keys.length === 0}
+      ref={input => { if (input) input.indeterminate = count > 0 && count < keys.length }}
+      onChange={event => onSelect(keys, event.target.checked)}/>
+    <span>{label}</span><span className="permission-count" aria-hidden="true">{count} / {keys.length}</span>
+  </label>
 }
 
 function Confirm({ confirmation, close, change, saving }: { confirmation: Confirmation; close: () => void; change: (operation: string, payload: object) => Promise<void>; saving: boolean }) {
