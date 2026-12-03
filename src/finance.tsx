@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Plus, ReceiptText, Search } from 'lucide-react'
 import { type Access, errorMessage, rpc } from './access'
 import { Modal, Table } from './controls'
@@ -21,12 +21,12 @@ const methods = { cash: 'Cash', upi: 'UPI', bank_transfer: 'Bank transfer', cred
 const label = { receivables: 'Receivables', payables: 'Payables', payments: 'Payment history', expenses: 'Expenses' }
 const indianDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 
-export function FinanceWorkspace({ section, access, initialBalance = 'receivables', initialSearch = '' }: { section: FinanceTab; access: Access; initialSearch?: string; initialBalance?:'receivables'|'payables' }) {
+export function FinanceWorkspace({ section, access, initialBalance = 'receivables', initialSearch = '', importAction }: { section: FinanceTab; importAction?: (balance: 'receivables' | 'payables') => ReactNode; access: Access; initialSearch?: string; initialBalance?:'receivables'|'payables' }) {
   if (section === 'reports') return <FinanceReport/>
-  return <FinanceDirectory key={section} section={section} access={access} initialBalance={initialBalance} initialSearch={initialSearch}/>
+  return <FinanceDirectory key={section} section={section} access={access} initialBalance={initialBalance} initialSearch={initialSearch} importAction={importAction}/>
 }
 
-function FinanceDirectory({ section, access, initialBalance, initialSearch }: { section: 'payments' | 'expenses'; access: Access; initialSearch: string; initialBalance:'receivables'|'payables' }) {
+function FinanceDirectory({ section, access, initialBalance, initialSearch, importAction }: { section: 'payments' | 'expenses'; importAction?: (balance: 'receivables' | 'payables') => ReactNode; access: Access; initialSearch: string; initialBalance:'receivables'|'payables' }) {
   const isExpense = section === 'expenses'
   const can = (permission: string) => access.permissions.includes(permission)
   const managesPayments = can('payments.manage_payments')
@@ -81,6 +81,7 @@ function FinanceDirectory({ section, access, initialBalance, initialSearch }: { 
     <div className="page-heading">
       <div><h1>{isExpense ? 'Expenses' : 'Payments & accounts'}</h1>
         <p>{isExpense ? 'Record operating expenses and review their payment history.' : 'Track customer balances, vendor balances, and payment activity.'}</p></div>
+      {importAction?.(selected==='payables'?'payables':'receivables')}
       {isExpense && canAddExpense && <button className="primary" onClick={() => setEditor({ kind: 'expense' })}><Plus size={18}/> Record expense</button>}
     </div>
     {notice && <div className="notice" role="status">{notice}</div>}

@@ -4,22 +4,8 @@ import { errorMessage, rpc, type Access } from './access'
 import { Table } from './controls'
 import { type Column, type ExportRow, writeCsv, writeWorkbook } from './workbook'
 
-const imports = {
-  categories: { module:'inventory', label:'Categories', fields:'name', required:'name', optional:{} },
-  inventory: { module:'inventory', label:'Products', fields:'sku name category unit fractional low_stock sale_rate gst_rate max_discount',
-    required:'sku name unit sale_rate gst_rate', optional:{ fractional:'false',low_stock:'0',max_discount:'0' } },
-  customers: { module:'customers', label:'Customers', fields:'name phone address gstin', required:'name', optional:{} },
-  vendors: { module:'vendors', label:'Vendors', fields:'name phone address gstin', required:'name', optional:{} },
-  opening_stock: { module:'inventory', label:'Opening stock', fields:'sku quantity rate', required:'sku quantity rate', optional:{} },
-  purchase_history: { module:'purchases', label:'Historical purchase lines', fields:'vendor reference invoice_date sku quantity rate gst freight_loading',
-    required:'vendor reference invoice_date sku quantity rate', optional:{ gst:'0',freight_loading:'0' } },
-  opening_receivables: { module:'payments', label:'Opening customer balances', fields:'customer reference as_of amount due_on',
-    required:'customer reference as_of amount', optional:{} },
-  opening_payables: { module:'payments', label:'Opening vendor balances', fields:'vendor reference as_of amount due_on',
-    required:'vendor reference as_of amount', optional:{} },
-  staff: { module:'hr', label:'Staff', fields:'code name designation phone alternate_phone email address emergency_contact joined_on', required:'code name joined_on', optional:{} },
-} as const
-type ImportKey = keyof typeof imports
+import { canImport, fieldLabel as label, importFieldLabel, importKeys, imports, mapImportSheet, type ImportBatch, type ImportKey } from './import-workbook'
+
 const exports = {
   categories:['inventory','Categories','name'],
   inventory:['inventory','Inventory','sku name category hsn_sac unit fractional stock low_stock sale_rate gst_rate max_discount average_cost'],
@@ -45,20 +31,13 @@ const cutoverHints: Partial<Record<ImportKey,string>> = {
   opening_receivables:'Enter the unpaid amount per legacy invoice on the cutover date. Use the exact customer name.',
   opening_payables:'Enter the unpaid amount per legacy bill on the cutover date. Use the exact vendor name.',
 }
-const specialHeadings: Record<string,string> = { sku:'SKU',hsn_sac:'HSN / SAC',gstin:'GSTIN',gst:'GST',gst_rate:'GST rate (%)',party:'Contact',joined_on:'Joining date',created_at:'Created at' }
-const label = (key: string) => specialHeadings[key] ?? key.replaceAll('_',' ').replace(/^./,char=>char.toUpperCase())
 type Preview = { rows: { row: number; key: string | null; status: string; message: string }[]; errors: number; saved: boolean; stale:boolean; preview_token:string }
 
-export function Exchange({access}: {access: Access}) {
+export function Exchange({access,initialDataset,viewRecords}: {
+  access: Access; initialDataset?: ImportKey; viewRecords: (dataset: ImportKey) => void
+}) {
   const can = (key: string) => access.permissions.includes(key)
-  const availableImports = (Object.keys(imports) as ImportKey[]).filter(key => {
-    const source = imports[key]
-    if (!can('excel.create') || !can(source.module+'.view')) return false
-    if (source.module==='payments') return can('payments.manage_payments')
-    if (key==='purchase_history') return can('purchases.create') && can('purchases.view_purchase_prices')
-    if (key==='opening_stock') return can('inventory.edit') && can('inventory.view_purchase_prices')
-    return can(source.module+'.create')
-  })
+  const availableImports = importKeys.filter(key => canImport(access,key))
   const availableExports = (Object.keys(exports) as ExportKey[]).filter(key=>can('excel.export') && can(exports[key][0]+'.view') && can(exports[key][0]+'.export'))
   const [direction,setDirection] = useState<'import'|'export'>(availableImports.length?'import':'export')
 
@@ -69,23 +48,27 @@ export function Exchange({access}: {access: Access}) {
       <button className={direction==='import'?'primary':'secondary'} aria-pressed={direction==='import'} onClick={()=>setDirection('import')}>Import records</button>
       <button className={direction==='export'?'primary':'secondary'} aria-pressed={direction==='export'} onClick={()=>setDirection('export')}>Export records</button>
     </div>}
-    {direction==='import' && availableImports.length>0 && <ImportForm available={availableImports} access={access}/>}
+    {direction==='import' && availableImports.length>0 && <ImportForm available={availableImports} access={access} initialDataset={initialDataset} viewRecords={viewRecords}/>}
     {direction==='export' && availableExports.length>0 && <ExportForm available={availableExports} access={access}/>}
   </>
 }
 
-function ImportForm({available,access}: {available: ImportKey[];access: Access}) {
-  const [selected,setSelected] = useState(available[0])
+function ImportForm({available,access,initialDataset,viewRecords}: {
+  available: ImportKey[]; access: Access; initialDataset?: ImportKey; viewRecords: (dataset: ImportKey) => void
+}) {
+  const [selected,setSelected] = useState(initialDataset ?? available[0])
   const dataset = available.includes(selected) ? selected : available[0]
   const source = imports[dataset]
   const [mode,setMode] = useState('new')
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
   const [preview,setPreview] = useState<Preview>()
-  const [uploaded,setUploaded] = useState<{ name:string; rows:ExportRow[]; numbers:number[] }>()
+  const [uploaded,setUploaded] = useState<ImportBatch & { name:string }>()
   const request=useRef<string | undefined>(undefined)
   const fileInput=useRef<HTMLInputElement>(null)
-  const fields = source.fields.split(' ')
+  const fields = source.fields.split(' ').filter(key => (
+    dataset!=='inventory' || canImport(access,'opening_stock') || !['opening_quantity','opening_cost','warehouse'].includes(key)
+  ))
   const required = source.required.split(' ')
 
   function clearReview() {
@@ -104,23 +87,11 @@ function ImportForm({available,access}: {available: ImportKey[];access: Access})
       if (!file.name.toLowerCase().endsWith('.xlsx') || file.size>2_000_000) throw new Error('Choose an .xlsx workbook smaller than 2 MB.')
       const { readSheet } = await import('read-excel-file/browser')
       const sheet = await readSheet(file,1)
-      const header = sheet[0]?.map(value=>String(value ?? '').trim().toLowerCase().replaceAll(' ','_')) ?? []
-      if (new Set(header.filter(Boolean)).size!==header.filter(Boolean).length) throw new Error('The workbook has duplicate column headers.')
-      const missing = required.filter(key=>!header.includes(key))
-      if (missing.length) throw new Error('Missing columns: '+missing.join(', '))
-      const batch: NonNullable<typeof uploaded> = { name:file.name,rows:[],numbers:[] }
-      sheet.slice(1).forEach((row,index)=>{
-        if (row.every(value=>value===null || value==='')) return
-        const entry: ExportRow = { ...source.optional }
-        fields.forEach(key=>{
-          const value = row[header.indexOf(key)]
-          if (value instanceof Date) entry[key]=value.toISOString().slice(0,10)
-          else if (value!==undefined && value!==null && value!=='') entry[key]=String(value).trim()
-          else if (!(key in entry)) entry[key]=null
-        })
-        batch.rows.push(entry);batch.numbers.push(index+2)
-      })
-      if (!batch.rows.length || batch.rows.length>200) throw new Error('Add between 1 and 200 data rows per workbook.')
+      const batch = { name:file.name, ...mapImportSheet(dataset,sheet) }
+      if (dataset==='inventory' && !canImport(access,'opening_stock') &&
+        batch.rows.some(row => row.opening_quantity != null || row.opening_cost != null || row.warehouse != null)) {
+        throw new Error('Your role needs Inventory Edit and View purchase prices to import opening stock.')
+      }
       request.current=crypto.randomUUID()
       setUploaded(batch)
       await validate(batch,true,request.current)
@@ -149,10 +120,14 @@ function ImportForm({available,access}: {available: ImportKey[];access: Access})
             <option value="new">Create new records only</option><option value="skip">Skip duplicates</option>
             {update && <option value="update">Add and update existing records</option>}</select></label>
         </div>
+        {dataset==='inventory' && canImport(access,'opening_stock') && <p className="hint">
+          To load products and stock together, include opening quantity and unit cost. Enter a warehouse name or use the default warehouse. Categories must already exist.
+        </p>}
+        {dataset==='opening_stock' && <p className="hint">Import products before their first stock movement. Enter a warehouse name or leave it blank to use the default.</p>}
         {cutoverHints[dataset] && <p className="hint">{cutoverHints[dataset]}</p>}
         {mode==='update' && <div className="notice">Matched rows replace editable fields. Include the values you want to keep in the workbook.</div>}
         <div className="exchange-actions">
-          <button className="secondary" disabled={busy} onClick={()=>writeWorkbook('sr-build-tech-'+dataset+'-template',fields.map(key=>({key,label:key})),[]).catch(err=>setError(errorMessage(err)))}><Download size={17}/> Download template</button>
+          <button className="secondary" disabled={busy} onClick={()=>writeWorkbook('sr-build-tech-'+dataset+'-template',fields.map(key=>({key,label:importFieldLabel(dataset,key)})),[]).catch(err=>setError(errorMessage(err)))}><Download size={17}/> Download template</button>
           <button className="primary" disabled={busy} onClick={()=>fileInput.current?.click()}><Upload size={17}/>{busy?'Working…':'Choose Excel workbook'}</button>
           <input ref={fileInput} type="file" accept=".xlsx" aria-label="Excel workbook" className="file-input" onChange={event=>{
             const file=event.target.files?.[0]
@@ -160,19 +135,28 @@ function ImportForm({available,access}: {available: ImportKey[];access: Access})
             if(file)void readFile(file)
           }}/>
         </div>
-        <p className="hint">Required columns: {required.map(label).join(', ')}. Up to 200 rows per import.</p>
-        {uploaded && <p><FileSpreadsheet size={16}/> {uploaded.name}</p>}
+        <p className="hint">Required columns: {required.map(key=>importFieldLabel(dataset,key)).join(', ')}. Use row 1 for headings. Up to 200 rows per import.</p>
+        <details><summary>Template columns</summary>
+          <p className="hint">{fields.map(key=>importFieldLabel(dataset,key)).join(' · ')}</p>
+          <p className="hint">Keep SKU, phone numbers, tax IDs and reference numbers as text to preserve leading zeros.</p>
+        </details>
+        {uploaded && <details open><summary><FileSpreadsheet size={16}/> {uploaded.name} · {uploaded.mapped.length} matched columns</summary>
+          <dl className="details-list import-values">{uploaded.mapped.map(column=><div key={column.field}>
+            <dt>{column.header}</dt><dd>{importFieldLabel(dataset,column.field)}</dd></div>)}</dl>
+          {uploaded.ignored.length>0 && <p className="hint">Columns outside this template: {uploaded.ignored.join(', ')}.</p>}
+        </details>}
         {error && <div className="notice error" role="alert">{error}</div>}
       </div>
     </section>
     {preview && <section className="panel">
       <div className="panel-head"><div><h2>{preview.saved?'Import complete':preview.errors?'Review import errors':'Review records before importing'}</h2>
         <p role="status">{Object.entries(counts ?? {}).map(([key,value])=>value+' '+(!preview.saved && key==='Created'?'ready to create':!preview.saved && key==='Updated'?'ready to update':key.toLowerCase())).join(' · ')}</p></div>
+        {preview.saved && <button className="secondary" onClick={()=>viewRecords(dataset)}>View records</button>}
         {!preview.saved && !preview.errors && <button className="primary" disabled={busy} onClick={confirm}>{busy?'Importing…':'Confirm import'}</button>}</div>
       {preview.stale && <div className="notice" role="status">Data changed since the previous review. Review the refreshed results before confirming again.</div>}
       <Table headers={['Workbook row','Record key','Result','Validation']} empty={false}>
         {preview.rows.map(row=><tr key={row.row}><td>{uploaded?.numbers[row.row-2] ?? row.row}</td><td><strong>{row.key ?? '—'}</strong>{uploaded?.rows[row.row-2] && <details><summary>Values</summary><dl className="details-list import-values">
-            {Object.entries(uploaded.rows[row.row-2]).map(([key,value])=><div key={key}><dt>{label(key)}</dt><dd>{value!==null?String(value):'—'}</dd></div>)}
+            {Object.entries(uploaded.rows[row.row-2]).map(([key,value])=><div key={key}><dt>{importFieldLabel(dataset,key)}</dt><dd>{value!==null?String(value):'—'}</dd></div>)}
           </dl></details>}</td>
           <td><span className={'badge '+(row.status==='Error'?'amber':'')}>{preview.saved || ['Error','Skipped'].includes(row.status)?row.status:row.status==='Created'?'Ready to create':'Ready to update'}</span></td>
           <td className="address-cell">{row.message || '—'}</td></tr>)}</Table>

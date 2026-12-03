@@ -46,7 +46,7 @@ const headers: Record<Section,string[]> = {
   staff_activity:['When','Event'],
   staff_performance:['Metric','Entries','Total'],
 }
-export function Fulfilment({ tab,access,initialSearch = '' }: { tab: FulfilTab; access: Access; initialSearch?: string }) {
+export function Fulfilment({ tab,access,initialSearch = '',importAction }: { tab: FulfilTab; access: Access; initialSearch?: string; importAction?: ReactNode }) {
   const can = (key: string) => access.permissions.includes(key)
   const [section,setSection] = useState<Section>(tab)
   const [parent,setParent] = useState<Row>()
@@ -119,6 +119,7 @@ export function Fulfilment({ tab,access,initialSearch = '' }: { tab: FulfilTab; 
   const showValue = section!=='warehouse_stock' || can('inventory.view_purchase_prices')
   return <>
     <div className="page-heading"><div><h1>{titles[tab]}</h1><p>{descriptions[tab]}</p></div><div className="row-actions">
+      {tab==='staff' && section==='staff' && importAction}
       {tab==='staff' && section==='staff' && can('hr.create') && <button className="primary" onClick={() => open('staff.create','Add staff record')}><Plus size={17}/> Add staff</button>}
       {tab==='delivery' && can('delivery.create') && <button className="primary" onClick={() => open('delivery.create','Schedule delivery')}><Plus size={17}/> Schedule delivery</button>}
       {tab==='warehouse' && can('inventory.edit') && locations.length>1 && <button className="secondary" onClick={() => open('warehouse.transfer','Transfer stock')}>Transfer stock</button>}

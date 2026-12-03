@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText, PackageSearch, ChartSpline, ContactRound, Building, PackageCheck, ChartNoAxesCombined, Bell } from 'lucide-react'
 import { errorMessage, permissionGroups, rpc, type Access, type Assignment, type Directory, type Member, type Role } from './access'
 
@@ -10,7 +10,7 @@ import { OperationsWorkspace, type OperationsTab } from './operations'
 import { Fulfilment, type FulfilTab } from './fulfilment'
 import { ActionBell, ActionCenter, actionQueues } from './action-center'
 import { Dashboard } from './dashboard'
-import { Exchange } from './exchange'
+import { canImport, type ImportKey } from './import-workbook'
 import { BillingSettings } from './billing'
 import { ReturnsWorkspace } from './returns'
 import { Treasury } from './treasury'
@@ -31,6 +31,8 @@ import { Statements } from './statements'
 export function Brand() {
   return <div className="brand"><span className="brand-icon"><Building2 size={23}/></span><span>SR Build Tech<small>Business portal</small></span></div>
 }
+
+const Exchange = lazy(() => import('./exchange').then(module => ({ default: module.Exchange })))
 
 type AccessTab = 'members' | 'roles' | 'audit'
 type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab | FulfilTab | 'dashboard' | 'excel' | 'settings' | 'returns' | 'supplier_returns' | 'treasury' | 'statements' | 'stock_counts' | 'profitability' | 'aging' | 'stock_ledger' | 'sales_register' | 'purchase_register' | 'inventory_report' | 'sales_velocity' | 'customer_sales' | 'vendor_purchasing' | 'product_purchases' | 'sales_trends' | 'purchase_trends' | 'product_sales' | 'action_center'
@@ -127,6 +129,8 @@ export function Workspace({ access, signOut, busy, accountError }: {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [initialSearch,setInitialSearch] = useState('')
+  const [initialImport,setInitialImport] = useState<ImportKey>()
+  const [initialHistorical,setInitialHistorical] = useState(false)
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
   const [directory, setDirectory] = useState<Directory | null>(null)
@@ -185,10 +189,41 @@ export function Workspace({ access, signOut, busy, accountError }: {
   function select(next: Tab) {
     setSelected(next)
     setInitialSearch('')
+    setInitialImport(undefined)
+    setInitialHistorical(false)
     setMobileOpen(false)
     setQuery('')
     setPage(0)
     setNotice('')
+  }
+
+  function importAction(dataset: ImportKey) {
+    if (!canImport(access,dataset)) return undefined
+    return <button className="secondary" onClick={() => {
+      select('excel')
+      setInitialImport(dataset)
+    }}><FileSpreadsheet size={17}/> Import Excel</button>
+  }
+
+  function viewImportedRecords(dataset: ImportKey) {
+    switch (dataset) {
+      case 'staff':
+      case 'customers':
+      case 'vendors':
+        select(dataset)
+        break
+      case 'purchase_history':
+        select('purchases')
+        setInitialHistorical(true)
+        break
+      case 'opening_receivables':
+      case 'opening_payables':
+        setPaymentSection(dataset==='opening_receivables'?'receivables':'payables')
+        select('payments')
+        break
+      default:
+        select('inventory')
+    }
   }
 
   return <div className={collapsed ? 'shell collapsed' : 'shell'}>
@@ -243,10 +278,14 @@ export function Workspace({ access, signOut, busy, accountError }: {
           supplier={tab==='supplier_returns'} initialDocument={returnInvoice} access={access}/> : tab==='dashboard' ? <Dashboard openActions={hasActionQueues ? () => select('action_center') : undefined} navigate={(destination,kind)=>{
           if(destination==='payments')setPaymentSection(kind==='payables'?'payables':'receivables')
           select(destination)
-        }}/> : tab==='excel' ? <Exchange access={access}/> : tab==='settings' ? <BillingSettings access={access}/> : fulfil ? <Fulfilment key={fulfil} tab={fulfil} access={access} initialSearch={initialSearch}/> : operations ? <OperationsWorkspace key={operations} tab={operations} access={access}
-          initialSearch={initialSearch} initialProduct={reorderProduct} clearInitial={() => setReorderProduct(undefined)}/> : finance ? <FinanceWorkspace key={finance} section={finance} access={access} initialBalance={paymentSection} initialSearch={initialSearch}/> : trade ? <>
+        }}/> : tab==='excel' ? <Suspense fallback={<div className="panel empty" role="status">Loading import and export…</div>}>
+          <Exchange access={access} initialDataset={initialImport} viewRecords={viewImportedRecords}/>
+        </Suspense> : tab==='settings' ? <BillingSettings access={access}/> : fulfil ? <Fulfilment key={fulfil} tab={fulfil} access={access} initialSearch={initialSearch} importAction={fulfil==='staff' ? importAction('staff') : undefined}/> : operations ? <OperationsWorkspace key={operations} tab={operations} access={access}
+          initialSearch={initialSearch} initialProduct={reorderProduct} clearInitial={() => setReorderProduct(undefined)}/> : finance ? <FinanceWorkspace key={finance} section={finance} access={access} initialBalance={paymentSection} initialSearch={initialSearch}
+          importAction={finance==='payments' ? balance=>importAction(balance==='payables'?'opening_payables':'opening_receivables') : undefined}/> : trade ? <>
           {accountError && <div className="notice error" role="alert">{accountError}</div>}
-          <TradeWorkspace key={trade} section={trade} access={access} initialSearch={initialSearch}
+          <TradeWorkspace key={trade} section={trade} access={access} initialSearch={initialSearch} initialHistorical={initialHistorical}
+            importAction={trade==='sales' ? undefined : importAction(trade==='purchases'?'purchase_history':trade)}
             onReturn={trade==='purchases'
               ? ['purchases.view','purchases.approve','purchases.view_purchase_prices','inventory.edit'].every(can)
                 ? purchase=>{setReturnInvoice(purchase);select('supplier_returns')} : undefined

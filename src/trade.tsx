@@ -25,11 +25,11 @@ type Editor = { kind: 'category' | 'record'; row?: Row }
 type Submit = (operation: string, payload: object) => Promise<void>
 const PAGE_SIZE = 25
 
-export function TradeWorkspace({ section, access, onReorder, onReturn, initialSearch = '' }: { section: TradeTab; access: Access; initialSearch?: string; onReorder?: (product: Product) => void; onReturn?:(invoice:DocumentRow)=>void }) {
+export function TradeWorkspace({ section, access, onReorder, onReturn, initialSearch = '', initialHistorical = false, importAction }: { section: TradeTab; access: Access; initialSearch?: string; initialHistorical?: boolean; importAction?: ReactNode; onReorder?: (product: Product) => void; onReturn?:(invoice:DocumentRow)=>void }) {
   const can = (action: string) => access.permissions.includes(section + '.' + action)
   const canRead = can('view')
   const [data, setData] = useState<Directory | null>(null)
-  const [historical,setHistorical]=useState(false)
+  const [historical,setHistorical]=useState(initialHistorical)
   const [query, setQuery] = useState(initialSearch)
   const [page, setPage] = useState(0)
   const [revision, setRevision] = useState(0)
@@ -93,9 +93,10 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
   return <>
     <div className="page-heading">
       <div><h1>{labels.title}</h1><p>{labels.description}</p></div>
-      {can('create') && <div className="row-actions">
-        {section === 'inventory' && <button className="secondary" onClick={() => showEditor({ kind: 'category' })}>Add category</button>}
-        <button className="primary" onClick={() => showEditor({ kind: 'record' })}><Plus size={18}/>{labels.add}</button>
+      {(can('create') || importAction) && <div className="row-actions">
+        {importAction}
+        {can('create') && section === 'inventory' && <button className="secondary" onClick={() => showEditor({ kind: 'category' })}>Add category</button>}
+        {can('create') && <button className="primary" onClick={() => showEditor({ kind: 'record' })}><Plus size={18}/>{labels.add}</button>}
       </div>}
     </div>
     {notice && <div className="notice" role="status">{notice}</div>}

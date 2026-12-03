@@ -242,3 +242,41 @@ test('launch workflows preserve invoice numbering, warehouse stock, payroll, and
     assert.deepEqual(restoredInvoice.rows, [{ number: 1000, total: '354.00' }])
   } finally { await restored.close() }
 })
+
+test('bulk imports write mapped product tax codes, warehouse stock, and contacts only after confirmation', async () => {
+  await as(owner)
+  const request = (dataset,mode,rows,dry,key,token=null) => rpc('erp_exchange_import', [
+    dataset, mode, JSON.stringify(rows), dry, key, token,
+  ])
+  const batch = async (dataset,mode,rows) => {
+    const key = randomUUID()
+    const preview = await request(dataset,mode,rows,true,key)
+    return request(dataset,mode,rows,false,key,preview.preview_token)
+  }
+  const directory = (dataset,key) => rpc('erp_trade_directory',[dataset,0,key])
+  const warehouse = (await fulfil('warehouse.create', { name:'Workbook yard' })).id
+  const record = { sku:'WORKBOOK', name:'Cement bag', unit:'Bag', sale_rate:'100', gst_rate:'18', hsn_sac:'2523',
+    opening_quantity:'12', opening_cost:'80', warehouse:'Workbook yard' }
+  const key = randomUUID()
+  const preview = await request('inventory','new',[record],true,key)
+  assert.equal(preview.errors,0)
+  assert.equal((await directory('inventory',record.sku)).rows.length,0)
+  const saved = await request('inventory','new',[record],false,key,preview.preview_token)
+  assert.equal(saved.saved,true)
+  assert.deepEqual(await request('inventory','new',[record],false,key,preview.preview_token),saved)
+  const [imported] = (await directory('inventory',record.sku)).rows
+  assert.deepEqual([imported.hsn_sac, imported.stock, imported.average_cost], ['2523',12,80])
+  assert.equal((await rpc('erp_fulfil_read',['warehouse_stock',warehouse]))[0].quantity,12)
+  const replacement = await batch('inventory','update',[{...record, name:'Should roll back', opening_quantity:'20'}])
+  assert.match(replacement.rows[0].message,/before the first stock movement/)
+  assert.equal((await directory('inventory',record.sku)).rows[0].name,'Cement bag')
+  const invalid = await batch('inventory','new',[{...record, sku:'BAD-WAREHOUSE', warehouse:'Missing warehouse'}])
+  assert.match(invalid.rows[0].message,/Warehouse does not exist/)
+  assert.equal((await directory('inventory','BAD-WAREHOUSE')).rows.length,0)
+
+  for (const dataset of ['customers','vendors']) {
+    const contact = { name:'Workbook '+dataset, phone:'0123456789', address:'Sample address' }
+    assert.equal((await batch(dataset,'new',[contact])).saved,true)
+    assert.equal((await directory(dataset,contact.name)).rows[0].phone,contact.phone)
+  }
+})
