@@ -161,3 +161,11 @@ Open **Stock adjustments → Record count**. Select a product and warehouse, ent
 Posting updates warehouse stock, company-wide stock, and the movement history in one transaction. The adjustment uses the existing weighted-average unit cost. Its value appears in the operating result for users with profit access. A product with no recorded cost has a zero-value adjustment. The dashboard flags negative adjustments recorded today. Use another physical count to correct an earlier count so both entries remain in history.
 
 Viewing requires Inventory View. Posting also requires Inventory Edit and Inventory Approve. Adjustment history shows valuation only to users with Inventory View purchase prices. Apply the stock counts migration after the party statements migration.
+
+## Phase 15 product and category profitability
+
+Open **Finance → Product profitability** and choose product or current category, a date range, and an optional search. The report uses posted invoice line amounts after discounts and before GST. It includes customer returns and reversals on their posting dates. It uses the cost captured on the original invoice. A return reverses that cost only when stock was restored.
+
+With no search filter, the reconciliation shows invoice-level charges and any difference between the original sale cost attributed to the product and the actual cost recorded when reversing a customer return. These amounts reconcile product gross profit to the company gross profit in Financial reports. Operating expenses, supplier return variance, and stock adjustments remain in the operating result. Historical sales group under the product's current category.
+
+Viewing requires Reports View and View profit. Excel and CSV require Reports Export. Apply the profitability migration after stock counts.
