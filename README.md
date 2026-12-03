@@ -209,3 +209,9 @@ Valuation uses the recorded company-wide weighted-average unit cost. Each produc
 Open **Staff & logistics → Stock sales activity**. Choose the sales period and warehouse, then set the minimum number of selling days for fast-moving products. The default is five selling days in the last 30 calendar days. A product is slow-moving when it has sales on fewer days than the threshold, and appears under No sales when it has no posted sales in the period. Dates use Indian Standard Time.
 
 The report counts distinct calendar days with posted sales and shows gross quantities sold before returns. Receipts, transfers, returns and stock adjustments do not count as selling days. Current stock reflects the selected warehouse scope at the time of the report. Viewing requires Inventory View. Excel and PDF require Inventory Export. Apply the sales velocity migration after the inventory report migration.
+
+## Phase 22 customer sales
+
+Open **Finance → Customer sales**. The report ranks customers by net sales before GST by default and can sort by name or most recent invoice. New customers posted their first invoice in the period. Returning customers posted an invoice both before and during the period. Inactive customers have earlier invoices and no invoice in the selected period. No invoice yet means the current customer record has no posted invoice by the period end.
+
+Sales include charges and apply customer credits and reversals on their posting dates, so a credit can reduce net sales even for an inactive customer. Dates use Indian Standard Time. Viewing requires Customers View, Sales View, and Reports View. Excel and PDF downloads require Reports Export. Apply the customer sales migration after the sales velocity migration.
