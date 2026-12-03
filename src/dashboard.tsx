@@ -5,6 +5,7 @@ import { money, quantities } from './trade-model'
 
 const alerts = {
   sold_out:['Sold-out products','inventory'],
+  stock_losses:['Stock losses recorded today','stock_counts'],
   low_stock:['Products at or below reorder level','inventory'],
   reorders:['Open reorder requests','reorders'],
   receipts:['Purchases awaiting receipt','purchases'],

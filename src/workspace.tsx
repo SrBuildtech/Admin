@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen } from 'lucide-react'
+import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine } from 'lucide-react'
 import { errorMessage, permissionGroups, rpc, type Access, type Assignment, type Directory, type Member, type Role } from './access'
 
 import { Modal, Table } from './controls'
@@ -13,6 +13,7 @@ import { Exchange } from './exchange'
 import { BillingSettings } from './billing'
 import { ReturnsWorkspace } from './returns'
 import { Treasury } from './treasury'
+import { StockCounts } from './stock-counts'
 import { Statements } from './statements'
 
 export function Brand() {
@@ -20,13 +21,13 @@ export function Brand() {
 }
 
 type AccessTab = 'members' | 'roles' | 'audit'
-type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab | FulfilTab | 'dashboard' | 'excel' | 'settings' | 'returns' | 'supplier_returns' | 'treasury' | 'statements'
+type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab | FulfilTab | 'dashboard' | 'excel' | 'settings' | 'returns' | 'supplier_returns' | 'treasury' | 'statements' | 'stock_counts'
 type Editor = { type: 'invite' } | { type: 'member'; member: Member } | { type: 'role'; role?: Role }
 type Confirmation = { title: string; body: string; operation: string; id: string }
 type InvitationLink = { email: string; url: string }
 
 const titles = { members: 'Members', roles: 'Roles', audit: 'Activity', inventory: 'Inventory',
-  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates', staff: 'HR & staff', delivery: 'Delivery', warehouse: 'Warehouses', dashboard: 'Dashboard', excel: 'Import & export', settings: 'Invoice settings', returns: 'Returns & credits', supplier_returns: 'Supplier returns', treasury: 'Cash & bank', statements: 'Statements' }
+  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates', staff: 'HR & staff', delivery: 'Delivery', warehouse: 'Warehouses', dashboard: 'Dashboard', excel: 'Import & export', settings: 'Invoice settings', returns: 'Returns & credits', supplier_returns: 'Supplier returns', treasury: 'Cash & bank', statements: 'Statements', stock_counts: 'Stock adjustments' }
 const tradeTabs = [
   { key: 'inventory' as const, icon: Boxes },
   { key: 'sales' as const, icon: FileText },
@@ -91,7 +92,8 @@ export function Workspace({ access, signOut, busy, accountError }: {
     ...(can('payments.view') || can('payments.manage_payments') ? [{key:'treasury' as const,icon:Landmark}] : []),
     ...(can('payments.view') ? [{key:'statements' as const,icon:BookOpen}] : []),
   ]
-  const allTabs = [...treasuryTabs,...returnTabs,...overviewTabs,...tabs, ...businessTabs, ...accountsTabs, ...workflowTabs, ...teamTabs]
+  const stockTabs=can('inventory.view')?[{key:'stock_counts' as const,icon:ScanLine}]:[]
+  const allTabs = [...stockTabs,...treasuryTabs,...returnTabs,...overviewTabs,...tabs, ...businessTabs, ...accountsTabs, ...workflowTabs, ...teamTabs]
   const [returnInvoice,setReturnInvoice]=useState<DocumentRow>()
   const [reorderProduct,setReorderProduct] = useState<Product>()
   const [selected, setSelected] = useState<Tab>(() => (can('dashboard.view') ? 'dashboard' : undefined) ?? tabs[0]?.key ?? businessTabs[0]?.key ?? accountsTabs[0]?.key ?? workflowTabs[0]?.key ?? teamTabs[0]?.key ?? 'members')
@@ -100,7 +102,7 @@ export function Workspace({ access, signOut, busy, accountError }: {
   const operations = isOperationsTab(tab) ? tab : undefined
   const fulfil = isFulfilTab(tab) ? tab : undefined
   const [paymentSection,setPaymentSection] = useState<'receivables'|'payables'>('receivables')
-  const trade = tab && tab!=='dashboard' && tab!=='excel' && tab!=='settings' && tab!=='returns' && tab!=='supplier_returns' && tab!=='treasury' && tab!=='statements' && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) && !isFulfilTab(tab) ? tab : undefined
+  const trade = tab && tab!=='dashboard' && tab!=='excel' && tab!=='settings' && tab!=='returns' && tab!=='supplier_returns' && tab!=='treasury' && tab!=='statements' && tab!=='stock_counts' && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) && !isFulfilTab(tab) ? tab : undefined
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [query, setQuery] = useState('')
@@ -190,9 +192,9 @@ export function Workspace({ access, signOut, busy, accountError }: {
         {[...accountsTabs,...treasuryTabs].map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
           aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => select(key)}><Icon size={19}/><span>{titles[key]}</span></button>)}
       </nav>}
-      {teamTabs.length > 0 && <nav aria-label="Staff and logistics">
+      {(teamTabs.length > 0 || stockTabs.length>0) && <nav aria-label="Staff and logistics">
         <div className="nav-heading">Staff & logistics</div>
-        {teamTabs.map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
+        {[...teamTabs,...stockTabs].map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
           aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => select(key)}><Icon size={19}/><span>{titles[key]}</span></button>)}
       </nav>}
       {tabs.length > 0 && <nav aria-label="Access management">
@@ -210,7 +212,7 @@ export function Workspace({ access, signOut, busy, accountError }: {
           <button className="icon-button" title="Sign out" aria-label="Sign out" disabled={busy} onClick={signOut}><LogOut size={18}/></button></div>
       </header>
       <main className="content">
-        {tab==='statements' ? <Statements access={access}/> : tab==='treasury' ? <Treasury access={access}/> : tab==='returns' || tab==='supplier_returns' ? <ReturnsWorkspace key={tab+(returnInvoice?.id ?? 'directory')}
+        {tab==='stock_counts' ? <StockCounts access={access}/> : tab==='statements' ? <Statements access={access}/> : tab==='treasury' ? <Treasury access={access}/> : tab==='returns' || tab==='supplier_returns' ? <ReturnsWorkspace key={tab+(returnInvoice?.id ?? 'directory')}
           supplier={tab==='supplier_returns'} initialDocument={returnInvoice} access={access}/> : tab==='dashboard' ? <Dashboard navigate={(destination,kind)=>{
           if(destination==='payments')setPaymentSection(kind==='payables'?'payables':'receivables')
           select(destination)
@@ -282,7 +284,7 @@ function auditLabel(action: string) {
     'role.save': 'Role saved', 'role.delete': 'Role deleted',
     'category.create': 'Category added', 'product.create': 'Product added', 'product.edit': 'Product updated',
     'customer.create': 'Customer added', 'customer.edit': 'Customer updated', 'vendor.create': 'Vendor added',
-    'vendor.edit': 'Vendor updated', 'stock.opening': 'Opening stock recorded',
+    'vendor.edit': 'Vendor updated', 'stock.opening': 'Opening stock recorded', 'inventory.count': 'Stock adjustment posted',
     'followup.create': 'Follow-up added', 'followup.update': 'Follow-up updated',
     'quotation.create': 'Quotation created', 'quotation.status': 'Quotation status changed', 'quotation.convert': 'Quotation invoiced',
     'reorder.create': 'Reorder requested', 'reorder.update': 'Reorder updated', 'reorder.status': 'Reorder status changed',

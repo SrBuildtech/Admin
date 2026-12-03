@@ -173,7 +173,7 @@ export function Fulfilment({ tab,access }: { tab: FulfilTab; access: Access }) {
   </>
 }
 
-function SearchChoice({ label,choice,value,select }: { label: string; choice: string; value?: Choice; select: (record: Choice)=>void }) {
+export function SearchChoice({ label,choice,value,select }: { label: string; choice: string; value?: Choice; select: (record: Choice)=>void }) {
   const [open,setOpen] = useState(false)
   const [term,setTerm] = useState('')
   const [rows,setRows] = useState<Choice[]>()

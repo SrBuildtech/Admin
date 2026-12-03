@@ -153,3 +153,11 @@ Open **Finance → Statements**, select **Customer** or **Vendor**, find the con
 Customer debits increase receivables and vendor credits increase payables. Posted invoices and fully received purchases appear alongside imported opening balances, payments, credits, refunds, and reversals. Supplier purchases enter the statement on their final receipt date. Archived purchase lines and internal cash or bank transfers are reference records outside the counterparty balance.
 
 Periods up to one year are available. The on-screen ledger paginates at 25 lines and preserves the running balance across pages. Use **Excel**, **CSV**, or **PDF** to download the complete selected period, up to 5,000 transactions. Viewing requires Payments View, Excel and CSV require Payments Export, and PDF requires Payments Print. Apply the party statements migration after treasury to enable the new view.
+
+## Phase 14 stock counts and adjustments
+
+Open **Stock adjustments → Record count**. Select a product and warehouse, enter the physical quantity on hand, and explain the difference. The counted quantity is the new warehouse balance. Choose Count correction for gains or shortages, Damaged stock for damaged goods taken out of available stock, or Stock loss for missing goods. If warehouse stock changes while you count, refresh and verify the physical count before posting.
+
+Posting updates warehouse stock, company-wide stock, and the movement history in one transaction. The adjustment uses the existing weighted-average unit cost. Its value appears in the operating result for users with profit access. A product with no recorded cost has a zero-value adjustment. The dashboard flags negative adjustments recorded today. Use another physical count to correct an earlier count so both entries remain in history.
+
+Viewing requires Inventory View. Posting also requires Inventory Edit and Inventory Approve. Adjustment history shows valuation only to users with Inventory View purchase prices. Apply the stock counts migration after the party statements migration.
