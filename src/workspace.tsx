@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree } from 'lucide-react'
+import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText } from 'lucide-react'
 import { errorMessage, permissionGroups, rpc, type Access, type Assignment, type Directory, type Member, type Role } from './access'
 
 import { Modal, Table } from './controls'
@@ -15,6 +15,7 @@ import { ReturnsWorkspace } from './returns'
 import { Treasury } from './treasury'
 import { Aging } from './aging'
 import { Profitability } from './profitability'
+import { SalesRegister } from './sales-register'
 import { StockLedger } from './stock-ledger'
 import { StockCounts } from './stock-counts'
 import { Statements } from './statements'
@@ -24,13 +25,13 @@ export function Brand() {
 }
 
 type AccessTab = 'members' | 'roles' | 'audit'
-type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab | FulfilTab | 'dashboard' | 'excel' | 'settings' | 'returns' | 'supplier_returns' | 'treasury' | 'statements' | 'stock_counts' | 'profitability' | 'aging' | 'stock_ledger'
+type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab | FulfilTab | 'dashboard' | 'excel' | 'settings' | 'returns' | 'supplier_returns' | 'treasury' | 'statements' | 'stock_counts' | 'profitability' | 'aging' | 'stock_ledger' | 'sales_register'
 type Editor = { type: 'invite' } | { type: 'member'; member: Member } | { type: 'role'; role?: Role }
 type Confirmation = { title: string; body: string; operation: string; id: string }
 type InvitationLink = { email: string; url: string }
 
 const titles = { members: 'Members', roles: 'Roles', audit: 'Activity', inventory: 'Inventory',
-  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates', staff: 'HR & staff', delivery: 'Delivery', warehouse: 'Warehouses', dashboard: 'Dashboard', excel: 'Import & export', settings: 'Invoice settings', returns: 'Returns & credits', supplier_returns: 'Supplier returns', treasury: 'Cash & bank', statements: 'Statements', stock_counts: 'Stock adjustments', profitability: 'Product profitability', aging: 'Aging reports', stock_ledger: 'Stock movement ledger' }
+  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates', staff: 'HR & staff', delivery: 'Delivery', warehouse: 'Warehouses', dashboard: 'Dashboard', excel: 'Import & export', settings: 'Invoice settings', returns: 'Returns & credits', supplier_returns: 'Supplier returns', treasury: 'Cash & bank', statements: 'Statements', stock_counts: 'Stock adjustments', profitability: 'Product profitability', aging: 'Aging reports', stock_ledger: 'Stock movement ledger', sales_register: 'Sales register' }
 const tradeTabs = [
   { key: 'inventory' as const, icon: Boxes },
   { key: 'sales' as const, icon: FileText },
@@ -92,6 +93,7 @@ export function Workspace({ access, signOut, busy, accountError }: {
     ...(can('purchases.view')?[{key:'supplier_returns' as const,icon:RotateCcw}]:[]),
   ]
   const treasuryTabs = [
+    ...(can('reports.view') && can('sales.view') ? [{key:'sales_register' as const,icon:ScrollText}] : []),
     ...(can('reports.view') && can('reports.view_profit') ? [{key:'profitability' as const,icon:TrendingUp}] : []),
     ...(can('payments.view') || can('payments.manage_payments') ? [{key:'treasury' as const,icon:Landmark}] : []),
     ...(can('payments.view') ? [{key:'statements' as const,icon:BookOpen},{key:'aging' as const,icon:CalendarDays}] : []),
@@ -106,7 +108,7 @@ export function Workspace({ access, signOut, busy, accountError }: {
   const operations = isOperationsTab(tab) ? tab : undefined
   const fulfil = isFulfilTab(tab) ? tab : undefined
   const [paymentSection,setPaymentSection] = useState<'receivables'|'payables'>('receivables')
-  const trade = tab && tab!=='dashboard' && tab!=='excel' && tab!=='settings' && tab!=='returns' && tab!=='supplier_returns' && tab!=='treasury' && tab!=='statements' && tab!=='stock_counts' && tab!=='profitability' && tab!=='aging' && tab!=='stock_ledger' && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) && !isFulfilTab(tab) ? tab : undefined
+  const trade = tab && tab!=='dashboard' && tab!=='excel' && tab!=='settings' && tab!=='returns' && tab!=='supplier_returns' && tab!=='treasury' && tab!=='statements' && tab!=='stock_counts' && tab!=='profitability' && tab!=='aging' && tab!=='stock_ledger' && tab!=='sales_register' && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) && !isFulfilTab(tab) ? tab : undefined
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [query, setQuery] = useState('')
@@ -211,12 +213,12 @@ export function Workspace({ access, signOut, busy, accountError }: {
       <header className="topbar">
         <button className="icon-button desktop-toggle" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(!collapsed)}><Menu size={19}/></button>
         <button className="icon-button mobile-toggle" aria-label="Open navigation" onClick={() => setMobileOpen(!mobileOpen)}><Menu size={19}/></button>
-        <span className="breadcrumb">{finance || tab==='treasury' || tab==='statements' || tab==='profitability' || tab==='aging' ? 'Finance' : fulfil || tab==='stock_ledger' ? 'Staff & logistics' : trade || operations ? 'Operations' : tab ? 'Access management' : 'Workspace'}</span>
+        <span className="breadcrumb">{finance || tab==='treasury' || tab==='statements' || tab==='profitability' || tab==='aging' || tab==='sales_register' ? 'Finance' : fulfil || tab==='stock_ledger' ? 'Staff & logistics' : trade || operations ? 'Operations' : tab ? 'Access management' : 'Workspace'}</span>
         <div className="account"><span className="avatar">{access.email.slice(0, 2).toUpperCase()}</span><span className="account-details">{access.email}<small>{access.role}</small></span>
           <button className="icon-button" title="Sign out" aria-label="Sign out" disabled={busy} onClick={signOut}><LogOut size={18}/></button></div>
       </header>
       <main className="content">
-        {tab==='stock_ledger' ? <StockLedger access={access}/> : tab==='aging' ? <Aging access={access}/> : tab==='profitability' ? <Profitability access={access}/> : tab==='stock_counts' ? <StockCounts access={access}/> : tab==='statements' ? <Statements access={access}/> : tab==='treasury' ? <Treasury access={access}/> : tab==='returns' || tab==='supplier_returns' ? <ReturnsWorkspace key={tab+(returnInvoice?.id ?? 'directory')}
+        {tab==='sales_register' ? <SalesRegister access={access}/> : tab==='stock_ledger' ? <StockLedger access={access}/> : tab==='aging' ? <Aging access={access}/> : tab==='profitability' ? <Profitability access={access}/> : tab==='stock_counts' ? <StockCounts access={access}/> : tab==='statements' ? <Statements access={access}/> : tab==='treasury' ? <Treasury access={access}/> : tab==='returns' || tab==='supplier_returns' ? <ReturnsWorkspace key={tab+(returnInvoice?.id ?? 'directory')}
           supplier={tab==='supplier_returns'} initialDocument={returnInvoice} access={access}/> : tab==='dashboard' ? <Dashboard navigate={(destination,kind)=>{
           if(destination==='payments')setPaymentSection(kind==='payables'?'payables':'receivables')
           select(destination)

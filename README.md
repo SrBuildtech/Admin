@@ -185,3 +185,9 @@ Open **Staff & logistics → Stock movement ledger** and select a product, a war
 A transfer appears as an outgoing or incoming movement for the selected warehouse. In All warehouses, it appears once with the physical quantity moved and zero change to total stock. Receipts, sales, returns that change stock, return reversals, and stock adjustments are included.
 
 Viewing requires Inventory View. Excel and CSV require Inventory Export. Sales and purchase document references require the respective view permission. Apply the stock ledger migration after aging.
+
+## Phase 18 sales register
+
+Open **Finance → Sales register**. Set the posting-date range in Indian Standard Time and optionally filter by document type, customer name, or reference. The report shows amounts before GST, CGST, SGST, IGST, and totals including GST. Invoice-level charges are included in the amounts before GST. Posted customer credits reduce sales and tax, and their reversals restore those amounts on the reversal date.
+
+Viewing requires Sales View and Reports View. Excel and PDF downloads also require Reports Export and cover the entire filtered selection. Apply the sales register migration after the stock ledger migration.
