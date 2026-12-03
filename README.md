@@ -191,3 +191,9 @@ Viewing requires Inventory View. Excel and CSV require Inventory Export. Sales a
 Open **Finance → Sales register**. Set the posting-date range in Indian Standard Time and optionally filter by document type, customer name, or reference. The report shows amounts before GST, CGST, SGST, IGST, and totals including GST. Invoice-level charges are included in the amounts before GST. Posted customer credits reduce sales and tax, and their reversals restore those amounts on the reversal date.
 
 Viewing requires Sales View and Reports View. Excel and PDF downloads also require Reports Export and cover the entire filtered selection. Apply the sales register migration after the stock ledger migration.
+
+## Phase 19 purchase register
+
+Open **Finance → Purchase register** and filter by posting date, document type, vendor name, or reference. A purchase appears on the date its final receipt is posted, using Indian Standard Time. The report uses recorded goods amounts, GST, freight, and loading. Supplier returns reduce the goods amount and GST, while reversals restore those amounts. Imported purchase history remains available through Import & export.
+
+Viewing requires Purchases View, Purchases View purchase prices, and Reports View. Excel and PDF downloads also require Reports Export. Apply the purchase register migration after the sales register migration.
