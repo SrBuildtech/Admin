@@ -2,8 +2,23 @@ import { createClient } from '@supabase/supabase-js'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+let portalTabToken = crypto.randomUUID()
+
+export function clearPortalTabToken() {
+  portalTabToken = crypto.randomUUID()
+}
+
 export const supabase = url && key ? createClient(url, key, {
   auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true },
+  global: {
+    fetch: (input, init) => {
+      const target = new URL(input instanceof Request ? input.url : input)
+      if (target.origin !== new URL(url).origin || !target.pathname.startsWith('/rest/v1/')) return fetch(input, init)
+      const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
+      headers.set('x-erp-unlock', portalTabToken)
+      return fetch(input, { ...init, headers })
+    },
+  },
 }) : null
 
 export const modules = {

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { LockKeyhole, LogOut, ShieldCheck } from 'lucide-react'
-import { supabase, rpc, errorMessage, type Access } from './access'
+import { supabase, rpc, errorMessage, clearPortalTabToken, type Access } from './access'
 import { Brand, Workspace } from './workspace'
+import { announcePinChange, off, pinEvent, portalPin, PinSettings, PinUnlock, type PinState } from './portal-pin'
 import './style.css'
 
 const inviteKey = 'sr-build-tech-invitation'
@@ -20,23 +21,63 @@ function App() {
   const [error, setError] = useState('')
   const [working, setWorking] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [pin,setPin] = useState<PinState>(off)
+  const [profile,setProfile] = useState(false)
+  const subject = useRef<string | undefined>(undefined)
+  const accessEpoch = useRef(0)
+
+  useEffect(() => {
+    function pause(event: PageTransitionEvent) {
+      if (event.persisted) document.documentElement.classList.add('portal-paused')
+    }
+    function resume(event: PageTransitionEvent) {
+      if (event.persisted) window.location.reload()
+    }
+    window.addEventListener('pagehide',pause)
+    window.addEventListener('pageshow',resume)
+    return () => {
+      window.removeEventListener('pagehide',pause)
+      window.removeEventListener('pageshow',resume)
+    }
+  },[])
+
+  useEffect(() => {
+    if (!signedIn) return
+    function recheck() { setAttempt(value => value+1) }
+    function changed(event: StorageEvent) {
+      if (event.key !== pinEvent) return
+      accessEpoch.current++
+      setAccess(null)
+      setProfile(false)
+      setStatus('loading')
+      recheck()
+    }
+    window.addEventListener('storage',changed)
+    window.addEventListener('focus',recheck)
+    return () => {
+      window.removeEventListener('storage',changed)
+      window.removeEventListener('focus',recheck)
+    }
+  },[signedIn])
 
   useEffect(() => {
     if (!supabase) return
     let current = true
     let generation = 0
-    let subject: string | undefined
     let lookup: ReturnType<typeof setTimeout>
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
         clearTimeout(lookup)
         const version = ++generation
+        const epoch = accessEpoch.current
         setSignedIn(Boolean(session))
         const nextSubject = session?.user.id
-        if (subject !== nextSubject) {
-          subject = nextSubject
+        if (subject.current !== nextSubject) {
+          subject.current = nextSubject
           setAccess(null)
           setError('')
+          setProfile(false)
+          setPin(off)
           if (session) setStatus('loading')
         }
         if (!session) {
@@ -46,6 +87,16 @@ function App() {
         }
         lookup = setTimeout(async () => {
           try {
+            const pinState = await portalPin('status')
+            if (!current || version !== generation || epoch !== accessEpoch.current) return
+            setPin(pinState)
+            if (pinState.locked) {
+              setAccess(null)
+              setProfile(false)
+              setError('')
+              setStatus('ready')
+              return
+            }
             const token = sessionStorage.getItem(inviteKey)
             let inviteError = ''
             if (token) {
@@ -55,13 +106,13 @@ function App() {
               } catch (err) { inviteError = errorMessage(err) }
             }
             const membership = await rpc<Access | null>('erp_session')
-            if (current && version === generation) {
+            if (current && version === generation && epoch === accessEpoch.current) {
               setAccess(membership)
               setError(membership ? '' : inviteError)
               setStatus('ready')
             }
           } catch (err) {
-            if (current && version === generation) {
+            if (current && version === generation && epoch === accessEpoch.current) {
               setAccess(null)
               setError(errorMessage(err))
               setStatus('error')
@@ -92,13 +143,48 @@ function App() {
     try {
       const result = await supabase?.auth.signOut({ scope: 'local' })
       if (result?.error) throw new Error(result.error.message)
+      accessEpoch.current++
+      clearPortalTabToken()
       setSignedIn(false)
       setAccess(null)
+      setPin(off)
+      setProfile(false)
     } catch (err) { setError(errorMessage(err)) }
     finally { setWorking(false) }
   }
 
-  if (access) return <Workspace access={access} signOut={signOut} busy={working} accountError={error}/>
+  function updatePin(next: PinState) {
+    setPin(next)
+    if (next.locked) {
+      accessEpoch.current++
+      setProfile(false)
+      setAccess(null)
+    }
+  }
+
+  async function lock() {
+    if (working) return
+    accessEpoch.current++
+    setWorking(true)
+    setAccess(null)
+    setProfile(false)
+    setPin({ ...pin, locked:true })
+    try {
+      updatePin(await portalPin('lock'))
+      announcePinChange()
+    } catch (err) { setError(errorMessage(err)) }
+    finally {
+      clearPortalTabToken()
+      setWorking(false)
+      setAttempt(value => value+1)
+    }
+  }
+
+  if (access) return <>
+    <Workspace access={access} signOut={signOut} lock={pin.enabled ? lock : undefined}
+      openProfile={() => setProfile(true)} busy={working} accountError={error}/>
+    {profile && <PinSettings email={access.email} enabled={pin.enabled} onUpdate={updatePin} close={() => setProfile(false)}/>}
+  </>
 
   const invited = Boolean(sessionStorage.getItem(inviteKey))
   const callbackError = new URLSearchParams(window.location.search).get('error_description')
@@ -112,6 +198,16 @@ function App() {
       <div className="mobile-brand"><Brand/></div>
       <section className="entry-card" aria-busy={status === 'loading'}>
         <span className="feature-icon"><LockKeyhole size={24}/></span>
+        {signedIn && pin.locked && status === 'ready' ? <>
+          {error && <div className="notice error" role="alert">{error}</div>}
+          <PinUnlock state={pin} signOut={signOut} working={working} onUpdate={next => {
+            updatePin(next)
+            if (!next.locked && !next.message) {
+              setStatus('loading')
+              setAttempt(value => value+1)
+            }
+          }}/>
+        </> : <>
         <h1>{signedIn ? 'Portal access' : invited ? 'Accept your invitation' : 'Sign in to your workspace'}</h1>
         <p>{status === 'loading' ? 'Checking your session…' : signedIn ? 'An active membership is required to open the portal.' : invited ? 'Continue with the Google account that received the invitation.' : 'Continue with your approved Google account.'}</p>
         {(error || callbackError) && <div className="notice error" role="alert">{error || callbackError}</div>}
@@ -121,6 +217,7 @@ function App() {
           <button className="secondary" disabled={working} onClick={signOut}><LogOut size={17}/> Sign out</button>
         </div> : <button className="primary google" onClick={signIn} disabled={working}><span aria-hidden="true">G</span>{working ? 'Opening Google…' : 'Continue with Google'}</button>)}
         {!signedIn && !invited && <p className="entry-note">New to the portal? Ask your administrator for an invitation.</p>}
+        </>}
       </section>
     </main>
   </div>

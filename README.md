@@ -29,6 +29,12 @@ After creating the invitation, open its Gmail draft and send it from Gmail, or c
 
 The three administration permissions control user management, role management, and management of administrators. Delegated admins can grant only permissions they hold. The Super Admin can edit custom roles already assigned to members or pending invitations. The audit view requires its own permission and shows up to 100 recent access events.
 
+## Browser PIN lock
+
+Apply the portal PIN migration before deploying the updated frontend. Open **Profile → Security** while signed in and choose a six-digit PIN. The PIN protects the current Google session for this browser. Reopening or refreshing a tab requires the PIN. Use the lock button beside your profile to lock open portal tabs. Five wrong attempts cause a 15-minute cooldown. To regain access immediately, sign out and sign back in with Google, then set a PIN for the new session.
+
+The database checks the unlocked tab on protected API calls. Each tab has a random unlock token held in memory. The database stores a bcrypt hash of the PIN and fingerprints of unlocked tabs. Role permissions and membership are checked as usual after unlocking.
+
 ## Verification and deployment
 
 Run `npm test` to apply the migration to an isolated PostgreSQL runtime with Supabase Auth fixtures and exercise access RPCs using anonymous and authenticated database roles. Run `npm run build` to type-check and build the frontend.

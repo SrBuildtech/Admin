@@ -2,9 +2,9 @@ import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
-import { PGlite } from '@electric-sql/pglite'
+import { openDatabase } from './support/database.mjs'
 
-const db = new PGlite()
+const db = openDatabase()
 const owner = randomUUID()
 const clerk = randomUUID()
 const outsider = randomUUID()

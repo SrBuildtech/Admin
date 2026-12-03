@@ -78,8 +78,8 @@ function isAccessTab(tab: Tab | undefined): tab is AccessTab {
 }
 const date = (value: string) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-export function Workspace({ access, signOut, busy, accountError }: {
-  access: Access; signOut: () => void; busy: boolean; accountError: string
+export function Workspace({ access, signOut, lock, openProfile, busy, accountError }: {
+  access: Access; signOut: () => void; lock?: () => void; openProfile: () => void; busy: boolean; accountError: string
 }) {
   const can = (permission: string) => access.permissions.includes(permission)
   const tabs = [
@@ -266,7 +266,12 @@ export function Workspace({ access, signOut, busy, accountError }: {
         <button className="icon-button desktop-toggle" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(!collapsed)}><Menu size={19}/></button>
         <button className="icon-button mobile-toggle" aria-label="Open navigation" onClick={() => setMobileOpen(!mobileOpen)}><Menu size={19}/></button>
         <span className="breadcrumb">{finance || tab==='treasury' || tab==='statements' || tab==='profitability' || tab==='aging' || tab==='sales_register' || tab==='purchase_register' || tab==='customer_sales' || tab==='vendor_purchasing' || tab==='product_purchases' || tab==='sales_trends' || tab==='purchase_trends' || tab==='product_sales' ? 'Finance' : fulfil || tab==='stock_ledger' || tab==='inventory_report' || tab==='sales_velocity' ? 'Staff & logistics' : trade || operations ? 'Operations' : tab && tab!=='action_center' ? 'Access management' : 'Workspace'}</span>
-        <div className="account">{hasActionQueues && <ActionBell key={access.email} open={() => select('action_center')} active={tab==='action_center'}/>}<span className="avatar">{access.email.slice(0, 2).toUpperCase()}</span><span className="account-details">{access.email}<small>{access.role}</small></span>
+        <div className="account">{hasActionQueues && <ActionBell key={access.email} open={() => select('action_center')} active={tab==='action_center'}/>}
+          <button className="account-profile" aria-label="Profile and security" title="Profile and security" onClick={openProfile}>
+            <span className="avatar">{access.email.slice(0, 2).toUpperCase()}</span>
+            <span className="account-details">{access.email}<small>{access.role} · Profile</small></span>
+          </button>
+          {lock && <button className="icon-button" title="Lock portal" aria-label="Lock portal" disabled={busy} onClick={lock}><LockKeyhole size={18}/></button>}
           <button className="icon-button" title="Sign out" aria-label="Sign out" disabled={busy} onClick={signOut}><LogOut size={18}/></button></div>
       </header>
       <main className="content">

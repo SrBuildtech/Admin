@@ -45,6 +45,10 @@ input:not([type=checkbox]), select { width: 100%; min-width: 0; min-height: 42px
 .entry-card h1 { margin: 1.25rem 0 .65rem; }
 .entry-card p { margin-bottom: 1.2rem; }
 .entry-card .entry-note { font-size: .9rem; margin-top: 1.45rem; }
+.portal-paused #root { visibility: hidden; }
+.pin-form { display: grid; gap: .8rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.entry-card .pin-form { margin-bottom: .75rem; }
+.entry-card .pin-form .primary { justify-self: start; }
 .entry-actions { display: flex; gap: .7rem; }
 .google { width: 100%; min-height: 50px; }
 .google span { display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%; background: #fff; color: #2361ba; font-weight: 800; }
@@ -63,6 +67,10 @@ input:not([type=checkbox]), select { width: 100%; min-width: 0; min-height: 42px
 .topbar { display: flex; align-items: center; gap: .65rem; padding: .65rem clamp(.8rem, 3vw, 2rem); background: #fff; border-bottom: 1px solid var(--line); min-height: 70px; }
 .breadcrumb { font-weight: 700; font-size: .9rem; }
 .account { display: flex; gap: .6rem; align-items: center; margin-left: auto; min-width: 0; }
+.account-profile { display: flex; align-items: center; gap: .55rem; min-width: 0; min-height: 44px; padding: .25rem;
+  border: 0; border-radius: .6rem; background: transparent; color: var(--dark); text-align: left; }
+.account-profile:hover { background: #edf4ef; }
+.account > .icon-button { flex: none; }
 .action-bell { position: relative; flex: none; }
 .action-bell span { position: absolute; top: -3px; right: -5px; min-width: 1.15rem; padding: .12rem .23rem;
   border-radius: 1rem; background: #145640; color: white; font-size: .65rem; font-weight: 700; line-height: 1; text-align: center; }
@@ -138,7 +146,7 @@ pre { max-width: 330px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .stat { align-items: center; padding: .7rem .85rem; }
   .stat > div { display: flex; align-items: center; gap: .65rem; }
   .stat strong { margin: 0; font-size: 1.4rem; }
-  .account > .avatar, .breadcrumb { display: none; }
+  .account-profile > .avatar, .breadcrumb { display: none; }
 }
 
 .sidebar { overflow-y: auto; }

@@ -2,9 +2,9 @@ import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
-import { PGlite } from '@electric-sql/pglite'
+import { openDatabase } from './support/database.mjs'
 
-const db = new PGlite()
+const db = openDatabase()
 const owner = randomUUID()
 const clerk = randomUUID()
 const outsider = randomUUID()
@@ -230,7 +230,7 @@ test('launch workflows preserve invoice numbering, warehouse stock, payroll, and
 
   await db.exec('reset role')
   const archive = await db.dumpDataDir('gzip')
-  const restored = new PGlite({ loadDataDir: archive })
+  const restored = openDatabase({ loadDataDir: archive })
   try {
     const restoredPayroll = await restored.query('select amount,category from erp_finance.entries where id=$1',[payrollRows[0].expense_id])
     assert.deepEqual(restoredPayroll.rows, [{ amount: '500.00', category: 'Payroll' }])
