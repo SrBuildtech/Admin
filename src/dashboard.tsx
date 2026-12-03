@@ -20,7 +20,10 @@ type Metrics = { sales_total?:number; invoices?:number; operating_result?:number
   sales_trend?:{period:string;total:number;invoices:number}[] }
 const indianDate = () => new Intl.DateTimeFormat('en-CA',{ timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit' }).format(new Date())
 
-export function Dashboard({navigate}: {navigate:(destination:AlertDestination,kind:Alert['kind'])=>void}) {
+export function Dashboard({ navigate, openActions }: {
+  navigate: (destination: AlertDestination, kind: Alert['kind']) => void
+  openActions?: () => void
+}) {
   const today=indianDate()
   const [from,setFrom]=useState(today.slice(0,8)+'01')
   const [to,setTo]=useState(today)
@@ -68,7 +71,9 @@ export function Dashboard({navigate}: {navigate:(destination:AlertDestination,ki
             <strong>{money.format(item.total)}</strong></li>)}</ul> : <div className="empty">No sales in this date range.</div>}
         </section>}
         <section className="panel">
-          <div className="panel-head"><h2><Bell size={18}/> Needs attention</h2></div>
+          <div className="panel-head"><h2><Bell size={18}/> Needs attention</h2>
+            {openActions && <button className="secondary" onClick={openActions}>Review all</button>}
+          </div>
           {pending.length ? <ul className="dashboard-alerts">{pending.map(item=><li key={item.kind}>
             <button onClick={()=>navigate(alerts[item.kind][1],item.kind)}><span>{alerts[item.kind][0]}</span>
               <span className="badge amber">{item.count}</span><ArrowUpRight size={16} aria-hidden="true"/></button></li>)}</ul> :

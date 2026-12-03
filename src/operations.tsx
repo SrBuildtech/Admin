@@ -29,14 +29,14 @@ const stages = ['New lead','Contacted','Interested','Quotation sent','Follow-up 
 const quoteNumber = (number: number) => 'QT-' + String(number).padStart(5,'0')
 const amount = (value?: number | null) => value == null ? '—' : money.format(value)
 
-export function OperationsWorkspace({ tab, access, initialProduct, clearInitial }: {
-  tab: OperationsTab; access: Access; initialProduct?: Choice; clearInitial: () => void
+export function OperationsWorkspace({ tab, access, initialProduct, clearInitial, initialSearch = '' }: {
+  tab: OperationsTab; access: Access; initialSearch?: string; initialProduct?: Choice; clearInitial: () => void
 }) {
   const can = (key: string) => access.permissions.includes(key)
   const [section,setSection] = useState<Section>(tab)
   const [rows,setRows] = useState<Row[]>()
   const [page,setPage] = useState(0)
-  const [query,setQuery] = useState('')
+  const [query,setQuery] = useState(initialSearch)
   const [revision,setRevision] = useState(0)
   const [editor,setEditor] = useState<Editor>()
   const [quote,setQuote] = useState<Quote>()

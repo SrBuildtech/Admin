@@ -13,11 +13,11 @@ type Balance = { quantity:number;unit:string;fractional:boolean }
 const kinds:Record<string,string>={count:'Count correction',damage:'Damaged stock',loss:'Stock loss'}
 const signed=(value:number)=>(value>0?'+':'')+quantities.format(value)
 
-export function StockCounts({access}: {access:Access}) {
+export function StockCounts({access,initialSearch = ''}: {access:Access;initialSearch?:string}) {
   const mayPost=access.permissions.includes('inventory.edit') && access.permissions.includes('inventory.approve')
   const maySeeValue=access.permissions.includes('inventory.view_purchase_prices')
   const [rows,setRows]=useState<Count[]>()
-  const [query,setQuery]=useState('')
+  const [query,setQuery]=useState(initialSearch)
   const [page,setPage]=useState(0)
   const [revision,refresh]=useState(0)
   const [error,setError]=useState('')

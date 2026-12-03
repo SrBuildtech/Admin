@@ -25,12 +25,12 @@ type Editor = { kind: 'category' | 'record'; row?: Row }
 type Submit = (operation: string, payload: object) => Promise<void>
 const PAGE_SIZE = 25
 
-export function TradeWorkspace({ section, access, onReorder, onReturn }: { section: TradeTab; access: Access; onReorder?: (product: Product) => void; onReturn?:(invoice:DocumentRow)=>void }) {
+export function TradeWorkspace({ section, access, onReorder, onReturn, initialSearch = '' }: { section: TradeTab; access: Access; initialSearch?: string; onReorder?: (product: Product) => void; onReturn?:(invoice:DocumentRow)=>void }) {
   const can = (action: string) => access.permissions.includes(section + '.' + action)
   const canRead = can('view')
   const [data, setData] = useState<Directory | null>(null)
   const [historical,setHistorical]=useState(false)
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialSearch)
   const [page, setPage] = useState(0)
   const [revision, setRevision] = useState(0)
   const [error, setError] = useState('')

@@ -21,12 +21,12 @@ const methods = { cash: 'Cash', upi: 'UPI', bank_transfer: 'Bank transfer', cred
 const label = { receivables: 'Receivables', payables: 'Payables', payments: 'Payment history', expenses: 'Expenses' }
 const indianDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 
-export function FinanceWorkspace({ section, access, initialBalance = 'receivables' }: { section: FinanceTab; access: Access; initialBalance?:'receivables'|'payables' }) {
+export function FinanceWorkspace({ section, access, initialBalance = 'receivables', initialSearch = '' }: { section: FinanceTab; access: Access; initialSearch?: string; initialBalance?:'receivables'|'payables' }) {
   if (section === 'reports') return <FinanceReport/>
-  return <FinanceDirectory key={section} section={section} access={access} initialBalance={initialBalance}/>
+  return <FinanceDirectory key={section} section={section} access={access} initialBalance={initialBalance} initialSearch={initialSearch}/>
 }
 
-function FinanceDirectory({ section, access, initialBalance }: { section: 'payments' | 'expenses'; access: Access; initialBalance:'receivables'|'payables' }) {
+function FinanceDirectory({ section, access, initialBalance, initialSearch }: { section: 'payments' | 'expenses'; access: Access; initialSearch: string; initialBalance:'receivables'|'payables' }) {
   const isExpense = section === 'expenses'
   const can = (permission: string) => access.permissions.includes(permission)
   const managesPayments = can('payments.manage_payments')
@@ -43,7 +43,7 @@ function FinanceDirectory({ section, access, initialBalance }: { section: 'payme
   const [dueDateAvailable,setDueDateAvailable] = useState(false)
   const [rows, setRows] = useState<Balance[] | Entry[]>()
   const [page, setPage] = useState(0)
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialSearch)
   const [revision, setRevision] = useState(0)
   const [editor, setEditor] = useState<Editor>()
   const [error, setError] = useState('')

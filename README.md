@@ -245,3 +245,9 @@ Periods use Indian Standard Time, and weeks start on Monday. Empty periods show 
 Open **Finance → Product sales** and group by Product or Category. Filter by date and search by name, SKU, or current category. Net sales and GST use posted line amounts after discounts, and credit notes and reversals affect their own posting dates. Product quantities use the unit recorded on each invoice line. Category rows show money totals because products may have different units.
 
 With no search filter, the report shows invoice-level charges separately and reconciles to the Sales register. Viewing requires Sales View and Reports View. Excel and PDF exports require Reports Export. Purchase costs and profit remain governed by their existing permissions. Apply the product sales migration after purchase trends.
+
+## Phase 28 action center
+
+Open **Workspace → Action center** or select **Review all** on the dashboard to review live items from the dashboard alert categories. Filter by queue or search by name, reference, or status. **Find record** opens the relevant module with a search already applied. Complete work in its source module, then return to the action center or refresh the queue.
+
+The action center uses the same module permissions and Indian Standard Time deadlines as the dashboard. CRM items are visible to the assignee, creator, and staff with approval access. Open balances appear only to staff with payment access. Apply the action center migration after product sales.

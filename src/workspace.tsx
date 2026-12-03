@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText, PackageSearch, ChartSpline, ContactRound, Building, PackageCheck, ChartNoAxesCombined } from 'lucide-react'
+import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText, PackageSearch, ChartSpline, ContactRound, Building, PackageCheck, ChartNoAxesCombined, Bell } from 'lucide-react'
 import { errorMessage, permissionGroups, rpc, type Access, type Assignment, type Directory, type Member, type Role } from './access'
 
 import { Modal, Table } from './controls'
@@ -8,6 +8,7 @@ import type { DocumentRow, Product, TradeTab } from './trade-model'
 import { FinanceWorkspace, type FinanceTab } from './finance'
 import { OperationsWorkspace, type OperationsTab } from './operations'
 import { Fulfilment, type FulfilTab } from './fulfilment'
+import { ActionCenter, actionQueues } from './action-center'
 import { Dashboard } from './dashboard'
 import { Exchange } from './exchange'
 import { BillingSettings } from './billing'
@@ -32,13 +33,13 @@ export function Brand() {
 }
 
 type AccessTab = 'members' | 'roles' | 'audit'
-type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab | FulfilTab | 'dashboard' | 'excel' | 'settings' | 'returns' | 'supplier_returns' | 'treasury' | 'statements' | 'stock_counts' | 'profitability' | 'aging' | 'stock_ledger' | 'sales_register' | 'purchase_register' | 'inventory_report' | 'sales_velocity' | 'customer_sales' | 'vendor_purchasing' | 'product_purchases' | 'sales_trends' | 'purchase_trends' | 'product_sales'
+type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab | FulfilTab | 'dashboard' | 'excel' | 'settings' | 'returns' | 'supplier_returns' | 'treasury' | 'statements' | 'stock_counts' | 'profitability' | 'aging' | 'stock_ledger' | 'sales_register' | 'purchase_register' | 'inventory_report' | 'sales_velocity' | 'customer_sales' | 'vendor_purchasing' | 'product_purchases' | 'sales_trends' | 'purchase_trends' | 'product_sales' | 'action_center'
 type Editor = { type: 'invite' } | { type: 'member'; member: Member } | { type: 'role'; role?: Role }
 type Confirmation = { title: string; body: string; operation: string; id: string }
 type InvitationLink = { email: string; url: string }
 
 const titles = { members: 'Members', roles: 'Roles', audit: 'Activity', inventory: 'Inventory',
-  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates', staff: 'HR & staff', delivery: 'Delivery', warehouse: 'Warehouses', dashboard: 'Dashboard', excel: 'Import & export', settings: 'Invoice settings', returns: 'Returns & credits', supplier_returns: 'Supplier returns', treasury: 'Cash & bank', statements: 'Statements', stock_counts: 'Stock adjustments', profitability: 'Product profitability', aging: 'Aging reports', stock_ledger: 'Stock movement ledger', sales_register: 'Sales register', purchase_register: 'Purchase register', inventory_report: 'Inventory report', sales_velocity: 'Stock sales activity', customer_sales: 'Customer sales', vendor_purchasing: 'Vendor purchasing', product_purchases: 'Product purchases', sales_trends: 'Sales trends', purchase_trends: 'Purchase trends', product_sales: 'Product sales' }
+  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates', staff: 'HR & staff', delivery: 'Delivery', warehouse: 'Warehouses', dashboard: 'Dashboard', excel: 'Import & export', settings: 'Invoice settings', returns: 'Returns & credits', supplier_returns: 'Supplier returns', treasury: 'Cash & bank', statements: 'Statements', stock_counts: 'Stock adjustments', profitability: 'Product profitability', aging: 'Aging reports', stock_ledger: 'Stock movement ledger', sales_register: 'Sales register', purchase_register: 'Purchase register', inventory_report: 'Inventory report', sales_velocity: 'Stock sales activity', customer_sales: 'Customer sales', vendor_purchasing: 'Vendor purchasing', product_purchases: 'Product purchases', sales_trends: 'Sales trends', purchase_trends: 'Purchase trends', product_sales: 'Product sales', action_center: 'Action center' }
 const tradeTabs = [
   { key: 'inventory' as const, icon: Boxes },
   { key: 'sales' as const, icon: FileText },
@@ -90,8 +91,10 @@ export function Workspace({ access, signOut, busy, accountError }: {
     || (item.key === 'expenses' && can('expenses.create')))
   const workflowTabs = operationsTabs.filter(item => item.allow(can))
   const teamTabs = fulfilTabs.filter(item => item.allow(can))
+  const hasActionQueues = actionQueues(access).length > 0
   const overviewTabs = [
     { key:'dashboard' as const, icon:Gauge, allowed:can('dashboard.view') },
+    { key:'action_center' as const, icon:Bell, allowed:hasActionQueues },
     { key:'excel' as const, icon:FileSpreadsheet, allowed:can('excel.view') },
     { key:'settings' as const, icon:Settings2, allowed:can('settings.view') },
   ].filter(item=>item.allowed)
@@ -120,9 +123,10 @@ export function Workspace({ access, signOut, busy, accountError }: {
   const operations = isOperationsTab(tab) ? tab : undefined
   const fulfil = isFulfilTab(tab) ? tab : undefined
   const [paymentSection,setPaymentSection] = useState<'receivables'|'payables'>('receivables')
-  const trade = tab && tab!=='dashboard' && tab!=='excel' && tab!=='settings' && tab!=='returns' && tab!=='supplier_returns' && tab!=='treasury' && tab!=='statements' && tab!=='stock_counts' && tab!=='profitability' && tab!=='aging' && tab!=='stock_ledger' && tab!=='sales_register' && tab!=='purchase_register' && tab!=='inventory_report' && tab!=='sales_velocity' && tab!=='customer_sales' && tab!=='vendor_purchasing' && tab!=='product_purchases' && tab!=='sales_trends' && tab!=='purchase_trends' && tab!=='product_sales' && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) && !isFulfilTab(tab) ? tab : undefined
+  const trade = tab && tab!=='dashboard' && tab!=='excel' && tab!=='settings' && tab!=='returns' && tab!=='supplier_returns' && tab!=='treasury' && tab!=='statements' && tab!=='stock_counts' && tab!=='profitability' && tab!=='aging' && tab!=='stock_ledger' && tab!=='sales_register' && tab!=='purchase_register' && tab!=='inventory_report' && tab!=='sales_velocity' && tab!=='customer_sales' && tab!=='vendor_purchasing' && tab!=='product_purchases' && tab!=='sales_trends' && tab!=='purchase_trends' && tab!=='product_sales' && tab!=='action_center' && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) && !isFulfilTab(tab) ? tab : undefined
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
+  const [initialSearch,setInitialSearch] = useState('')
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
   const [directory, setDirectory] = useState<Directory | null>(null)
@@ -180,6 +184,7 @@ export function Workspace({ access, signOut, busy, accountError }: {
 
   function select(next: Tab) {
     setSelected(next)
+    setInitialSearch('')
     setMobileOpen(false)
     setQuery('')
     setPage(0)
@@ -225,19 +230,23 @@ export function Workspace({ access, signOut, busy, accountError }: {
       <header className="topbar">
         <button className="icon-button desktop-toggle" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(!collapsed)}><Menu size={19}/></button>
         <button className="icon-button mobile-toggle" aria-label="Open navigation" onClick={() => setMobileOpen(!mobileOpen)}><Menu size={19}/></button>
-        <span className="breadcrumb">{finance || tab==='treasury' || tab==='statements' || tab==='profitability' || tab==='aging' || tab==='sales_register' || tab==='purchase_register' || tab==='customer_sales' || tab==='vendor_purchasing' || tab==='product_purchases' || tab==='sales_trends' || tab==='purchase_trends' || tab==='product_sales' ? 'Finance' : fulfil || tab==='stock_ledger' || tab==='inventory_report' || tab==='sales_velocity' ? 'Staff & logistics' : trade || operations ? 'Operations' : tab ? 'Access management' : 'Workspace'}</span>
+        <span className="breadcrumb">{finance || tab==='treasury' || tab==='statements' || tab==='profitability' || tab==='aging' || tab==='sales_register' || tab==='purchase_register' || tab==='customer_sales' || tab==='vendor_purchasing' || tab==='product_purchases' || tab==='sales_trends' || tab==='purchase_trends' || tab==='product_sales' ? 'Finance' : fulfil || tab==='stock_ledger' || tab==='inventory_report' || tab==='sales_velocity' ? 'Staff & logistics' : trade || operations ? 'Operations' : tab && tab!=='action_center' ? 'Access management' : 'Workspace'}</span>
         <div className="account"><span className="avatar">{access.email.slice(0, 2).toUpperCase()}</span><span className="account-details">{access.email}<small>{access.role}</small></span>
           <button className="icon-button" title="Sign out" aria-label="Sign out" disabled={busy} onClick={signOut}><LogOut size={18}/></button></div>
       </header>
       <main className="content">
-        {tab==='product_sales' ? <ProductSales access={access}/> : tab==='sales_trends' || tab==='purchase_trends' ? <CalendarTrends key={tab} access={access} kind={tab==='sales_trends'?'sales':'purchase'}/> : tab==='product_purchases' ? <ProductPurchases access={access}/> : tab==='vendor_purchasing' ? <VendorPurchasing access={access}/> : tab==='customer_sales' ? <CustomerSales access={access}/> : tab==='sales_velocity' ? <SalesVelocity access={access}/> : tab==='inventory_report' ? <InventoryReport access={access}/> : tab==='sales_register' || tab==='purchase_register' ? <DocumentRegister key={tab} register={tab==='sales_register'?'sales':'purchase'} access={access}/> : tab==='stock_ledger' ? <StockLedger access={access}/> : tab==='aging' ? <Aging access={access}/> : tab==='profitability' ? <Profitability access={access}/> : tab==='stock_counts' ? <StockCounts access={access}/> : tab==='statements' ? <Statements access={access}/> : tab==='treasury' ? <Treasury access={access}/> : tab==='returns' || tab==='supplier_returns' ? <ReturnsWorkspace key={tab+(returnInvoice?.id ?? 'directory')}
-          supplier={tab==='supplier_returns'} initialDocument={returnInvoice} access={access}/> : tab==='dashboard' ? <Dashboard navigate={(destination,kind)=>{
+        {tab==='action_center' ? <ActionCenter access={access} open={(destination,search,balance)=>{
+          select(destination)
+          setInitialSearch(search)
+          if(destination==='payments')setPaymentSection(balance)
+        }}/> : tab==='product_sales' ? <ProductSales access={access}/> : tab==='sales_trends' || tab==='purchase_trends' ? <CalendarTrends key={tab} access={access} kind={tab==='sales_trends'?'sales':'purchase'}/> : tab==='product_purchases' ? <ProductPurchases access={access}/> : tab==='vendor_purchasing' ? <VendorPurchasing access={access}/> : tab==='customer_sales' ? <CustomerSales access={access}/> : tab==='sales_velocity' ? <SalesVelocity access={access}/> : tab==='inventory_report' ? <InventoryReport access={access}/> : tab==='sales_register' || tab==='purchase_register' ? <DocumentRegister key={tab} register={tab==='sales_register'?'sales':'purchase'} access={access}/> : tab==='stock_ledger' ? <StockLedger access={access}/> : tab==='aging' ? <Aging access={access}/> : tab==='profitability' ? <Profitability access={access}/> : tab==='stock_counts' ? <StockCounts access={access} initialSearch={initialSearch}/> : tab==='statements' ? <Statements access={access}/> : tab==='treasury' ? <Treasury access={access}/> : tab==='returns' || tab==='supplier_returns' ? <ReturnsWorkspace key={tab+(returnInvoice?.id ?? 'directory')}
+          supplier={tab==='supplier_returns'} initialDocument={returnInvoice} access={access}/> : tab==='dashboard' ? <Dashboard openActions={hasActionQueues ? () => select('action_center') : undefined} navigate={(destination,kind)=>{
           if(destination==='payments')setPaymentSection(kind==='payables'?'payables':'receivables')
           select(destination)
-        }}/> : tab==='excel' ? <Exchange access={access}/> : tab==='settings' ? <BillingSettings access={access}/> : fulfil ? <Fulfilment key={fulfil} tab={fulfil} access={access}/> : operations ? <OperationsWorkspace key={operations} tab={operations} access={access}
-          initialProduct={reorderProduct} clearInitial={() => setReorderProduct(undefined)}/> : finance ? <FinanceWorkspace key={finance} section={finance} access={access} initialBalance={paymentSection}/> : trade ? <>
+        }}/> : tab==='excel' ? <Exchange access={access}/> : tab==='settings' ? <BillingSettings access={access}/> : fulfil ? <Fulfilment key={fulfil} tab={fulfil} access={access} initialSearch={initialSearch}/> : operations ? <OperationsWorkspace key={operations} tab={operations} access={access}
+          initialSearch={initialSearch} initialProduct={reorderProduct} clearInitial={() => setReorderProduct(undefined)}/> : finance ? <FinanceWorkspace key={finance} section={finance} access={access} initialBalance={paymentSection} initialSearch={initialSearch}/> : trade ? <>
           {accountError && <div className="notice error" role="alert">{accountError}</div>}
-          <TradeWorkspace key={trade} section={trade} access={access}
+          <TradeWorkspace key={trade} section={trade} access={access} initialSearch={initialSearch}
             onReturn={trade==='purchases'
               ? ['purchases.view','purchases.approve','purchases.view_purchase_prices','inventory.edit'].every(can)
                 ? purchase=>{setReturnInvoice(purchase);select('supplier_returns')} : undefined

@@ -44,14 +44,14 @@ const headers: Record<Section,string[]> = {
   staff_activity:['When','Event'],
   staff_performance:['Metric','Entries','Total'],
 }
-export function Fulfilment({ tab,access }: { tab: FulfilTab; access: Access }) {
+export function Fulfilment({ tab,access,initialSearch = '' }: { tab: FulfilTab; access: Access; initialSearch?: string }) {
   const can = (key: string) => access.permissions.includes(key)
   const [section,setSection] = useState<Section>(tab)
   const [parent,setParent] = useState<Row>()
   const [detail,setDetail] = useState<Row>()
   const [editor,setEditor] = useState<Editor>()
   const [rows,setRows] = useState<Row[]>()
-  const [query,setQuery] = useState('')
+  const [query,setQuery] = useState(initialSearch)
   const [page,setPage] = useState(0)
   const [revision,setRevision] = useState(0)
   const [error,setError] = useState('')

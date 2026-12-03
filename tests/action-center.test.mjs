@@ -1,0 +1,140 @@
+import { after, before, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { readFile, readdir } from 'node:fs/promises'
+import { PGlite } from '@electric-sql/pglite'
+
+const db = new PGlite()
+const owner = randomUUID()
+const clerk = randomUUID()
+const outsider = randomUUID()
+const scalar = async (query, params = []) => (await db.query(query, params)).rows[0]?.value
+const change = (operation, payload, request = randomUUID()) => scalar('select public.erp_trade_change($1,$2,$3) as value', [operation, request, JSON.stringify(payload)])
+let product, brick, customer, vendor, today
+
+async function as(id) {
+  await db.exec('reset role')
+  await db.query("select set_config('test.uid',$1,false)",[id || ''])
+  await db.exec(id ? 'set role authenticated' : 'set role anon')
+}
+
+before(async () => {
+  await db.exec(`
+    create role anon;
+    create role authenticated;
+    create schema auth;
+    create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+    create table auth.identities(user_id uuid references auth.users(id),provider text,identity_data jsonb);
+    create function auth.uid() returns uuid language sql stable as $$
+      select nullif(current_setting('test.uid',true),'')::uuid
+    $$;
+    create function auth.jwt() returns jsonb language sql stable as $$ select '{}'::jsonb $$;
+  `)
+  const migrations=new URL('../supabase/migrations/',import.meta.url)
+  for(const file of (await readdir(migrations)).filter(name=>name.endsWith('.sql')).sort()){
+    await db.exec(await readFile(new URL(file,migrations),'utf8'))
+  }
+  for (const [id,name] of [[owner,'owner'],[clerk,'clerk'],[outsider,'outsider']]) {
+    const email = name + '@gmail.com'
+    await db.query('insert into auth.users values($1,$2,now())',[id,email])
+    await db.query("insert into auth.identities values($1,'google',$2)",[id,JSON.stringify({ email,email_verified:true })])
+  }
+  await db.exec("select erp_access.bootstrap_owner('owner@gmail.com')")
+  await db.exec("insert into erp_access.roles(name) values('Clerk')")
+  await db.query(`insert into erp_access.members(user_id,email,role_id,grants)
+    select $1,'clerk@gmail.com',id,'{customers.view,purchases.view}' from erp_access.roles where name='Clerk'`,[clerk])
+  assert.equal(await scalar('select count(*)::int as value from erp_access.members where user_id=$1',[clerk]),1)
+  today=await scalar('select erp_finance.today()::text as value')
+  await as(owner)
+  const category=(await change('category.create',{name:'Materials'})).id
+  product=(await change('product.create',{sku:'AGG',name:'Aggregate',category_id:category,unit:'Tonne',fractional:true,
+    sale_rate:'100',gst_rate:'18',max_discount:'10',low_stock:'5'})).id
+  await change('stock.opening',{id:product,quantity:'8',rate:'50'})
+  brick=await makeProduct('BRICK','Brick','Piece',null)
+  customer=(await change('customer.create',{name:'Test customer'})).id
+  vendor=(await change('vendor.create',{name:'Test vendor'})).id
+})
+after(() => db.close())
+
+
+const rpc=(name,args)=>scalar('select public.'+name+'('+args.map((_,i)=>'$'+(i+1)).join(',')+') as value',args)
+const makeProduct=async (sku,name,unit,category_id)=>(await change('product.create',{
+  sku,name,unit,category_id,sale_rate:'100',gst_rate:'18',max_discount:'10',low_stock:'5',
+})).id
+const operations=(operation,payload)=>rpc('erp_operations_change',[operation,randomUUID(),JSON.stringify(payload)])
+const fulfil=(operation,payload)=>rpc('erp_fulfil_change',[operation,randomUUID(),JSON.stringify(payload)])
+const finance=(operation,payload)=>rpc('erp_finance_change',[operation,randomUUID(),JSON.stringify(payload)])
+const queue=(kind='all',term='',page=0)=>rpc('erp_action_center',[kind,term,page])
+const order=quantity=>change('purchase.create',{party_id:vendor,lines:[{product_id:product,quantity,rate:'50'}]})
+const receive=async id=>{
+  const detail=await rpc('erp_trade_detail',['purchases',id])
+  return change('purchase.receive',{id,lines:[{line_id:detail.lines[0].id,quantity:detail.lines[0].quantity}]})
+}
+
+let assigned, privateTask, purchase
+test('action queues match dashboard counts and omit resolved work',async()=>{
+  const yesterday=new Date(Date.parse(today)-86400000).toISOString().slice(0,10)
+  const invoice=await change('invoice.post',{party_id:customer,supplier_state:'27',supply_state:'27',
+    lines:[{product_id:product,quantity:'4'}]})
+  const line=(await rpc('erp_trade_detail',['sales',invoice.id])).lines[0].id
+  await db.exec('reset role')
+  await db.query("update erp_trade.invoices set created_at=$2::date::timestamp at time zone 'Asia/Kolkata' where id=$1",[invoice.id,yesterday])
+  await as(owner)
+  await rpc('erp_insights_due_set',['receivables',invoice.id,yesterday])
+  const payable=await order('1')
+  await receive(payable.id)
+  await rpc('erp_insights_due_set',['payables',payable.id,today])
+  purchase=await order('2')
+  const delivery=await fulfil('delivery.create',{invoice_line_id:line,quantity:'2',address:'Test address',scheduled_on:today})
+  await operations('reorder.create',{product_id:product,quantity:'7',vendor_id:vendor})
+  const record={customer_id:customer,due_on:today,stage:'Interested',notes:'Internal note',source:'Phone',expected_value:'500'}
+  assigned=await operations('followup.create',{...record,assigned_to:clerk})
+  privateTask=await operations('followup.create',{...record,due_on:yesterday})
+  await operations('followup.create',{...record,due_on:new Date(Date.parse(today)+86400000).toISOString().slice(0,10)})
+  const warehouse=(await rpc('erp_fulfil_read',['warehouse',null])).find(row=>row.main).id
+  await rpc('erp_stock_count_post',[JSON.stringify({product_id:product,warehouse_id:warehouse,expected_quantity:'5',
+    counted_quantity:'4',reason_kind:'damage',reason:'Damaged stock'}),randomUUID()])
+
+  const actionCenter=await queue()
+  const dashboard=await rpc('erp_insights_dashboard',[today,today])
+  for(const item of dashboard.alerts){
+    assert.equal(actionCenter.rows.filter(row=>row.kind===item.kind).length,item.count,item.kind)
+  }
+  assert.equal(actionCenter.count,10)
+  assert.equal((await queue('sold_out')).rows[0].id,brick)
+  assert.equal((await queue('receivables')).rows[0].amount,472)
+  assert.equal((await queue('payables')).rows[0].amount,59)
+  assert.equal((await queue('stock_losses')).rows[0].quantity,1)
+  const pending=(await queue('receipts','PO-00002')).rows[0]
+  assert.deepEqual([pending.id,pending.destination_search,pending.amount],[purchase.id,'PO-00002',null])
+  assert.equal((await queue('all','%')).count,0)
+
+  await operations('followup.update',{...record,id:privateTask.id,completed:true})
+  await fulfil('delivery.cancel',{id:delivery.id})
+  await finance('finance.post',{kind:'customer_payment',document_id:invoice.id,amount:'472',booked_on:today,method:'cash'})
+  assert.deepEqual((await queue()).rows.filter(row=>['followups','receivables','deliveries'].includes(row.kind)).map(row=>row.id),[assigned.id])
+})
+
+test('the action center only exposes queues and CRM work the current member can see',async()=>{
+  await as(clerk)
+  const actions=await queue()
+  assert.deepEqual(actions.rows.map(row=>row.id),[assigned.id,purchase.id])
+  assert.doesNotMatch(JSON.stringify(actions),/Internal note/)
+  await assert.rejects(queue('payables'),/Access denied/)
+  await assert.rejects(queue('low_stock'),/Access denied/)
+  await as(outsider)
+  await assert.rejects(queue(),/Access denied/)
+  await as(null)
+  await assert.rejects(queue(),/permission denied/)
+})
+
+test('pagination covers remaining queue items in a stable order',async()=>{
+  await as(owner)
+  for(let index=0;index<25;index++) await makeProduct('QA-'+index,'Stock test '+index,'Piece',null)
+  const first=await queue('sold_out')
+  const second=await queue('sold_out','',1)
+  assert.equal(first.count,26)
+  assert.equal(first.rows.length,25)
+  assert.equal(second.rows.length,1)
+  assert.ok(first.rows.every(row=>row.id!==second.rows[0].id))
+})
