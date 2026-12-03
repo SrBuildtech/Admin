@@ -5,7 +5,7 @@ import { states } from './trade-model'
 
 export type Supplier = {
   legal_name:string; address:string; state_code:string; gstin:string; phone:string; email:string
-  terms:string; return_policy:string; payment_days:number | null; revision?:string
+  trading_name?:string; terms:string; return_policy:string; payment_days:number | null; revision?:string
 }
 export type InvoiceMeta = { due_on?:string | null; total_decimal?:string; paid?:number; balance?:number; credited?:number }
 
@@ -71,5 +71,68 @@ export function BillingSettings({ access }: { access:Access }) {
         {mayEdit && <div><button className="primary" disabled={busy}><Save size={17}/>{busy?'Saving…':'Save invoice settings'}</button></div>}
       </form>
     </section>}
+    <BusinessSettingsPanel mayEdit={mayEdit}/>
   </>
+}
+
+type BusinessSettings = {
+  trading_name: string
+  warehouse_id: string | null
+  revision: string
+  next_invoice_number: number
+  warehouses: { id: string; name: string; main: boolean }[]
+}
+
+function BusinessSettingsPanel({ mayEdit }: { mayEdit: boolean }) {
+  const [settings, setSettings] = useState<BusinessSettings>()
+  const [error, setError] = useState('')
+  const [saved, setSaved] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [reload, setReload] = useState(0)
+
+  useEffect(() => {
+    let current = true
+    rpc<BusinessSettings>('erp_business_settings').then(result => {
+      if (current) setSettings(result)
+    }).catch(err => { if (current) setError(errorMessage(err)) })
+    return () => { current = false }
+  }, [reload])
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!settings || busy) return
+    const form = event.currentTarget
+    setBusy(true)
+    setError('')
+    setSaved(false)
+    try {
+      const updated = await rpc<BusinessSettings>('erp_business_settings_save', {
+        payload: Object.fromEntries(new FormData(form)), expected_revision: settings.revision,
+      })
+      form.reset()
+      setSettings(updated)
+      setSaved(true)
+    } catch (err) { setError(errorMessage(err)) }
+    finally { setBusy(false) }
+  }
+
+  return <section className="panel billing-panel">
+    <div className="panel-head"><h2>Invoice numbering, branding, and stock defaults</h2></div>
+    {error && <div className="notice error" role="alert">{error} <button className="secondary" disabled={busy}
+      onClick={() => { setError(''); setSaved(false); setReload(value => value + 1) }}>Reload business settings</button></div>}
+    {saved && <div className="notice" role="status">Business settings saved.</div>}
+    {settings ? <form key={settings.revision} className="exchange-form" onSubmit={save}>
+      <fieldset className="finance-fields" disabled={!mayEdit || busy}>
+        <label>Trading name on invoices<input name="trading_name" maxLength={150} defaultValue={settings.trading_name}/></label>
+        <label>Next invoice sequence number<input name="next_invoice_number" type="number" step={1}
+          min={settings.next_invoice_number} max={999999999} placeholder={String(settings.next_invoice_number)}/>
+          <small>Invoices use INV- followed by the sequence number. Leave this blank to continue the current sequence.</small></label>
+        <label>Default warehouse for new stock transactions<select name="warehouse_id" defaultValue={settings.warehouse_id ?? ''}>
+          <option value="">Use {settings.warehouses.find(location => location.main)?.name ?? 'Main Shop'}</option>
+          {settings.warehouses.filter(location => !location.main).map(location => <option key={location.id} value={location.id}>{location.name}</option>)}
+        </select></label>
+      </fieldset>
+      {mayEdit && <div><button className="primary" disabled={busy}><Save size={17}/>{busy ? 'Saving…' : 'Save business settings'}</button></div>}
+    </form> : !error && <div className="empty" role="status">Loading business settings…</div>}
+  </section>
 }

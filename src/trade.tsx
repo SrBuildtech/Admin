@@ -452,7 +452,8 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
     const words=amountInWords(invoiceMeta?.total_decimal ?? invoice.total.toFixed(2))
     body = <><article className="invoice-print" ref={invoiceText}>
       <div className="invoice-heading"><div>
-        <p>{supplier?.legal_name ?? 'SR Build Tech'}</p>
+        <p>{supplier?.trading_name || supplier?.legal_name || 'SR Build Tech'}</p>
+        {supplier?.trading_name && supplier.trading_name !== supplier.legal_name && <p>{supplier.legal_name}</p>}
         <h2>{supplier?.gstin && invoice.cgst+invoice.sgst+invoice.igst>0 ? 'Tax invoice' : 'Invoice'} {documentNumber(section,invoice.number)}</h2>
         {supplier?.address && <p className="invoice-address">{supplier.address}</p>}
         {supplier?.gstin && <p>GSTIN {supplier.gstin}</p>}

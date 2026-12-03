@@ -63,6 +63,9 @@ input:not([type=checkbox]), select { width: 100%; min-width: 0; min-height: 42px
 .topbar { display: flex; align-items: center; gap: .65rem; padding: .65rem clamp(.8rem, 3vw, 2rem); background: #fff; border-bottom: 1px solid var(--line); min-height: 70px; }
 .breadcrumb { font-weight: 700; font-size: .9rem; }
 .account { display: flex; gap: .6rem; align-items: center; margin-left: auto; min-width: 0; }
+.action-bell { position: relative; flex: none; }
+.action-bell span { position: absolute; top: -3px; right: -5px; min-width: 1.15rem; padding: .12rem .23rem;
+  border-radius: 1rem; background: #145640; color: white; font-size: .65rem; font-weight: 700; line-height: 1; text-align: center; }
 .account-details { font-weight: 700; font-size: .87rem; overflow-wrap: anywhere; }
 .account small { color: var(--muted); }
 .avatar { width: 37px; height: 37px; border-radius: 50%; color: #215940; background: #e3efe7; font-size: .79rem; font-weight: 800; }

@@ -25,9 +25,16 @@ export function WarehouseSelect({ locations, name, label }: { locations: Locatio
 
 export function WarehouseField({ label, value, select }: { label: string; value: string; select: (value: string) => void }) {
   const { locations } = useWarehouses(true)
+  const [defaultId, setDefaultId] = useState<string | null>(null)
+  useEffect(() => {
+    let current = true
+    rpc<string | null>('erp_inventory_default').then(id => { if (current) setDefaultId(id) }).catch(() => {})
+    return () => { current = false }
+  }, [])
+  const preferred = locations.find(location => location.id === defaultId) ?? locations.find(location => location.main)
   if (locations.length<2) return null
   return <label>{label}<select value={value} onChange={event => select(event.target.value)}>
-    <option value="">{locations.find(location=>location.main)?.name ?? 'Main Shop'} (default)</option>
-    {locations.filter(location=>!location.main).map(location => <option key={location.id} value={location.id}>{location.name}</option>)}
+    <option value="">{preferred?.name ?? 'Main Shop'} (default)</option>
+    {locations.filter(location => location.id !== preferred?.id).map(location => <option key={location.id} value={location.id}>{location.name}</option>)}
   </select></label>
 }

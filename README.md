@@ -257,3 +257,19 @@ With no search filter, the report shows invoice-level charges separately and rec
 Open **Workspace → Action center** or select **Review all** on the dashboard to review live items from the dashboard alert categories. Filter by queue or search by name, reference, or status. **Find record** opens the relevant module with a search already applied. Complete work in its source module, then return to the action center or refresh the queue.
 
 The action center uses the same module permissions and Indian Standard Time deadlines as the dashboard. CRM items are visible to the assignee, creator, and staff with approval access. Open balances appear only to staff with payment access. Apply the action center migration after product sales.
+
+## Business settings and staff workflows
+
+Apply the business settings and staff delivery migrations in order. In **Invoice settings**, set an optional invoice trading name, a default warehouse, and a higher next invoice sequence when moving from an existing numbering system. The `INV-` and numeric format is shared across print, search, and reports. The next number can only move forward. The trading name is saved with the supplier details on each new invoice. The registered name still appears on the document. The default location applies to sales, receipts, and opening stock unless a location is selected explicitly. Returns and transfers use their own locations.
+
+In **HR & staff → Salary & advances**, staff with payroll and expense permissions can record a salary payment and its expense together by selecting a payment method. Review the expense in **Expenses**. Use its standard reversal action to correct the ledger. Salary history retains the link to the originally posted expense. Advances and prior payroll entries remain staff records.
+
+Open a partially or fully delivered shipment to attach a JPEG, PNG, or PDF. Each shipment supports ten files of up to 2 MB each. Viewing and downloading require Delivery View. Uploading also requires Delivery Edit. Files are included in database backups with the delivery records.
+
+The notification bell shows the pending count for the current user's Action center queues. It refreshes while the portal is visible and when the tab becomes visible again.
+
+## Launch verification
+
+- Run `npm test` and `npm run build`. The launch regression exercises a purchase receipt, stock deduction, GST invoice, payment, payroll posting, delivery proof, and a backup restored into a fresh test database.
+- In the deployed portal, use the owner and an invited test account to check real Google sign-in, invitation redemption, and the account's allowed and denied actions. Try the link with the wrong Google account first. Check the mobile menu, invoice totals, and delivery screens on a narrow screen.
+- Rehearse recovery from a Supabase backup in a separate database or project. Compare invoice totals, warehouse quantities, payroll expense links, and attachment downloads. Keep the restore target isolated from live users. The local backup regression uses synthetic records.

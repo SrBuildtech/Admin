@@ -8,7 +8,7 @@ import type { DocumentRow, Product, TradeTab } from './trade-model'
 import { FinanceWorkspace, type FinanceTab } from './finance'
 import { OperationsWorkspace, type OperationsTab } from './operations'
 import { Fulfilment, type FulfilTab } from './fulfilment'
-import { ActionCenter, actionQueues } from './action-center'
+import { ActionBell, ActionCenter, actionQueues } from './action-center'
 import { Dashboard } from './dashboard'
 import { Exchange } from './exchange'
 import { BillingSettings } from './billing'
@@ -231,7 +231,7 @@ export function Workspace({ access, signOut, busy, accountError }: {
         <button className="icon-button desktop-toggle" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(!collapsed)}><Menu size={19}/></button>
         <button className="icon-button mobile-toggle" aria-label="Open navigation" onClick={() => setMobileOpen(!mobileOpen)}><Menu size={19}/></button>
         <span className="breadcrumb">{finance || tab==='treasury' || tab==='statements' || tab==='profitability' || tab==='aging' || tab==='sales_register' || tab==='purchase_register' || tab==='customer_sales' || tab==='vendor_purchasing' || tab==='product_purchases' || tab==='sales_trends' || tab==='purchase_trends' || tab==='product_sales' ? 'Finance' : fulfil || tab==='stock_ledger' || tab==='inventory_report' || tab==='sales_velocity' ? 'Staff & logistics' : trade || operations ? 'Operations' : tab && tab!=='action_center' ? 'Access management' : 'Workspace'}</span>
-        <div className="account"><span className="avatar">{access.email.slice(0, 2).toUpperCase()}</span><span className="account-details">{access.email}<small>{access.role}</small></span>
+        <div className="account">{hasActionQueues && <ActionBell key={access.email} open={() => select('action_center')} active={tab==='action_center'}/>}<span className="avatar">{access.email.slice(0, 2).toUpperCase()}</span><span className="account-details">{access.email}<small>{access.role}</small></span>
           <button className="icon-button" title="Sign out" aria-label="Sign out" disabled={busy} onClick={signOut}><LogOut size={18}/></button></div>
       </header>
       <main className="content">

@@ -138,3 +138,85 @@ test('pagination covers remaining queue items in a stable order',async()=>{
   assert.equal(second.rows.length,1)
   assert.ok(first.rows.every(row=>row.id!==second.rows[0].id))
 })
+
+test('launch workflows preserve invoice numbering, warehouse stock, payroll, and delivery proof through restore', async () => {
+  await as(clerk)
+  await assert.rejects(rpc('erp_business_settings', []), /Access denied/)
+  await as(owner)
+  const initial = await rpc('erp_business_settings', [])
+  const original = await rpc('erp_trade_detail', ['sales', (await scalar(
+    "select (public.erp_trade_directory('sales')->'rows'->0->>'id')::uuid as value"
+  ))])
+  const branch = (await fulfil('warehouse.create', { name: 'Launch test warehouse' })).id
+  const settings = await rpc('erp_business_settings_save', [JSON.stringify({
+    trading_name: 'Sample Materials', warehouse_id: branch, next_invoice_number: '1000',
+  }), initial.revision])
+  assert.equal(settings.next_invoice_number, 1000)
+  await assert.rejects(rpc('erp_business_settings_save', [JSON.stringify({}), initial.revision]), /changed/)
+  await assert.rejects(rpc('erp_business_settings_save', [JSON.stringify({
+    next_invoice_number: '999',
+  }), settings.revision]), /current next number/)
+  assert.equal(await rpc('erp_inventory_default', []), branch)
+  await rpc('erp_billing_save', [JSON.stringify({ legal_name: 'Sample Supplier', address: 'Registered office',
+    state_code: '27', gstin: '27ABCDE1234F1Z0' }), null])
+
+  const item = await makeProduct('LAUNCH', 'Launch test product', 'Piece', null)
+  const purchase = await change('purchase.create', { party_id: vendor,
+    lines: [{ product_id: item, quantity: '12', rate: '50' }] })
+  await receive(purchase.id)
+  const invoice = await change('invoice.post', { party_id: customer, supplier_state: '27', supply_state: '27',
+    lines: [{ product_id: item, quantity: '3' }] })
+  const posted = await rpc('erp_trade_detail', ['sales', invoice.id])
+  assert.deepEqual([posted.number, posted.total, posted.cgst, posted.sgst], [1000, 354, 27, 27])
+  assert.equal(posted.supplier_snapshot.trading_name, 'Sample Materials')
+  assert.deepEqual(await rpc('erp_trade_detail', ['sales', original.id]), original)
+  const warehouseStock = await rpc('erp_fulfil_read', ['warehouse_stock', branch])
+  assert.equal(warehouseStock.find(row => row.sku === 'LAUNCH').quantity, 9)
+  await finance('finance.post', { kind: 'customer_payment', document_id: invoice.id, amount: '354', booked_on: today, method: 'cash' })
+  assert.equal((await rpc('erp_billing_invoice_meta', [invoice.id])).balance, 0)
+
+  const employee = (await fulfil('staff.create', { code: 'QA-EMP', name: 'Test employee', joined_on: today })).id
+  const salary = { staff_id: employee, kind: 'Salary', amount: '500', booked_on: today,
+    reference: 'Launch payroll sample', expense_method: 'bank_transfer' }
+  const salaryRequest = randomUUID()
+  await assert.rejects(rpc('erp_salary_with_expense', [salaryRequest,
+    JSON.stringify({ ...salary, expense_method: 'unknown' })]), /payment method/)
+  assert.deepEqual(await rpc('erp_fulfil_read', ['payroll', employee]), [])
+  const payroll = await rpc('erp_salary_with_expense', [salaryRequest, JSON.stringify(salary)])
+  assert.deepEqual(await rpc('erp_salary_with_expense', [salaryRequest, JSON.stringify(salary)]), payroll)
+  const payrollRows = await rpc('erp_fulfil_read', ['payroll', employee])
+  assert.equal(payrollRows.length, 1)
+  assert.ok(payrollRows[0].expense_id)
+
+  const { id: delivery } = await fulfil('delivery.create', { invoice_line_id: posted.lines[0].id,
+    quantity: '3', address: 'Test address', scheduled_on: today })
+  const proof = [delivery, randomUUID(), 'receipt.pdf', 'application/pdf', Buffer.from('%PDF-1.7').toString('base64')]
+  await assert.rejects(rpc('erp_delivery_proof_add', proof), /Record delivered/)
+  await fulfil('delivery.update', { id: delivery, status: 'Preparing' })
+  await fulfil('delivery.update', { id: delivery, status: 'Dispatched' })
+  await fulfil('delivery.update', { id: delivery, status: 'Delivered', delivered: '3', proof: 'Sample signed receipt' })
+  await assert.rejects(rpc('erp_delivery_proof_add', [
+    ...proof.slice(0, 4), Buffer.from('not a pdf').toString('base64'),
+  ]), /Use a JPEG/)
+  assert.equal(await rpc('erp_delivery_proof_add', proof), proof[1])
+  assert.equal(await rpc('erp_delivery_proof_add', proof), proof[1])
+  assert.deepEqual(await rpc('erp_delivery_proofs', [delivery]), [{ id: proof[1], filename: 'receipt.pdf' }])
+  await as(clerk)
+  await assert.rejects(rpc('erp_delivery_proofs', [delivery]), /Access denied/)
+  await assert.rejects(rpc('erp_delivery_proof_add', proof), /Access denied/)
+  await assert.rejects(rpc('erp_salary_with_expense', [salaryRequest, JSON.stringify(salary)]), /Access denied/)
+
+  await db.exec('reset role')
+  const archive = await db.dumpDataDir('gzip')
+  const restored = new PGlite({ loadDataDir: archive })
+  try {
+    const restoredPayroll = await restored.query('select amount,category from erp_finance.entries where id=$1',[payrollRows[0].expense_id])
+    assert.deepEqual(restoredPayroll.rows, [{ amount: '500.00', category: 'Payroll' }])
+    const restoredProof = await restored.query("select encode(content,'base64') as content from erp_fulfil.delivery_proofs where id=$1",[proof[1]])
+    assert.equal(restoredProof.rows[0].content, proof[4])
+    const restoredStock = await restored.query('select quantity from erp_fulfil.balances where warehouse_id=$1 and product_id=$2',[branch,item])
+    assert.equal(restoredStock.rows[0].quantity, '9.000')
+    const restoredInvoice = await restored.query('select number,total from erp_trade.invoices where id=$1',[invoice.id])
+    assert.deepEqual(restoredInvoice.rows, [{ number: 1000, total: '354.00' }])
+  } finally { await restored.close() }
+})

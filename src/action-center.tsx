@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ArrowUpRight, RefreshCw } from 'lucide-react'
+import { ArrowUpRight, Bell, RefreshCw } from 'lucide-react'
 import { type Access, errorMessage, rpc } from './access'
 import { Table } from './controls'
 import { money, quantities } from './trade-model'
@@ -29,6 +29,37 @@ export function actionQueues(access: Access) {
   return (Object.keys(queues) as Kind[]).filter(kind =>
     access.permissions.includes(queues[kind].permission)
     || (queues[kind].tab === 'payments' && access.permissions.includes('payments.manage_payments')))
+}
+
+export function ActionBell({ open, active }: { open: () => void; active: boolean }) {
+  const [count, setCount] = useState<number>()
+  useEffect(() => {
+    let current = true
+    let loading = false
+    async function refresh() {
+      if (loading || document.hidden) return
+      loading = true
+      try {
+        const result = await rpc<Queue>('erp_action_center', { queue_kind: 'all', page_number: 0, search_term: '' })
+        if (current) setCount(result.count)
+      } catch {
+        if (current) setCount(undefined)
+      } finally { loading = false }
+    }
+    void refresh()
+    const timer = window.setInterval(refresh, 60000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      current = false
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [active])
+
+  const label = count === undefined ? 'Open action center' : `Open action center, ${count} pending ${count === 1 ? 'item' : 'items'}`
+  return <button type="button" className="icon-button action-bell" onClick={open} aria-label={label} title={label}>
+    <Bell size={19}/>{Boolean(count) && <span aria-hidden="true">{count! > 99 ? '99+' : count}</span>}
+  </button>
 }
 
 export function ActionCenter({ access, open }: {

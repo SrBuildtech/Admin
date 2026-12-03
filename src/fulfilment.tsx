@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
+import { DeliveryProofs } from './delivery-proofs'
 import { Modal, Table } from './controls'
 import { useWarehouses, WarehouseSelect } from './fulfil-fields'
 import { formatDate, money, quantities } from './trade-model'
@@ -8,6 +9,7 @@ import { formatDate, money, quantities } from './trade-model'
 export type FulfilTab = 'staff' | 'delivery' | 'warehouse'
 type Section = FulfilTab | 'warehouse_stock' | 'transfers' | 'attendance' | 'leaves' | 'payroll' | 'staff_activity' | 'staff_performance'
 type Row = {
+  expense_id?: string
   id: string; name?: string; code?: string; designation?: string; phone?: string; alternate_phone?: string; email?: string; address?: string;
   emergency_contact?: string; joined_on?: string; active?: boolean; portal_email?: string; portal_role?: string; portal_active?: boolean; portal_user?: string
   number?: number; status?: string; customer?: string; invoice?: string; product_name?: string; unit?: string; fractional?: boolean; quantity?: number;
@@ -40,7 +42,7 @@ const headers: Record<Section,string[]> = {
   transfers:['When','Product','From','To','Quantity'],
   attendance:['Date','Status','Notes'],
   leaves:['From','Through','Reason','Status','Actions'],
-  payroll:['Date','Type','Amount','Reference'],
+  payroll:['Date','Type','Amount','Reference','Ledger'],
   staff_activity:['When','Event'],
   staff_performance:['Metric','Entries','Total'],
 }
@@ -103,7 +105,7 @@ export function Fulfilment({ tab,access,initialSearch = '' }: { tab: FulfilTab; 
         <span className={'badge '+(row.active?'green':'')}>{row.active?'Active':'Inactive'}</span>,row.portal_email ? row.portal_role+(row.portal_active?'':' (suspended)') : 'Unlinked',rowButtons(row)]
       case 'attendance': return [row.work_date,row.status,<span className="wrap-notes">{row.notes || '—'}</span>]
       case 'leaves': return [row.starts_on,row.ends_on,<span className="wrap-notes">{row.reason}</span>,row.status,rowButtons(row)]
-      case 'payroll': return [row.booked_on,row.kind,currency(row.amount),row.reference]
+      case 'payroll': return [row.booked_on,row.kind,currency(row.amount),row.reference,row.expense_id ? 'Expense recorded' : '—']
       case 'staff_activity': return [formatDate(row.created_at!),row.action?.replaceAll('.',' · ').replaceAll('_',' ')]
       case 'staff_performance': return [row.name,row.products,currency(row.amount)]
       case 'delivery': return [<><strong>{shipment(row.number)}</strong><small className="cell-meta">{row.invoice}</small></>,
@@ -160,14 +162,16 @@ export function Fulfilment({ tab,access,initialSearch = '' }: { tab: FulfilTab; 
       </> : <dl className="details-list"><div><dt>Invoice</dt><dd>{detail.invoice}</dd></div><div><dt>Delivery address</dt><dd>{detail.address}</dd></div>
         <div><dt>Vehicle</dt><dd>{detail.vehicle || '—'}</dd></div><div><dt>Driver</dt><dd>{detail.driver || '—'}</dd></div>
         <div><dt>Driver phone</dt><dd>{detail.driver_phone || '—'}</dd></div><div><dt>Transport charge</dt><dd>{currency(detail.transport)}</dd></div>
-        <div><dt>Loading charge</dt><dd>{currency(detail.loading)}</dd></div><div><dt>Proof of delivery</dt><dd>{detail.proof || '—'}</dd></div></dl>}</div>
+        <div><dt>Loading charge</dt><dd>{currency(detail.loading)}</dd></div><div><dt>Proof of delivery</dt><dd>{detail.proof || '—'}</dd></div></dl>}
+        {tab==='delivery' && ['Delivered','Partially delivered'].includes(detail.status ?? '') &&
+          <DeliveryProofs key={detail.id} delivery={detail.id} editable={can('delivery.edit')}/>}</div>
       <div className="modal-footer">{tab==='staff' && <>
         {can('hr.edit') && can('access.manage_users') && <button className="secondary" onClick={() => open('staff.link','Link existing portal account',detail)}>Link account</button>}
         {detail.portal_user && can('hr.edit') && can('access.manage_users') && <button className="quiet danger" onClick={() => open('staff.link','Unlink portal account?',detail,{},'Remove the HR link without changing the account’s access.')}>Unlink</button>}
         <button className="primary" onClick={() => {go('attendance',detail);setDetail(undefined)}}>Staff records</button>
       </>}</div>
     </Modal>}
-    {editor && <FulfilEditor editor={editor} locations={locations} done={() => {
+    {editor && <FulfilEditor mayPostExpense={can('expenses.create')} editor={editor} locations={locations} done={() => {
       setEditor(undefined);setDetail(undefined);setRevision(value=>value+1);setNotice('Changes saved.')
     }} close={()=>setEditor(undefined)}/>}
   </>
@@ -204,9 +208,10 @@ export function SearchChoice({ label,choice,value,select,lookup='erp_fulfil_choi
   </div>
 }
 
-function FulfilEditor({ editor,locations,close,done }: {
-  editor: Editor; locations: ReturnType<typeof useWarehouses>['locations']; close: ()=>void; done: ()=>void
+function FulfilEditor({ editor,locations,close,done,mayPostExpense }: {
+  editor: Editor; mayPostExpense: boolean; locations: ReturnType<typeof useWarehouses>['locations']; close: ()=>void; done: ()=>void
 }) {
+  const [payrollKind, setPayrollKind] = useState('Salary')
   const [selection,setSelection] = useState<Choice>()
   const [address,setAddress] = useState('')
   const [status,setStatus] = useState(editor.row?.status==='Pending'?'Preparing':editor.row?.status==='Preparing'?'Dispatched':'Delivered')
@@ -228,7 +233,14 @@ function FulfilEditor({ editor,locations,close,done }: {
     const input=JSON.stringify(payload)
     if (request.current?.input!==input) request.current={input,key:crypto.randomUUID()}
     setBusy(true)
-    try { await rpc('erp_fulfil_change',{operation,payload,request_id:request.current.key});done() }
+    try {
+      if (operation==='payroll.create' && payload.expense_method) {
+        await rpc('erp_salary_with_expense', { payload, request_id: request.current.key })
+      } else {
+        await rpc('erp_fulfil_change', { operation, payload, request_id: request.current.key })
+      }
+      done()
+    }
     catch(err) { setError(errorMessage(err)) }
     finally { setBusy(false) }
   }
@@ -260,10 +272,17 @@ function FulfilEditor({ editor,locations,close,done }: {
           <label>Reason<textarea name="reason" maxLength={500} rows={3} required/></label>
         </>}
         {operation==='payroll.create' && <>
-          <div className="field-grid"><label>Entry type<select name="kind"><option>Salary</option><option>Advance</option></select></label>
+          <div className="field-grid"><label>Entry type<select name="kind" value={payrollKind} onChange={event => setPayrollKind(event.target.value)}><option>Salary</option><option>Advance</option></select></label>
             <label>Amount (₹)<input name="amount" type="number" required min=".01" step=".01"/></label></div>
           <label>Booking date<input name="booked_on" type="date" required defaultValue={dateToday()} max={dateToday()}/></label>
           <label>Payment reference<input name="reference" maxLength={150} required/></label>
+          {mayPostExpense && payrollKind==='Salary' && <label>Post a payroll expense with this payment
+            <select name="expense_method" defaultValue="">
+              <option value="">Record in staff history only</option><option value="cash">Cash</option>
+              <option value="upi">UPI</option><option value="bank_transfer">Bank transfer</option>
+              <option value="credit_card">Credit card</option><option value="debit_card">Debit card</option>
+            </select>
+          </label>}
         </>}
         {operation==='warehouse.create' && <><label>Warehouse name<input required name="name" maxLength={100}/></label><label>Address<textarea name="address" maxLength={600} rows={3}/></label></>}
         {operation==='warehouse.transfer' && <>
