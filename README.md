@@ -239,3 +239,9 @@ The report uses posted invoices including charges, customer credits, and their r
 Open **Finance → Purchase trends** and choose Daily, Weekly, Monthly, or Yearly. Fully received purchases appear on their final receipt date. Supplier returns and their reversals change net purchases and GST on their posting dates. Net purchases before GST include freight and loading.
 
 Periods use Indian Standard Time, and weeks start on Monday. Empty periods show zero, and the first and last rows are limited to the dates selected. Viewing requires Purchases View, Purchases View purchase prices, and Reports View. Excel and PDF require Reports Export. Apply the purchase trends migration after sales trends.
+
+## Phase 27 product and category sales
+
+Open **Finance → Product sales** and group by Product or Category. Filter by date and search by name, SKU, or current category. Net sales and GST use posted line amounts after discounts, and credit notes and reversals affect their own posting dates. Product quantities use the unit recorded on each invoice line. Category rows show money totals because products may have different units.
+
+With no search filter, the report shows invoice-level charges separately and reconciles to the Sales register. Viewing requires Sales View and Reports View. Excel and PDF exports require Reports Export. Purchase costs and profit remain governed by their existing permissions. Apply the product sales migration after purchase trends.
