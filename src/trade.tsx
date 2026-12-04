@@ -286,12 +286,15 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
   const [error,setError] = useState('')
   const [review,setReview] = useState(false)
   const sameState = supplierState === supplyState
-  const chooseGst = sale && !quote
-  const matchingGst = !chooseGst || gstMode===(sameState?'split':'igst')
-  const taxLabel = gstMode==='split' ? 'CGST + '+localGstName(supplierState) : 'IGST'
-  const totals = previewTotals(lines,sale,extra,extraGst,sameState,chooseGst && roundTotal)
-  const canSave = Boolean(party && lines.every(line => line.product) && totals && (!sale || supplierState && supplyState) && matchingGst)
-  const missingGstin=!quote && supplier!==undefined && (!supplier || !supplier.gstin)
+  const chooseGst = !quote
+  const matchingGst = !sale || quote || gstMode===(sameState?'split':'igst')
+  const splitTax = sale ? sameState : gstMode==='split' || gstMode==='utgst'
+  const localTaxName = sale ? localGstName(supplierState) : gstMode==='utgst' ? 'UTGST' : 'SGST'
+  const taxLabel = gstMode==='igst' ? 'IGST' : 'CGST + '+localTaxName
+  const totals = previewTotals(lines,sale,extra,extraGst,splitTax,sale && !quote && roundTotal)
+  const canSave = Boolean(party && lines.every(line => line.product) && totals && (!sale || supplierState && supplyState)
+    && (!chooseGst || gstMode && matchingGst))
+  const missingGstin=sale && !quote && supplier!==undefined && (!supplier || !supplier.gstin)
     && Boolean(totals && totals.cgst+totals.sgst+totals.igst>0)
   function patch(key: string, update: Partial<DraftLine>) {
     setLines(previous => previous.map(line => line.key === key ? { ...line,...update } : line))
@@ -304,7 +307,8 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
     const payload = {
       party_id: party.id,
       ...(sale && !quote && warehouse && { warehouse_id:warehouse }),
-      ...(chooseGst && { gst_mode:gstMode, round_total:roundTotal }),
+      ...(chooseGst && { gst_mode:gstMode }),
+      ...(sale && !quote && { round_total:roundTotal }),
       ...(quote && { customer_id:party.id, valid_through:validThrough }),
       ...(sale ? { supplier_state: supplierState, supply_state: supplyState, charges:extra || '0', charge_gst_rate:extraGst || '0' } :
         { reference, freight:extra || '0', loading:extraGst || '0' }),
@@ -335,8 +339,9 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
               <StateField label="Supplier state" value={supplierState} change={setSupplierState}/>}
               <StateField label="Place of supply" value={supplyState} change={setSupplyState}/></div>}
             {chooseGst && <label>GST type<SearchableSelect value={gstMode} required onChange={event=>setGstMode(event.target.value)}>
-              <option value="">Select GST type</option><option value="split">CGST + SGST / UTGST</option><option value="igst">IGST</option>
-            </SearchableSelect>{gstMode && supplierState && supplyState && !matchingGst && <small role="status">
+              <option value="">Select GST type</option><option value="split">{sale?'CGST + SGST / UTGST':'CGST + SGST'}</option>
+              {!sale && <option value="utgst">CGST + UTGST</option>}<option value="igst">IGST</option>
+            </SearchableSelect>{sale && gstMode && supplierState && supplyState && !matchingGst && <small role="status">
               {sameState?'Same-state supply requires CGST plus SGST or UTGST.':'Interstate supply requires IGST.'}
             </small>}</label>}
           </>}
@@ -364,7 +369,8 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
                       : <div className="read-value"><span>GST rate</span><strong>{line.product ? line.product.gst_rate + '%' : '—'}</strong></div>}
                   </> : <>
                     <label>Cost per unit (₹)<input type="number" min="0" step=".01" required value={line.rate} onChange={event => patch(line.key,{ rate:event.target.value })}/></label>
-                    <label>GST rate (%)<input type="number" min="0" max="100" step=".01" required value={line.gst} onChange={event => patch(line.key,{ gst:event.target.value })}/></label>
+                    <label>{gstMode ? taxLabel+' rate (%)' : 'GST rate (%)'}<input type="number" min="0" max="100" step=".01" required disabled={!gstMode}
+                      value={line.gst} onChange={event => patch(line.key,{ gst:event.target.value })}/></label>
                   </>}
                 </div>
               </>}
@@ -374,13 +380,13 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
           <div><button type="button" className="secondary" disabled={lines.length >= 100} onClick={() => setLines([...lines,newLine()])}><Plus size={17}/> Add item</button></div>
           {!quote && <div className="field-grid"><label>{sale ? 'Additional charges (₹)' : 'Freight (₹)'}<input type="number" min="0" step=".01" value={extra} onChange={event => setExtra(event.target.value)}/></label>
             <label>{sale ? (gstMode ? taxLabel+' on charges (%)' : 'GST on charges (%)') : 'Loading (₹)'}<input type="number" min="0" max={sale ? '100' : undefined} step=".01" value={extraGst} disabled={chooseGst && !gstMode} onChange={event => setExtraGst(event.target.value)}/></label></div>}
-          {chooseGst && <label className="checkbox"><input type="checkbox" checked={roundTotal}
+          {sale && !quote && <label className="checkbox"><input type="checkbox" checked={roundTotal}
             onChange={event=>setRoundTotal(event.target.checked)}/> Round grand total to the nearest rupee</label>}
         </>}
         {missingGstin && <div className="notice">{supplier
           ? 'Configure your supplier GSTIN in Invoice settings before posting taxable invoices.'
           : 'Supplier GST details are missing. Configure Invoice settings before issuing this as a tax invoice.'}</div>}
-        {totals && <Totals {...totals} split={sale && sameState} localTaxName={localGstName(supplierState)} sale={sale}/>}
+        {totals && <Totals {...totals} split={splitTax} localTaxName={localTaxName} sale={sale} showComponents={sale || Boolean(gstMode)}/>}
         {error && <div className="notice error" role="alert">{error}</div>}
       </div>
       {review ? <div className="modal-footer"><button type="button" className="secondary" disabled={busy} onClick={() => setReview(false)}>Back to editing</button>
@@ -390,14 +396,14 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
   </Modal>
 }
 
-type Summary = { taxable: number; charges: number; discount?: number; roundOff?: number; cgst: number; sgst: number; igst: number; total: number; split: boolean; sale: boolean; localTaxName?: string }
-function Totals({ taxable,charges,discount,roundOff,cgst,sgst,igst,total,split,sale,localTaxName }: Summary) {
+type Summary = { taxable: number; charges: number; discount?: number; roundOff?: number; cgst: number; sgst: number; igst: number; total: number; split: boolean; sale: boolean; showComponents?: boolean; localTaxName?: string }
+function Totals({ taxable,charges,discount,roundOff,cgst,sgst,igst,total,split,sale,showComponents=sale,localTaxName }: Summary) {
   const gst = cgst + sgst + igst
   return <dl className="totals">
     <div><dt>{sale ? 'Taxable items' : 'Subtotal'}</dt><dd>{money.format(taxable)}</dd></div>
     {Boolean(discount) && <div><dt>Discount applied</dt><dd>{money.format(discount!)}</dd></div>}
     <div><dt>{sale ? 'Additional charges' : 'Freight and loading'}</dt><dd>{money.format(charges)}</dd></div>
-    {sale && (split ? <>
+    {showComponents && (split ? <>
       <div><dt>CGST</dt><dd>{money.format(cgst)}</dd></div>
       <div><dt>{localTaxName || 'SGST'}</dt><dd>{money.format(sgst)}</dd></div>
     </> : <div><dt>IGST</dt><dd>{money.format(igst)}</dd></div>)}
@@ -479,12 +485,17 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
     else if (canOpenStock && !item.lines.length) footer = <>{footer}<button type="button" className="primary" onClick={() => setOpening(true)}>Record opening stock</button></>
   } else if (data && section === 'purchases') {
     const order = data as Purchase
+    const split = order.gst_mode==='split' || order.gst_mode==='utgst'
+    const central = split ? order.lines.reduce((sum,line)=>sum+Math.round((line.cgst ?? 0)*100),0)/100 : 0
+    const localName = order.gst_mode==='utgst' ? 'UTGST' : 'SGST'
     body = <><div className="detail-header"><span className="feature-icon"><Truck size={22}/></span><div><h2>{documentNumber(section,order.number)}</h2><p>{order.party} · {order.status}</p>{order.vendor_reference && <p>Vendor reference {order.vendor_reference}</p>}</div></div>
       <Table headers={['Product','Ordered','Received',...(order.total !== undefined ? ['Rate','GST'] : []),...(receive ? ['Receive now'] : [])]} empty={false}>
         {order.lines.map(line => {
           const outstanding = (Math.round(line.quantity * 1000) - Math.round(line.received * 1000)) / 1000
           return <tr key={line.id}><td>{line.name}</td><td>{quantities.format(line.quantity)} {line.unit}</td><td>{quantities.format(line.received)} {line.unit}</td>
-            {order.total !== undefined && <><td>{money.format(line.rate ?? 0)}</td><td>{money.format(line.tax ?? 0)}</td></>}
+            {order.total !== undefined && <><td>{money.format(line.rate ?? 0)}</td><td>{money.format(line.tax ?? 0)}
+              {split ? <small className="cell-meta">CGST {money.format(line.cgst ?? 0)} · {localName} {money.format((line.tax ?? 0)-(line.cgst ?? 0))}</small>
+                : order.gst_mode==='igst' && <small className="cell-meta">IGST {line.gst_rate}%</small>}</td></>}
             {receive && <td>{outstanding > 0 ? <input aria-label={'Receive ' + line.name} type="number" min="0" max={outstanding}
               step={line.fractional ? '.001' : '1'} placeholder={'Up to ' + outstanding} value={receiving[line.id] ?? ''}
               onChange={event => setReceiving({ ...receiving,[line.id]:event.target.value })}/> : 'Complete'}</td>}
@@ -492,7 +503,8 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
         })}
       </Table>
       {order.total !== undefined && <Totals taxable={order.subtotal ?? 0} charges={(order.freight ?? 0) + (order.loading ?? 0)}
-        cgst={0} sgst={0} igst={order.gst ?? 0} total={order.total} split={false} sale={false}/>}</>
+        cgst={central} sgst={split ? (order.gst ?? 0)-central : 0} igst={split ? 0 : order.gst ?? 0}
+        total={order.total} split={split} sale={false} localTaxName={localName} showComponents={Boolean(order.gst_mode)}/>}</>
     if (receive) footer = <><button type="button" className="secondary" disabled={busy} onClick={() => { setReceive(false); setReceiving({}); setError('') }}>Cancel receipt</button>
       <button className="primary" disabled={busy}>{busy ? 'Receiving…' : 'Confirm receipt'}</button></>
     else if (order.status==='Received' && onReturn) footer = <>{footer}<button type="button" className="secondary"

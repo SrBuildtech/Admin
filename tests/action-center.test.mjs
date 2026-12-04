@@ -335,3 +335,15 @@ test('vendors keep contact details and product associations in directory and Exc
   assert.equal((await rpc('erp_trade_directory',['vendors',0,record.name])).rows[0].supplied_skus,'ROUND-1')
   assert.ok((await rpc('erp_export_identity',[])).exported_by.includes('owner@gmail.com'))
 })
+
+test('purchase orders retain their GST type without changing tax or payable totals', async () => {
+  await as(owner)
+  const draft = {party_id:vendor,freight:'3',lines:[{product_id:product,quantity:'2',rate:'10.03',gst_rate:'18'}]}
+  await assert.rejects(change('purchase.create',{...draft,gst_mode:'invalid'}),/purchases_gst_mode_check/)
+  for (const gst_mode of ['split','igst','utgst',null]) {
+    const {id} = await change('purchase.create',{...draft,gst_mode})
+    const order = await rpc('erp_trade_detail',['purchases',id])
+    assert.deepEqual([order.gst_mode,order.lines[0].gst_rate,order.gst,order.total],[gst_mode,18,3.61,26.67])
+    assert.equal(order.lines[0].cgst,['split','utgst'].includes(gst_mode) ? 1.81 : null)
+  }
+})

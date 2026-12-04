@@ -8,9 +8,9 @@ export type Product = {
 export type Contact = { id: string; name: string; phone: string; contact_person?: string; email?: string; supplied_skus?: string; address?: string; gstin: string }
 export type Category = { id: string; name: string }
 export type DocumentRow = { id: string; number: number; invoice_ref?: string; party: string; created_at: string; status?: string; vendor_reference?: string; total?: number }
-export type PurchaseLine = { id: string; name: string; unit: string; fractional: boolean; quantity: number; received: number; rate?: number; gst_rate?: number; tax?: number; taxable_amount?: number }
+export type PurchaseLine = { id: string; name: string; unit: string; fractional: boolean; quantity: number; received: number; rate?: number; gst_rate?: number; tax?: number; cgst?: number | null; taxable_amount?: number }
 export type InvoiceLine = { id: string; product_name: string; unit: string; quantity: number; rate: number; discount: number; taxable_amount: number; gst_rate: number; hsn_sac?:string; cgst: number; sgst: number; igst: number }
-export type Purchase = DocumentRow & { subtotal?: number; gst?: number; freight?: number; loading?: number; lines: PurchaseLine[] }
+export type Purchase = DocumentRow & { subtotal?: number; gst?: number; gst_mode?: 'split' | 'utgst' | 'igst' | null; freight?: number; loading?: number; lines: PurchaseLine[] }
 export type Invoice = DocumentRow & { customer_snapshot: Contact; supplier_snapshot?:Supplier | null; supplier_state: string; supply_state: string; taxable_amount: number; discount: number; charges: number; round_off?: number; cgst: number; sgst: number; igst: number; total: number; lines: InvoiceLine[] }
 export type Movements = { name: string; unit: string; stock: number; fractional: boolean; lines: { id: number; source: string; quantity: number; created_at: string }[] }
 export type DraftLine = { key: string; product?: Product; quantity: string; rate: string; gst: string; discount: string; appliedGst?: string }
@@ -50,12 +50,13 @@ function roundRatio(numerator: bigint, denominator: bigint) {
 export function previewTotals(lines: DraftLine[], sale: boolean, extra: string, extraGst: string, sameState: boolean, roundTotal = false) {
   const totals = { taxable: 0n, discount: 0n, cgst: 0n, sgst: 0n, igst: 0n, charges: 0n }
   function addGst(base: bigint, rate: bigint) {
-    const split = sale && sameState
-    const component = roundRatio(base * rate, split ? 20000n : 10000n)
-    if (split) {
-      totals.cgst += component
-      totals.sgst += component
-    } else totals.igst += component
+    const wholeTax = roundRatio(base * rate, 10000n)
+    if (sameState) {
+      const central = roundRatio(base * rate, 20000n)
+      totals.cgst += central
+      // Purchase orders record one input-tax total. Apportion the original amount to the two components.
+      totals.sgst += sale ? central : wholeTax-central
+    } else totals.igst += wholeTax
   }
   try {
     for (const line of lines) {
