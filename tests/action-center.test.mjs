@@ -299,6 +299,15 @@ test('named invitations expire after three days and preserve assigned duties', a
   await as(outsider)
   await assert.rejects(rpc('erp_accept_invitation',[invite.token]),/expired/)
   assert.equal(await rpc('erp_session',[]),null)
+
+  await as(owner)
+  const replacement=await rpc('erp_change_access',['invitation.create',JSON.stringify(payload)])
+  await as(outsider)
+  await rpc('erp_accept_invitation',[replacement.token])
+  await as(owner)
+  const member=(await rpc('erp_access_directory',[])).members.find(item=>item.user_id===outsider)
+  assert.equal(member.display_name,payload.display_name)
+  assert.equal(member.email,payload.email)
 })
 
 test('invoice GST selection and rounding reconcile the payment, credit note, and sales register',async()=>{

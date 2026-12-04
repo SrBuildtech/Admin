@@ -374,8 +374,10 @@ export function Workspace({ access, signOut, lock, openProfile, busy, accountErr
           </div>}
           <section className="panel">
             <div className="panel-head"><h2>{tab === 'members' ? 'Team directory' : tab === 'roles' ? 'Role directory' : 'Audit history'}</h2><label className="search"><Search size={18}/><input aria-label={'Search ' + titles[tab].toLowerCase()} placeholder="Search…" value={query} onChange={e => { setQuery(e.target.value); setPage(0) }}/></label></div>
-            {tab === 'members' && <Table headers={['Member', 'Role', 'Status', 'Actions']} empty={!members.length && 'No matching members.'}>
-              {paged(members).map(member => <tr key={member.user_id}><td className="identity"><span className="avatar">{member.email.slice(0, 2).toUpperCase()}</span><span>{member.display_name || member.email}{member.display_name && <small className="cell-meta">{member.email}</small>}</span></td><td>{roleOf(member.role_id)?.name}</td><td><span className={'badge ' + (member.active ? 'green' : '')}>{member.active ? 'Active' : 'Suspended'}</span></td>
+            {tab === 'members' && <Table headers={['Name', 'Email', 'Role', 'Status', 'Actions']} empty={!members.length && 'No matching members.'}>
+              {paged(members).map(member => <tr key={member.user_id}>
+                <td className="identity"><span className="avatar" aria-hidden="true">{(member.display_name || member.email).slice(0, 2).toUpperCase()}</span><strong>{member.display_name || '—'}</strong></td>
+                <td>{member.email}</td><td>{roleOf(member.role_id)?.name}</td><td><span className={'badge ' + (member.active ? 'green' : '')}>{member.active ? 'Active' : 'Suspended'}</span></td>
                 <td>{roleOf(member.role_id)?.kind === 'owner' ? <span className="protected"><LockKeyhole size={14}/> Protected</span> : scope(member) && member.email !== access.email ? <button className="quiet" onClick={() => setEditor({ type: 'member', member })}>Edit access</button> : '—'}</td></tr>)}
             </Table>}
             {tab === 'roles' && <Table headers={['Role', 'Type', 'Permissions', 'Actions']} empty={!shownRoles.length && 'No matching roles.'}>
