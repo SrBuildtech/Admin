@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { LockKeyhole, LogOut, ShieldCheck } from 'lucide-react'
+import { LockKeyhole, LogOut } from 'lucide-react'
 import { supabase, rpc, errorMessage, clearPortalTabToken, type Access } from './access'
-import { Brand, Workspace } from './workspace'
+import { Workspace } from './workspace'
 import { announcePinChange, off, pinEvent, portalPin, PinSettings, PinUnlock, type PinState } from './portal-pin'
 import './style.css'
 
@@ -192,26 +192,29 @@ function App() {
 
   const invited = Boolean(sessionStorage.getItem(inviteKey))
   const callbackError = new URLSearchParams(window.location.search).get('error_description')
-  return <div className="entry">
-    <aside className="entry-brand">
-      <Brand/>
-      <div className="building-grid" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/><i/><i/></div>
-      <div className="brand-caption"><span><ShieldCheck size={18}/> Private workspace</span><p>SR Build Tech<br/>Business Management</p></div>
-    </aside>
-    <main className="entry-main">
-      <div className="mobile-brand"><Brand/></div>
-      <section className="entry-card" >
-        <span className="feature-icon"><LockKeyhole size={24}/></span>
-        {signedIn && pin.locked && status === 'ready' ? <>
-          {error && <div className="notice error" role="alert">{error}</div>}
-          <PinUnlock state={pin} signOut={signOut} working={working} onUpdate={next => {
-            updatePin(next)
-            if (!next.locked && !next.message) {
-              setStatus('loading')
-              setAttempt(value => value+1)
-            }
-          }}/>
-        </> : <>
+  const googleButton = <button className="primary google" onClick={signIn} disabled={working}>
+    {working ? 'Opening Google…' : 'Continue with Google'}
+  </button>
+  if (!signedIn && !invited && supabase) return <main className="entry-main" aria-label="Sign in">
+    <div className="entry-login">
+      {(error || callbackError) && <div className="notice error" role="alert">{error || callbackError}</div>}
+      {googleButton}
+    </div>
+  </main>
+
+  return <main className="entry-main">
+    <section className="entry-card">
+      <span className="feature-icon"><LockKeyhole size={24}/></span>
+      {signedIn && pin.locked && status === 'ready' ? <>
+        {error && <div className="notice error" role="alert">{error}</div>}
+        <PinUnlock state={pin} signOut={signOut} working={working} onUpdate={next => {
+          updatePin(next)
+          if (!next.locked && !next.message) {
+            setStatus('loading')
+            setAttempt(value => value+1)
+          }
+        }}/>
+      </> : <>
         <h1>{signedIn ? 'Portal access' : invited ? 'Accept your invitation' : 'Sign in to your workspace'}</h1>
         <p>{signedIn ? 'An active membership is required to open the portal.' : invited ? 'Continue with the Google account that received the invitation.' : 'Continue with your approved Google account.'}</p>
         {(error || callbackError) && <div className="notice error" role="alert">{error || callbackError}</div>}
@@ -219,12 +222,10 @@ function App() {
         {supabase && (signedIn ? <div className="entry-actions">
           {status === 'error' && <button className="primary" onClick={() => { setStatus('loading'); setAttempt(attempt + 1) }}>Retry</button>}
           <button className="secondary" disabled={working} onClick={signOut}><LogOut size={17}/> Sign out</button>
-        </div> : <button className="primary google" onClick={signIn} disabled={working}><span aria-hidden="true">G</span>{working ? 'Opening Google…' : 'Continue with Google'}</button>)}
-        {!signedIn && !invited && <p className="entry-note">New to the portal? Ask your administrator for an invitation.</p>}
-        </>}
-      </section>
-    </main>
-  </div>
+        </div> : googleButton)}
+      </>}
+    </section>
+  </main>
 }
 
 createRoot(document.getElementById('root')!).render(<App/>)
