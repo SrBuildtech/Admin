@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Download, FileSpreadsheet, Upload } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
 import { SearchableSelect, Table } from './controls'
+import { ExcelLookup } from './excel-lookup'
 import { type Column, type ExportRow, writeCsv, writeWorkbook } from './workbook'
 
 import { canImport, fieldLabel as label, importFieldLabel, importKeys, imports, mapImportSheet, type ImportBatch, type ImportKey } from './import-workbook'
@@ -46,17 +47,18 @@ export function Exchange({access,initialDataset,viewRecords}: {
   const can = (key: string) => access.permissions.includes(key)
   const availableImports = importKeys.filter(key => canImport(access,key))
   const availableExports = (Object.keys(exports) as ExportKey[]).filter(key=>can('excel.export') && can(exports[key][0]+'.view') && can(exports[key][0]+'.export'))
-  const [direction,setDirection] = useState<'import'|'export'>(availableImports.length?'import':'export')
+  const [direction,setDirection] = useState<'import'|'export'|'compare'>(availableImports.length?'import':availableExports.length?'export':'compare')
 
   return <>
-    <div className="page-heading"><div><h1>Import & export</h1><p>Bring in records from Excel or download data you can access.</p></div></div>
-    {!availableImports.length && !availableExports.length && <div className="panel empty">Your role has no data sets available for import or export.</div>}
-    {Boolean(availableImports.length && availableExports.length) && <div className="finance-tabs" aria-label="Data tools">
-      <button className={direction==='import'?'primary':'secondary'} aria-pressed={direction==='import'} onClick={()=>setDirection('import')}>Import records</button>
-      <button className={direction==='export'?'primary':'secondary'} aria-pressed={direction==='export'} onClick={()=>setDirection('export')}>Export records</button>
-    </div>}
+    <div className="page-heading"><div><h1>Import & export</h1><p>Import records, download permitted data, or compare Excel worksheets.</p></div></div>
+    <div className="finance-tabs" aria-label="Data tools">
+      {availableImports.length>0 && <button className={direction==='import'?'primary':'secondary'} aria-pressed={direction==='import'} onClick={()=>setDirection('import')}>Import records</button>}
+      {availableExports.length>0 && <button className={direction==='export'?'primary':'secondary'} aria-pressed={direction==='export'} onClick={()=>setDirection('export')}>Export records</button>}
+      <button className={direction==='compare'?'primary':'secondary'} aria-pressed={direction==='compare'} onClick={()=>setDirection('compare')}>Compare workbooks</button>
+    </div>
     {direction==='import' && availableImports.length>0 && <ImportForm available={availableImports} access={access} initialDataset={initialDataset} viewRecords={viewRecords}/>}
     {direction==='export' && availableExports.length>0 && <ExportForm available={availableExports} access={access}/>}
+    {direction==='compare' && <ExcelLookup canExport={can('excel.export')}/>}
   </>
 }
 
@@ -194,6 +196,7 @@ function ExportForm({available,access}: {available: ExportKey[];access: Access})
       let rows=await rpc<ExportRow[]>('erp_exchange_export',{dataset,search_term:query,from_date:dated && from || null,to_date:dated && to || null})
       if(dataset==='reports')rows=rows.map(row=>({...row,metric:label(String(row.metric))}))
       const columns: Column[]=keys.map(key=>({key,label:label(key)}))
+      if (rows.some(row=>row.record_code)) columns.unshift({key:'record_code',label:'Record code'})
       if(format==='xlsx') await writeWorkbook('sr-build-tech-'+dataset,columns,rows)
       else writeCsv('sr-build-tech-'+dataset,columns,rows)
       setNotice('Downloaded '+rows.length+' records.')

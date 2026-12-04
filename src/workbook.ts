@@ -21,6 +21,7 @@ export async function writeWorkbook(filename: string, columns: Column[], rows: E
   await write([sheet,{sheet:'Export details',columns:[{width:24},{width:65}],data:[
     ['Firm name',identity.firm],['GSTIN',identity.gstin || 'Not configured'],['Exported by',identity.exported_by],
     ['Exported on (IST)',timestamp],['Data',description],['Rows',rows.length],
+    ['Workbook ID','SRBT-'+crypto.randomUUID()],
   ]}]).toFile(filename+'.xlsx')
 }
 

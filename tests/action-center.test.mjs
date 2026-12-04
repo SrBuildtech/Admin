@@ -339,9 +339,15 @@ test('vendors keep contact details and product associations in directory and Exc
   const item=(await change('vendor.create',record)).id
   const stored=(await rpc('erp_trade_directory',['vendors',0,record.name])).rows[0]
   assert.deepEqual([stored.contact_person,stored.email,stored.supplied_skus],[record.contact_person,'sample@example.test','ROUND-1'])
-  assert.equal((await rpc('erp_exchange_export',['vendors',record.name]))[0].supplied_skus,'ROUND-1')
+  const [exported]=await rpc('erp_exchange_export',['vendors',record.name])
+  assert.equal(exported.supplied_skus,'ROUND-1')
+  assert.match(exported.record_code,/^SR-[0-9A-F]{24}$/)
+  assert.equal(exported.id,undefined)
   await assert.rejects(change('vendor.edit',{...record,id:item,supplied_skus:'DOES-NOT-EXIST'}),/Unknown vendor SKU/)
   assert.equal((await rpc('erp_trade_directory',['vendors',0,record.name])).rows[0].supplied_skus,'ROUND-1')
+  const renamed=record.name+' renamed'
+  await change('vendor.edit',{...record,id:item,name:renamed})
+  assert.equal((await rpc('erp_exchange_export',['vendors',renamed]))[0].record_code,exported.record_code)
   assert.ok((await rpc('erp_export_identity',[])).exported_by.includes('owner@gmail.com'))
 })
 

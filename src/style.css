@@ -351,3 +351,20 @@ textarea { width: 100%; font: inherit; resize: vertical; background: transparent
   .account { gap: .2rem; }
   .account-details { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+.lookup-sources fieldset { display: grid; align-content: start; gap: .65rem; margin: 0; }
+.lookup-fields { display: grid; gap: .6rem; }
+.lookup-file { display: flex; align-items: center; gap: .4rem; min-width: 0; }
+.lookup-file span, .lookup-code { min-width: 0; overflow-wrap: anywhere; }
+.lookup-file svg { flex: none; }
+.lookup-chart { display: grid; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+.lookup-chart button, .lookup-deltas li { display: grid; grid-template-columns: minmax(6.75rem, 1fr) minmax(3rem, 3fr) minmax(2rem, auto); align-items: center; gap: .65rem; }
+.lookup-chart button { width: 100%; min-height: 40px; padding: .4rem .55rem; color: var(--ink); text-align: left; background: transparent; border: 1px solid transparent; border-radius: .55rem; }
+.lookup-chart button:hover, .lookup-chart button[aria-pressed='true'] { background: var(--soft); border-color: var(--line); }
+.lookup-chart strong { text-align: right; font-variant-numeric: tabular-nums; }
+.lookup-deltas { margin-top: .6rem; }
+.lookup-deltas li > span:first-child { overflow-wrap: anywhere; }
+.lookup-deltas .trend-track { position: relative; }
+.lookup-deltas .trend-track::before { position: absolute; content: ''; inset: 0 auto 0 50%; width: 1px; background: var(--muted); }
+.lookup-deltas .trend-track span { position: absolute; }
+.lookup-deltas .trend-track .negative { background: var(--attention); }
