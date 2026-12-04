@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Plus, ReceiptText, Search } from 'lucide-react'
 import { type Access, errorMessage, rpc } from './access'
-import { Modal, Table } from './controls'
+import { SearchableSelect, Modal, Table } from './controls'
+import { writeWorkbook } from './workbook'
 import { money } from './trade-model'
 
 export type FinanceTab = 'payments' | 'expenses' | 'reports'
@@ -22,7 +23,7 @@ const label = { receivables: 'Receivables', payables: 'Payables', payments: 'Pay
 const indianDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 
 export function FinanceWorkspace({ section, access, initialBalance = 'receivables', initialSearch = '', importAction }: { section: FinanceTab; importAction?: (balance: 'receivables' | 'payables') => ReactNode; access: Access; initialSearch?: string; initialBalance?:'receivables'|'payables' }) {
-  if (section === 'reports') return <FinanceReport/>
+  if (section === 'reports') return <FinanceReport canExport={access.permissions.includes('reports.export')}/>
   return <FinanceDirectory key={section} section={section} access={access} initialBalance={initialBalance} initialSearch={initialSearch} importAction={importAction}/>
 }
 
@@ -178,8 +179,8 @@ function FinanceEditor({ editor, close, done }: { editor: Editor; close: () => v
           {expense && !reverse && <label>Category<input name="category" maxLength={80} placeholder="e.g. Rent or utilities" required/></label>}
           {!reverse && <div className="field-grid">
             <label>Amount (₹)<input name="amount" type="number" min=".01" step=".01" max={editor.balance?.due ?? 9999999999} required/></label>
-            <label>Payment method<select name="method" defaultValue="" required><option value="" disabled>Select method</option>
-              {Object.entries(methods).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></label>
+            <label>Payment method<SearchableSelect name="method" defaultValue="" required><option value="" disabled>Select method</option>
+              {Object.entries(methods).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</SearchableSelect></label>
           </div>}
           <label>Booking date<input name="booked_on" type="date" min={editor.entry?.booked_on ?? '2000-01-01'} max={indianDate()} defaultValue={indianDate()} required/></label>
           <label>{reverse ? 'Reason for reversal' : expense ? 'Description' : 'Reference or memo'}<textarea name="memo" maxLength={300} rows={3} required={reverse || expense}/></label>
@@ -192,7 +193,7 @@ function FinanceEditor({ editor, close, done }: { editor: Editor; close: () => v
   </Modal>
 }
 
-function FinanceReport() {
+function FinanceReport({canExport}:{canExport:boolean}) {
   const today = indianDate()
   const [from,setFrom] = useState(today.slice(0,8) + '01')
   const [to,setTo] = useState(today)
@@ -208,10 +209,16 @@ function FinanceReport() {
   }, [period])
   const results = report ? [
     ['Net sales before GST',report.revenue], ['Sales GST',report.gst],
-    ...(report.cogs === undefined ? [] : [['Cost of goods sold',report.cogs], ['Gross profit',report.gross_profit!], ...(report.supplier_return_variance===undefined?[]:[['Supplier return variance',report.supplier_return_variance]]), ...(report.stock_adjustment_value===undefined?[]:[['Stock adjustment value',report.stock_adjustment_value]]), ['Operating result',report.operating_result!]] as [string,number][]),
+    ...(report.cogs === undefined ? [] : [['Cost of goods sold',report.cogs], ['Gross profit',report.gross_profit!], ...(report.supplier_return_variance===undefined?[]:[['Supplier return variance',report.supplier_return_variance]]), ...(report.stock_adjustment_value===undefined?[]:[['Stock adjustment value',report.stock_adjustment_value]]), ['Net profit (operations)',report.operating_result!]] as [string,number][]),
   ] as [string,number][] : []
   return <>
-    <div className="page-heading"><div><h1>Financial reports</h1><p>Review sales, costs, and payment activity by date.</p></div></div>
+    <div className="page-heading"><div><h1>Financial reports</h1><p>Review sales, costs, and payment activity by date.</p></div>
+      {canExport && report && <button className="secondary" onClick={()=>{
+        const labels: Record<string,string> = {operating_result:'Net profit (operations)',gross_profit:'Gross profit'}
+        const rows=Object.entries(report).map(([key,value])=>({metric:labels[key] ?? key.replaceAll('_',' '),amount:value}))
+        void writeWorkbook('sr-build-tech-financial-report',[{key:'metric',label:'Metric'},{key:'amount',label:'Amount (INR)'}],
+          rows,'Financial report '+period.from+' to '+period.to).catch(err=>setError(errorMessage(err)))
+      }}>Download Excel</button>}</div>
     <form className="panel finance-filter" onSubmit={event => { event.preventDefault(); setError(''); setReport(undefined); setPeriod({ from, to }) }}>
       <label>From<input type="date" value={from} onChange={event => setFrom(event.target.value)} required/></label>
       <label>Through<input type="date" min={from} value={to} onChange={event => setTo(event.target.value)} required/></label>

@@ -1,44 +1,46 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText, PackageSearch, ChartSpline, ContactRound, Building, PackageCheck, ChartNoAxesCombined, Bell } from 'lucide-react'
-import { errorMessage, permissionGroups, rpc, type Access, type Assignment, type Directory, type Member, type Role } from './access'
+import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText, PackageSearch, ChartSpline, ContactRound, Building, PackageCheck, ChartNoAxesCombined, Bell, RefreshCw } from 'lucide-react'
+import { errorMessage, permissionGroups, rpc, sendInvitationEmail, type Access, type Assignment, type Directory, type Member, type Role } from './access'
 
-import { Modal, Table } from './controls'
+import { SearchableSelect, Modal, Table } from './controls'
 import { TradeWorkspace } from './trade'
 import type { DocumentRow, Product, TradeTab } from './trade-model'
 import { FinanceWorkspace, type FinanceTab } from './finance'
 import { OperationsWorkspace, type OperationsTab } from './operations'
 import { Fulfilment, type FulfilTab } from './fulfilment'
 import { ActionBell, ActionCenter, actionQueues } from './action-center'
-import { Dashboard } from './dashboard'
+import { writeWorkbook } from './workbook'
 import { canImport, type ImportKey } from './import-workbook'
 import { BillingSettings } from './billing'
 import { ReturnsWorkspace } from './returns'
 import { Treasury } from './treasury'
-import { Aging } from './aging'
-import { Profitability } from './profitability'
-import { DocumentRegister } from './document-register'
-import { CalendarTrends } from './calendar-trends'
-import { ProductSales } from './product-sales'
-import { ProductPurchases } from './product-purchases'
-import { VendorPurchasing } from './vendor-purchasing'
-import { CustomerSales } from './customer-sales'
-import { SalesVelocity } from './sales-velocity'
-import { InventoryReport } from './inventory-report'
-import { StockLedger } from './stock-ledger'
-import { StockCounts } from './stock-counts'
-import { Statements } from './statements'
 
 export function Brand() {
   return <div className="brand"><span className="brand-icon"><Building2 size={23}/></span><span>SR Build Tech<small>Business portal</small></span></div>
 }
 
+const Dashboard = lazy(() => import('./dashboard').then(module => ({ default: module.Dashboard })))
 const Exchange = lazy(() => import('./exchange').then(module => ({ default: module.Exchange })))
+
+const Aging = lazy(() => import('./aging').then(module => ({ default: module.Aging })))
+const Profitability = lazy(() => import('./profitability').then(module => ({ default: module.Profitability })))
+const DocumentRegister = lazy(() => import('./document-register').then(module => ({ default: module.DocumentRegister })))
+const CalendarTrends = lazy(() => import('./calendar-trends').then(module => ({ default: module.CalendarTrends })))
+const ProductSales = lazy(() => import('./product-sales').then(module => ({ default: module.ProductSales })))
+const ProductPurchases = lazy(() => import('./product-purchases').then(module => ({ default: module.ProductPurchases })))
+const VendorPurchasing = lazy(() => import('./vendor-purchasing').then(module => ({ default: module.VendorPurchasing })))
+const CustomerSales = lazy(() => import('./customer-sales').then(module => ({ default: module.CustomerSales })))
+const SalesVelocity = lazy(() => import('./sales-velocity').then(module => ({ default: module.SalesVelocity })))
+const InventoryReport = lazy(() => import('./inventory-report').then(module => ({ default: module.InventoryReport })))
+const StockLedger = lazy(() => import('./stock-ledger').then(module => ({ default: module.StockLedger })))
+const StockCounts = lazy(() => import('./stock-counts').then(module => ({ default: module.StockCounts })))
+const Statements = lazy(() => import('./statements').then(module => ({ default: module.Statements })))
 
 type AccessTab = 'members' | 'roles' | 'audit'
 type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab | FulfilTab | 'dashboard' | 'excel' | 'settings' | 'returns' | 'supplier_returns' | 'treasury' | 'statements' | 'stock_counts' | 'profitability' | 'aging' | 'stock_ledger' | 'sales_register' | 'purchase_register' | 'inventory_report' | 'sales_velocity' | 'customer_sales' | 'vendor_purchasing' | 'product_purchases' | 'sales_trends' | 'purchase_trends' | 'product_sales' | 'action_center'
 type Editor = { type: 'invite' } | { type: 'member'; member: Member } | { type: 'role'; role?: Role }
 type Confirmation = { title: string; body: string; operation: string; id: string }
-type InvitationLink = { email: string; url: string }
+type InvitationLink = { email: string; url: string; id?: string; issue: string }
 
 const titles = { members: 'Members', roles: 'Roles', audit: 'Activity', inventory: 'Inventory',
   customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates', staff: 'HR & staff', delivery: 'Delivery', warehouse: 'Warehouses', dashboard: 'Dashboard', excel: 'Import & export', settings: 'Invoice settings', returns: 'Returns & credits', supplier_returns: 'Supplier returns', treasury: 'Cash & bank', statements: 'Statements', stock_counts: 'Stock adjustments', profitability: 'Product profitability', aging: 'Aging reports', stock_ledger: 'Stock movement ledger', sales_register: 'Sales register', purchase_register: 'Purchase register', inventory_report: 'Inventory report', sales_velocity: 'Stock sales activity', customer_sales: 'Customer sales', vendor_purchasing: 'Vendor purchasing', product_purchases: 'Product purchases', sales_trends: 'Sales trends', purchase_trends: 'Purchase trends', product_sales: 'Product sales', action_center: 'Action center' }
@@ -119,7 +121,17 @@ export function Workspace({ access, signOut, lock, openProfile, busy, accountErr
   const allTabs = [...stockTabs,...treasuryTabs,...returnTabs,...overviewTabs,...tabs, ...businessTabs, ...accountsTabs, ...workflowTabs, ...teamTabs]
   const [returnInvoice,setReturnInvoice]=useState<DocumentRow>()
   const [reorderProduct,setReorderProduct] = useState<Product>()
-  const [selected, setSelected] = useState<Tab>(() => (can('dashboard.view') ? 'dashboard' : undefined) ?? tabs[0]?.key ?? businessTabs[0]?.key ?? accountsTabs[0]?.key ?? workflowTabs[0]?.key ?? teamTabs[0]?.key ?? 'members')
+  const tabStorageKey = 'srb-workspace-tab:' + access.email
+  const [selected, setSelected] = useState<Tab>(() => {
+    try {
+      const saved = sessionStorage.getItem(tabStorageKey)
+      const allowed = allTabs.find(item => item.key === saved)
+      if (allowed) return allowed.key
+    } catch { /* The default page is available without browser storage. */ }
+    return (can('dashboard.view') ? 'dashboard' : undefined) ?? tabs[0]?.key ?? businessTabs[0]?.key ??
+      accountsTabs[0]?.key ?? workflowTabs[0]?.key ?? teamTabs[0]?.key ?? 'members'
+  })
+  const [pageRefresh, setPageRefresh] = useState(0)
   const tab = allTabs.some(item => item.key === selected) ? selected : allTabs[0]?.key
   const finance = isFinanceTab(tab) ? tab : undefined
   const operations = isOperationsTab(tab) ? tab : undefined
@@ -156,18 +168,36 @@ export function Workspace({ access, signOut, lock, openProfile, busy, accountErr
   async function change(operation: string, payload: object) {
     setSaving(true)
     try {
-      const result = await rpc<{ email?: string; token?: string }>('erp_change_access', { operation, payload })
+      const result = await rpc<{ email?: string; token?: string; id?: string }>('erp_change_access', { operation, payload })
       setRevision(value => value + 1)
       setEditor(null)
       setConfirmation(null)
       if (result.token && result.email) {
-        setInvite({ email: result.email, url: window.location.origin + window.location.pathname + '#invite=' + result.token })
-        setNotice('')
+        try {
+          if (!result.id) throw new Error('Email delivery is unavailable.')
+          await sendInvitationEmail(result.id)
+          setNotice('Invitation emailed to '+result.email+'.')
+          setRevision(value=>value+1)
+        } catch (err) {
+          setInvite({email:result.email,id:result.id,issue:errorMessage(err),
+            url:window.location.origin+window.location.pathname+'#invite='+result.token})
+          setNotice('')
+        }
       } else setNotice({
         'role.save': 'Role saved.', 'role.delete': 'Role deleted.', 'member.update': 'Member access updated.',
         'invitation.revoke': 'Invitation revoked.',
       }[operation] || 'Changes saved.')
     } finally { setSaving(false) }
+  }
+
+  async function retryInvite(invitationId: string) {
+    setSaving(true)
+    try {
+      await sendInvitationEmail(invitationId)
+      setNotice('Invitation email sent.')
+      setRevision(value=>value+1)
+    } catch (err) {setError(errorMessage(err))}
+    finally {setSaving(false)}
   }
 
   const roles = directory?.roles ?? []
@@ -178,8 +208,15 @@ export function Workspace({ access, signOut, lock, openProfile, busy, accountErr
       && [...role.permissions, ...assignment.grants].filter(p => !assignment.denials.includes(p)).every(can)
   }
   const matches = (...values: string[]) => values.join(' ').toLowerCase().includes(query.trim().toLowerCase())
-  const members = (directory?.members ?? []).filter(m => matches(m.email, roleOf(m.role_id)?.name || '', m.active ? 'Active' : 'Suspended'))
-  const invitations = (directory?.invitations ?? []).filter(i => matches(i.email, roleOf(i.role_id)?.name || ''))
+  const members = (directory?.members ?? []).filter(m => matches(m.display_name || '', m.email, roleOf(m.role_id)?.name || '', m.active ? 'Active' : 'Suspended'))
+  const invitations = (directory?.invitations ?? []).filter(i => new Date(i.expires_at).getTime()>Date.now() && matches(i.display_name || '', i.email, roleOf(i.role_id)?.name || ''))
+  useEffect(() => {
+    if (tab!=='members' || !directory) return
+    const expires = directory.invitations.map(item=>Date.parse(item.expires_at)).filter(time=>time>Date.now())
+    if (!expires.length) return
+    const timer = window.setTimeout(()=>setRevision(value=>value+1),Math.min(...expires)-Date.now()+250)
+    return ()=>window.clearTimeout(timer)
+  },[tab,directory])
   const shownRoles = roles.filter(r => matches(r.name, r.kind))
   const audit = (directory?.audit ?? []).filter(a => matches(a.actor_email, a.action, JSON.stringify(a.details)))
   const rows = tab === 'members' ? members.length : tab === 'roles' ? shownRoles.length : audit.length
@@ -187,6 +224,7 @@ export function Workspace({ access, signOut, lock, openProfile, busy, accountErr
   const paged = <T,>(list: T[]) => list.slice(currentPage * 12, currentPage * 12 + 12)
 
   function select(next: Tab) {
+    try { sessionStorage.setItem(tabStorageKey,next) } catch { /* Navigation still works this session. */ }
     setSelected(next)
     setInitialSearch('')
     setInitialImport(undefined)
@@ -266,7 +304,11 @@ export function Workspace({ access, signOut, lock, openProfile, busy, accountErr
         <button className="icon-button desktop-toggle" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(!collapsed)}><Menu size={19}/></button>
         <button className="icon-button mobile-toggle" aria-label="Open navigation" onClick={() => setMobileOpen(!mobileOpen)}><Menu size={19}/></button>
         <span className="breadcrumb">{finance || tab==='treasury' || tab==='statements' || tab==='profitability' || tab==='aging' || tab==='sales_register' || tab==='purchase_register' || tab==='customer_sales' || tab==='vendor_purchasing' || tab==='product_purchases' || tab==='sales_trends' || tab==='purchase_trends' || tab==='product_sales' ? 'Finance' : fulfil || tab==='stock_ledger' || tab==='inventory_report' || tab==='sales_velocity' ? 'Staff & logistics' : trade || operations ? 'Operations' : tab && tab!=='action_center' ? 'Access management' : 'Workspace'}</span>
-        <div className="account">{hasActionQueues && <ActionBell key={access.email} open={() => select('action_center')} active={tab==='action_center'}/>}
+        <div className="account">{tab && <button className="icon-button" title={'Refresh '+titles[tab]} aria-label={'Refresh '+titles[tab]}
+          disabled={busy || saving || Boolean(editor || confirmation || invite)} onClick={() => {
+            setPageRefresh(value=>value+1)
+            setRevision(value=>value+1)
+          }}><RefreshCw size={17}/></button>}{hasActionQueues && <ActionBell key={access.email} open={() => select('action_center')} active={tab==='action_center'}/>}
           <button className="account-profile" aria-label="Profile and security" title="Profile and security" onClick={openProfile}>
             <span className="avatar">{access.email.slice(0, 2).toUpperCase()}</span>
             <span className="account-details">{access.email}<small>{access.role} · Profile</small></span>
@@ -274,16 +316,17 @@ export function Workspace({ access, signOut, lock, openProfile, busy, accountErr
           {lock && <button className="icon-button" title="Lock portal" aria-label="Lock portal" disabled={busy} onClick={lock}><LockKeyhole size={18}/></button>}
           <button className="icon-button" title="Sign out" aria-label="Sign out" disabled={busy} onClick={signOut}><LogOut size={18}/></button></div>
       </header>
-      <main className="content">
+      <main className="content" key={pageRefresh}>
+        <Suspense fallback={<div className="panel empty" role="status">Loading page…</div>}>
         {tab==='action_center' ? <ActionCenter access={access} open={(destination,search,balance)=>{
           select(destination)
           setInitialSearch(search)
           if(destination==='payments')setPaymentSection(balance)
         }}/> : tab==='product_sales' ? <ProductSales access={access}/> : tab==='sales_trends' || tab==='purchase_trends' ? <CalendarTrends key={tab} access={access} kind={tab==='sales_trends'?'sales':'purchase'}/> : tab==='product_purchases' ? <ProductPurchases access={access}/> : tab==='vendor_purchasing' ? <VendorPurchasing access={access}/> : tab==='customer_sales' ? <CustomerSales access={access}/> : tab==='sales_velocity' ? <SalesVelocity access={access}/> : tab==='inventory_report' ? <InventoryReport access={access}/> : tab==='sales_register' || tab==='purchase_register' ? <DocumentRegister key={tab} register={tab==='sales_register'?'sales':'purchase'} access={access}/> : tab==='stock_ledger' ? <StockLedger access={access}/> : tab==='aging' ? <Aging access={access}/> : tab==='profitability' ? <Profitability access={access}/> : tab==='stock_counts' ? <StockCounts access={access} initialSearch={initialSearch}/> : tab==='statements' ? <Statements access={access}/> : tab==='treasury' ? <Treasury access={access}/> : tab==='returns' || tab==='supplier_returns' ? <ReturnsWorkspace key={tab+(returnInvoice?.id ?? 'directory')}
-          supplier={tab==='supplier_returns'} initialDocument={returnInvoice} access={access}/> : tab==='dashboard' ? <Dashboard openActions={hasActionQueues ? () => select('action_center') : undefined} navigate={(destination,kind)=>{
+          supplier={tab==='supplier_returns'} initialDocument={returnInvoice} access={access}/> : tab==='dashboard' ? <Suspense fallback={<div className="panel empty" role="status">Loading dashboard…</div>}><Dashboard canExport={can('dashboard.export')} openActions={hasActionQueues ? () => select('action_center') : undefined} navigate={(destination,kind)=>{
           if(destination==='payments')setPaymentSection(kind==='payables'?'payables':'receivables')
           select(destination)
-        }}/> : tab==='excel' ? <Suspense fallback={<div className="panel empty" role="status">Loading import and export…</div>}>
+        }}/></Suspense> : tab==='excel' ? <Suspense fallback={<div className="panel empty" role="status">Loading import and export…</div>}>
           <Exchange access={access} initialDataset={initialImport} viewRecords={viewImportedRecords}/>
         </Suspense> : tab==='settings' ? <BillingSettings access={access}/> : fulfil ? <Fulfilment key={fulfil} tab={fulfil} access={access} initialSearch={initialSearch} importAction={fulfil==='staff' ? importAction('staff') : undefined}/> : operations ? <OperationsWorkspace key={operations} tab={operations} access={access}
           initialSearch={initialSearch} initialProduct={reorderProduct} clearInitial={() => setReorderProduct(undefined)}/> : finance ? <FinanceWorkspace key={finance} section={finance} access={access} initialBalance={paymentSection} initialSearch={initialSearch}
@@ -302,8 +345,22 @@ export function Workspace({ access, signOut, lock, openProfile, busy, accountErr
         </> : <>
         <div className="page-heading">
           <div><h1>{tab ? titles[tab] : 'Your workspace'}</h1><p>{tab === 'members' ? 'Invite staff and manage who can use the portal.' : tab === 'roles' ? 'Define which actions each role can perform.' : tab === 'audit' ? 'Review the 100 most recent sign-ins, access changes, and business events.' : 'Your account is active. Assigned modules will appear here as they become available.'}</p></div>
-          {directory && tab === 'members' && <button className="primary" onClick={() => setEditor({ type: 'invite' })}><UserRoundPlus size={18}/> Add member</button>}
-          {directory && tab === 'roles' && <button className="primary" onClick={() => setEditor({ type: 'role' })}><Plus size={18}/> Create role</button>}
+          <div className="row-actions">
+            {directory && can('excel.export') && <button className="secondary" onClick={async()=>{
+              try {
+                const keys = tab==='members' ? ['name','email','role','status'] : tab==='roles'
+                  ? ['role','type','permissions'] : ['actor','action','when']
+                const rows = tab==='members' ? members.map(member=>({name:member.display_name ?? '',email:member.email,
+                  role:roleOf(member.role_id)?.name ?? '',status:member.active?'Active':'Suspended'})) :
+                  tab==='roles' ? shownRoles.map(role=>({role:role.name,type:role.kind,
+                    permissions:role.kind==='owner'?'Full access':role.permissions.join(', ')})) :
+                    audit.map(entry=>({actor:entry.actor_email,action:auditLabel(entry.action),when:entry.occurred_at}))
+                await writeWorkbook('sr-build-tech-'+tab,keys.map(key=>({key,label:key[0].toUpperCase()+key.slice(1)})),rows)
+              } catch(err){setError(errorMessage(err))}
+            }}>Download Excel</button>}
+            {directory && tab === 'members' && <button className="primary" onClick={() => setEditor({ type: 'invite' })}><UserRoundPlus size={18}/> Add member</button>}
+            {directory && tab === 'roles' && <button className="primary" onClick={() => setEditor({ type: 'role' })}><Plus size={18}/> Create role</button>}
+          </div>
         </div>
         {(error || accountError) && <div className="notice error" role="alert">{error || accountError}{error && <button className="secondary" onClick={() => setRevision(revision + 1)}>Retry</button>}</div>}
         {notice && <div className="notice" role="status">{notice}</div>}
@@ -318,7 +375,7 @@ export function Workspace({ access, signOut, lock, openProfile, busy, accountErr
           <section className="panel">
             <div className="panel-head"><h2>{tab === 'members' ? 'Team directory' : tab === 'roles' ? 'Role directory' : 'Audit history'}</h2><label className="search"><Search size={18}/><input aria-label={'Search ' + titles[tab].toLowerCase()} placeholder="Search…" value={query} onChange={e => { setQuery(e.target.value); setPage(0) }}/></label></div>
             {tab === 'members' && <Table headers={['Member', 'Role', 'Status', 'Actions']} empty={!members.length && 'No matching members.'}>
-              {paged(members).map(member => <tr key={member.user_id}><td className="identity"><span className="avatar">{member.email.slice(0, 2).toUpperCase()}</span>{member.email}</td><td>{roleOf(member.role_id)?.name}</td><td><span className={'badge ' + (member.active ? 'green' : '')}>{member.active ? 'Active' : 'Suspended'}</span></td>
+              {paged(members).map(member => <tr key={member.user_id}><td className="identity"><span className="avatar">{member.email.slice(0, 2).toUpperCase()}</span><span>{member.display_name || member.email}{member.display_name && <small className="cell-meta">{member.email}</small>}</span></td><td>{roleOf(member.role_id)?.name}</td><td><span className={'badge ' + (member.active ? 'green' : '')}>{member.active ? 'Active' : 'Suspended'}</span></td>
                 <td>{roleOf(member.role_id)?.kind === 'owner' ? <span className="protected"><LockKeyhole size={14}/> Protected</span> : scope(member) && member.email !== access.email ? <button className="quiet" onClick={() => setEditor({ type: 'member', member })}>Edit access</button> : '—'}</td></tr>)}
             </Table>}
             {tab === 'roles' && <Table headers={['Role', 'Type', 'Permissions', 'Actions']} empty={!shownRoles.length && 'No matching roles.'}>
@@ -334,11 +391,15 @@ export function Workspace({ access, signOut, lock, openProfile, busy, accountErr
           {tab === 'members' && <section className="panel">
             <div className="panel-head"><h2>Invitations</h2></div>
             <Table headers={['Email', 'Role', 'Expires', 'Actions']} empty={!invitations.length && 'No outstanding invitations.'}>
-              {invitations.map(i => <tr key={i.id}><td>{i.email}</td><td>{roleOf(i.role_id)?.name}</td><td>{date(i.expires_at)} {new Date(i.expires_at).getTime() <= Date.now() && <span className="badge">Expired</span>}</td><td>{scope(i) ? <button className="quiet danger" onClick={() => setConfirmation({ operation: 'invitation.revoke', id: i.id, title: 'Revoke invitation?', body: 'The existing link for ' + i.email + ' will stop working.' })}>Revoke</button> : '—'}</td></tr>)}
+              {invitations.map(i => <tr key={i.id}><td>{i.display_name || i.email}{i.display_name && <small className="cell-meta">{i.email}</small>}</td><td>{roleOf(i.role_id)?.name}</td><td>{date(i.expires_at)} {new Date(i.expires_at).getTime() <= Date.now() && <span className="badge">Expired</span>}</td><td><div className="row-actions">{i.mail_sent_at ? <small>Email sent</small> :
+                i.created_by && i.created_by===directory.members.find(member=>member.email===access.email)?.user_id &&
+                <button className="quiet" disabled={saving} onClick={()=>retryInvite(i.id)}>Send email</button>}
+                {scope(i) ? <button className="quiet danger" onClick={() => setConfirmation({ operation: 'invitation.revoke', id: i.id, title: 'Revoke invitation?', body: 'The existing link for ' + i.email + ' will stop working.' })}>Revoke</button> : '—'}</div></td></tr>)}
             </Table>
           </section>}
         </>}
         </>}
+        </Suspense>
       </main>
     </div>
     {editor && <AccessEditor editor={editor} close={() => setEditor(null)} change={change} roles={roles} access={access} saving={saving}/>}
@@ -385,6 +446,7 @@ function AccessEditor({ editor, close, change, access, roles, saving }: {
   const [roleId, setRoleId] = useState(member?.role_id ?? '')
   const [name, setName] = useState(originalRole?.name ?? '')
   const [email, setEmail] = useState('')
+  const [displayName,setDisplayName] = useState('')
   const [active, setActive] = useState(member?.active ?? true)
   const [permissions, setPermissions] = useState(originalRole?.permissions ?? [])
   const [grants, setGrants] = useState(member?.grants ?? [])
@@ -420,15 +482,15 @@ function AccessEditor({ editor, close, change, access, roles, saving }: {
     try {
       if (editor.type === 'role') await change('role.save', { id: originalRole?.id, name: name.trim(), permissions })
       else if (member) await change('member.update', { id: member.user_id, role_id: roleId, active, grants, denials })
-      else await change('invitation.create', { email, role_id: roleId, grants, denials })
+      else await change('invitation.create', { email, display_name:displayName.trim(), role_id: roleId, grants, denials })
     } catch (err) { setFailure(errorMessage(err)) }
   }
   return <Modal title={title} close={close} busy={saving}><form onSubmit={submit}>
     <div className="modal-body">
       {editor.type === 'role' ? <label>Role name<input required maxLength={60} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Branch manager"/></label> : <>
-        {member ? <p className="member-email">{member.email}</p> : <label>Google account email<input required type="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} placeholder="name@gmail.com"/></label>}
-        <label>Role<select required value={roleId} onChange={e => setRoleId(e.target.value)}><option value="">Select a role</option>{eligible.map(role => <option value={role.id} key={role.id}>{role.name}</option>)}</select></label>
-        {member && <label>Account status<select value={String(active)} onChange={e => setActive(e.target.value === 'true')}><option value="true">Active</option><option value="false">Suspended</option></select></label>}
+        {member ? <p className="member-email">{member.email}</p> : <><label>Full name<input value={displayName} required pattern={'.*\\S.*'} maxLength={120} onChange={event=>setDisplayName(event.target.value)}/></label><label>Google account email<input required type="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} placeholder="name@gmail.com"/></label></>}
+        <label>Role<SearchableSelect required value={roleId} onChange={e => setRoleId(e.target.value)}><option value="">Select a role</option>{eligible.map(role => <option value={role.id} key={role.id}>{role.name}</option>)}</SearchableSelect></label>
+        {member && <label>Account status<SearchableSelect value={String(active)} onChange={e => setActive(e.target.value === 'true')}><option value="true">Active</option><option value="false">Suspended</option></SearchableSelect></label>}
       </>}
       {(editor.type === 'role' || roleId) && <fieldset className="permission-set"><legend>{editor.type === 'role' ? 'Role permissions' : 'Individual permissions'}</legend>
         {isRole ? <PermissionSelection label="Select all permissions" keys={allKeys} selected={selected}
@@ -444,15 +506,15 @@ function AccessEditor({ editor, close, change, access, roles, saving }: {
             {entries.map(p => isRole ?
               <label key={p.key} className="checkbox"><input type="checkbox" checked={selected.has(p.key)} disabled={saving}
                 onChange={e => selectPermissions([p.key], e.target.checked)}/>{p.label}</label> :
-              <label className="permission-row" key={p.key}><span>{p.label}</span><select value={denials.includes(p.key) ? 'deny' : grants.includes(p.key) ? 'allow' : 'inherit'} onChange={e => {
+              <label className="permission-row" key={p.key}><span>{p.label}</span><SearchableSelect value={denials.includes(p.key) ? 'deny' : grants.includes(p.key) ? 'allow' : 'inherit'} onChange={e => {
                 setGrants([...grants.filter(key => key !== p.key), ...(e.target.value === 'allow' ? [p.key] : [])])
                 setDenials([...denials.filter(key => key !== p.key), ...(e.target.value === 'deny' ? [p.key] : [])])
-              }}><option value="inherit">Role default ({base.includes(p.key) ? 'allowed' : 'denied'})</option><option value="allow" disabled={!access.permissions.includes(p.key)}>Allow</option><option value="deny">Deny</option></select></label>)}
+              }}><option value="inherit">Role default ({base.includes(p.key) ? 'allowed' : 'denied'})</option><option value="allow" disabled={!access.permissions.includes(p.key)}>Allow</option><option value="deny">Deny</option></SearchableSelect></label>)}
           </div></details>
         })}
       </fieldset>}
       {failure && <div className="notice error" role="alert">{failure}</div>}
-    </div><div className="modal-footer"><button type="button" className="secondary" disabled={saving} onClick={close}>Cancel</button><button className="primary" disabled={saving}>{saving ? 'Saving…' : editor.type === 'invite' ? 'Create invitation' : 'Save changes'}</button></div>
+    </div><div className="modal-footer"><button type="button" className="secondary" disabled={saving} onClick={close}>Cancel</button><button className="primary" disabled={saving}>{saving ? 'Saving…' : editor.type === 'invite' ? 'Send invitation' : 'Save changes'}</button></div>
   </form></Modal>
 }
 
@@ -477,22 +539,25 @@ function Confirm({ confirmation, close, change, saving }: { confirmation: Confir
   </Modal>
 }
 function ShareInvite({ invite, close }: { invite: InvitationLink; close: () => void }) {
-  const [message, setMessage] = useState('')
-  const gmail = new URL('https://mail.google.com/mail/')
-  gmail.search = new URLSearchParams({ view: 'cm', fs: '1', to: invite.email, su: 'Your SR Build Tech invitation',
-    body: 'You have been invited to the SR Build Tech portal. Open this link and sign in using the Google account that received this email. The link expires in seven days and can be used once.\n\n' + invite.url }).toString()
-  return <Modal title="Invitation ready" close={close}>
+  const [message,setMessage] = useState(invite.issue)
+  const [busy,setBusy] = useState(false)
+  return <Modal title="Invitation ready" close={close} busy={busy}>
     <div className="modal-body">
-      <p>Send the invitation to <strong>{invite.email}</strong> from Gmail. The link can be used once and expires in seven days.</p>
-      <label>Invitation link<input readOnly value={invite.url} onFocus={e => e.target.select()}/></label>
-      {message && <p role="status">{message}</p>}
+      <p>The invitation for <strong>{invite.email}</strong> is valid for three days.</p>
+      <p role="status">{message}</p>
+      <label>Invitation link<input readOnly value={invite.url} onFocus={event=>event.target.select()}/></label>
     </div>
     <div className="modal-footer">
-      <button className="secondary" onClick={async () => {
-        try { await navigator.clipboard.writeText(invite.url); setMessage('Link copied.') }
-        catch { setMessage('Select and copy the invitation link above.') }
+      <button className="secondary" onClick={async()=>{
+        try {await navigator.clipboard.writeText(invite.url);setMessage('Link copied.')}
+        catch {setMessage('Select and copy the invitation link above.')}
       }}><Clipboard size={17}/> Copy link</button>
-      <a className="primary" href={gmail.href} target="_blank" rel="noopener noreferrer"><Mail size={18}/> Open Gmail draft</a>
+      {invite.id && <button className="primary" disabled={busy} onClick={async()=>{
+        setBusy(true)
+        try {await sendInvitationEmail(invite.id!);setMessage('Invitation email sent.')}
+        catch(err) {setMessage(errorMessage(err))}
+        finally {setBusy(false)}
+      }}><Mail size={17}/> Retry email</button>}
     </div>
   </Modal>
 }

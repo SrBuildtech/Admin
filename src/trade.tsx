@@ -6,10 +6,11 @@ import {
   type Movements, type Product, type Purchase, type TradeTab, documentNumber,
   formatDate, localGstName, money, previewTotals, quantities, stateName, states,
 } from './trade-model'
-import { Modal, Table } from './controls'
+import { SearchableSelect, Modal, Table } from './controls'
 import { PurchaseHistory } from './purchase-history'
 import { useSupplier, type InvoiceMeta } from './billing'
 import { amountInWords } from './amount-words'
+import { writeWorkbook } from './workbook'
 import { WarehouseField } from './fulfil-fields'
 
 const copy = {
@@ -88,6 +89,7 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
     ? ['Product', 'Category', 'On hand', 'Status', 'Selling rate', ...(hasInventoryCost ? ['Avg. cost'] : []), 'Actions']
     : isDocument
     ? ['Document', section === 'sales' ? 'Customer' : 'Vendor', 'Date', 'Status', ...(section === 'sales' || hasPurchaseCost ? ['Total'] : []), 'Actions']
+    : section==='vendors' ? ['Firm name','Contact person','Contact number','Email','Address','GSTIN','Supplied SKUs','Actions']
     : ['Name', 'Phone', 'GSTIN', 'Address', 'Actions']
 
   return <>
@@ -131,7 +133,10 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
               <td><button className="quiet" onClick={() => setDetailId(item.id)}>Open</button></td></tr>
           }
           const item = row as Contact
-          return <tr key={item.id}><td><strong>{item.name}</strong></td><td>{item.phone || '—'}</td><td>{item.gstin || '—'}</td><td className="address-cell">{item.address || '—'}</td>
+          return <tr key={item.id}><td><strong>{item.name}</strong></td>{section==='vendors' ? <>
+            <td>{item.contact_person || '—'}</td><td>{item.phone || '—'}</td><td>{item.email || '—'}</td>
+            <td className="address-cell">{item.address || '—'}</td><td>{item.gstin || '—'}</td><td className="address-cell">{item.supplied_skus || '—'}</td>
+          </> : <><td>{item.phone || '—'}</td><td>{item.gstin || '—'}</td><td className="address-cell">{item.address || '—'}</td></>}
             <td>{can('edit') ? <button className="quiet" onClick={() => showEditor({ kind: 'record', row })}>Edit</button> : '—'}</td></tr>
         })}
       </Table>}
@@ -180,10 +185,10 @@ function RecordEditor({ section, editor, categories, close, submit, busy }: {
   return <Modal title={(editor.row ? 'Edit ' : 'Add ') + fieldName} close={close} busy={busy}>
     <form onSubmit={save}>
       <div className="modal-body">
-        <label>Name<input name="name" required maxLength={isCategory ? 100 : 150} defaultValue={product?.name ?? contact?.name}/></label>
+        <label>{section==='vendors'?'Firm name':'Name'}<input name="name" required maxLength={isCategory ? 100 : 150} defaultValue={product?.name ?? contact?.name}/></label>
         {isProduct && <>
           <div className="field-grid"><label>SKU<input name="sku" required maxLength={40} defaultValue={product?.sku}/></label>
-            <label>Category<select name="category_id" defaultValue={product?.category_id ?? ''}><option value="">Uncategorised</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label></div>
+            <label>Category<SearchableSelect name="category_id" defaultValue={product?.category_id ?? ''}><option value="">Uncategorised</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</SearchableSelect></label></div>
           <div className="field-grid"><label>Stock unit<input name="unit" required maxLength={40} placeholder="e.g. Bag or tonne" defaultValue={product?.unit}/></label>
             <label>Low-stock threshold<input name="low_stock" type="number" min="0" required={Boolean(product)} step={fractional ? '.001' : '1'} defaultValue={product?.low_stock}
               placeholder={product ? undefined : 'Default: ' + (reorderThreshold ?? 'business setting')}/></label></div>
@@ -194,9 +199,15 @@ function RecordEditor({ section, editor, categories, close, submit, busy }: {
           <label>Maximum discount (%)<input name="max_discount" type="number" min="0" max="100" step=".01" required defaultValue={product?.max_discount ?? 0}/></label>
         </>}
         {!isProduct && !isCategory && <>
-          <label>Phone<input type="tel" name="phone" maxLength={50} defaultValue={contact?.phone}/></label>
+          {section==='vendors' && <div className="field-grid">
+            <label>Contact person<input name="contact_person" maxLength={150} defaultValue={contact?.contact_person}/></label>
+            <label>Email<input name="email" type="email" maxLength={254} defaultValue={contact?.email}/></label>
+          </div>}
+          <label>{section==='vendors'?'Contact number':'Phone'}<input type="tel" name="phone" maxLength={50} defaultValue={contact?.phone}/></label>
           <label>GSTIN <span className="optional">Optional</span><input name="gstin" maxLength={15} minLength={15} autoCapitalize="characters" defaultValue={contact?.gstin}/></label>
           <label>Billing address<textarea name="address" maxLength={1000} rows={3} defaultValue={contact?.address}/></label>
+          {section==='vendors' && <label>Supplied SKUs<textarea name="supplied_skus" rows={3} maxLength={10500}
+            defaultValue={contact?.supplied_skus} placeholder="Enter existing SKUs separated by commas or new lines."/></label>}
         </>}
         {error && <div className="notice error" role="alert">{error}</div>}
       </div>
@@ -251,8 +262,8 @@ function RecordPicker<T extends Contact | Product>({ section, choice, label, sel
 const newLine = (): DraftLine => ({ key: crypto.randomUUID(), quantity: '1', rate: '', gst: '0', discount: '0' })
 
 function StateField({ label, value, change }: { label: string; value: string; change: (value: string) => void }) {
-  return <label>{label}<select value={value} onChange={event => change(event.target.value)} required><option value="">Select a state</option>
-    {states.map(([code,name]) => <option key={code} value={code}>{code} · {name}</option>)}</select></label>
+  return <label>{label}<SearchableSelect value={value} onChange={event => change(event.target.value)} required><option value="">Select a state</option>
+    {states.map(([code,name]) => <option key={code} value={code}>{name}</option>)}</SearchableSelect></label>
 }
 
 export function DocumentEditor({ section, close, submit, busy, quote = false }: {
@@ -270,11 +281,16 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
   const [supplyState,setSupplyState] = useState('')
   const [extra,setExtra] = useState('0')
   const [extraGst,setExtraGst] = useState('0')
+  const [gstMode,setGstMode] = useState('')
+  const [roundTotal,setRoundTotal] = useState(false)
   const [error,setError] = useState('')
   const [review,setReview] = useState(false)
   const sameState = supplierState === supplyState
-  const totals = previewTotals(lines,sale,extra,extraGst,sameState)
-  const canSave = Boolean(party && lines.every(line => line.product) && totals && (!sale || supplierState && supplyState))
+  const chooseGst = sale && !quote
+  const matchingGst = !chooseGst || gstMode===(sameState?'split':'igst')
+  const taxLabel = gstMode==='split' ? 'CGST + '+localGstName(supplierState) : 'IGST'
+  const totals = previewTotals(lines,sale,extra,extraGst,sameState,chooseGst && roundTotal)
+  const canSave = Boolean(party && lines.every(line => line.product) && totals && (!sale || supplierState && supplyState) && matchingGst)
   const missingGstin=!quote && supplier!==undefined && (!supplier || !supplier.gstin)
     && Boolean(totals && totals.cgst+totals.sgst+totals.igst>0)
   function patch(key: string, update: Partial<DraftLine>) {
@@ -288,12 +304,13 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
     const payload = {
       party_id: party.id,
       ...(sale && !quote && warehouse && { warehouse_id:warehouse }),
+      ...(chooseGst && { gst_mode:gstMode, round_total:roundTotal }),
       ...(quote && { customer_id:party.id, valid_through:validThrough }),
       ...(sale ? { supplier_state: supplierState, supply_state: supplyState, charges:extra || '0', charge_gst_rate:extraGst || '0' } :
         { reference, freight:extra || '0', loading:extraGst || '0' }),
       lines: lines.map(line => ({
         product_id:line.product!.id, quantity:line.quantity, ...(sale ?
-          { discount:line.discount || '0', expected_rate:line.product!.sale_rate, expected_gst_rate:line.product!.gst_rate } :
+          { discount:line.discount || '0', expected_rate:line.product!.sale_rate, expected_gst_rate:line.product!.gst_rate, ...(chooseGst && { applied_gst_rate:line.appliedGst ?? String(line.product!.gst_rate) }) } :
           { rate:line.rate, gst_rate:line.gst }),
       })),
     }
@@ -317,15 +334,20 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
             {sale && <div className="field-grid">{supplier ? <div className="read-value"><span>Supplier state</span><strong>{stateName(supplier.state_code)}</strong></div> :
               <StateField label="Supplier state" value={supplierState} change={setSupplierState}/>}
               <StateField label="Place of supply" value={supplyState} change={setSupplyState}/></div>}
+            {chooseGst && <label>GST type<SearchableSelect value={gstMode} required onChange={event=>setGstMode(event.target.value)}>
+              <option value="">Select GST type</option><option value="split">CGST + SGST / UTGST</option><option value="igst">IGST</option>
+            </SearchableSelect>{gstMode && supplierState && supplyState && !matchingGst && <small role="status">
+              {sameState?'Same-state supply requires CGST plus SGST or UTGST.':'Interstate supply requires IGST.'}
+            </small>}</label>}
           </>}
         <div className="document-lines">
           {lines.map((line,index) => <fieldset key={line.key} className="document-line">
             <legend>{review ? line.product?.name : 'Item ' + (index + 1)}</legend>
-            {review ? <p>{quantities.format(Number(line.quantity))} {line.product?.unit} × {money.format(line.product?.sale_rate ?? 0)} · {line.product?.gst_rate}% GST{Number(line.discount) > 0 ? ' · ' + line.discount + '% discount' : ''}</p> :
+            {review ? <p>{quantities.format(Number(line.quantity))} {line.product?.unit} × {money.format(line.product?.sale_rate ?? 0)} · {line.appliedGst ?? line.product?.gst_rate}% GST{Number(line.discount) > 0 ? ' · ' + line.discount + '% discount' : ''}</p> :
               <>
                 <div className="line-picker"><RecordPicker<Product> section={section} choice="products" label="Product" selected={line.product}
                   available={record => !lines.some(other => other.key !== line.key && other.product?.id === record.id)}
-                  onSelect={product => patch(line.key,{ product, gst:String(product.gst_rate), discount:'0' })}/>
+                  onSelect={product => patch(line.key,{ product, gst:String(product.gst_rate), appliedGst:String(product.gst_rate), discount:'0' })}/>
                   {lines.length > 1 && <button type="button" className="icon-button danger" aria-label={'Remove item ' + (index + 1)} onClick={() => setLines(lines.filter(other => other.key !== line.key))}><Trash2 size={17}/></button>}
                 </div>
                 <div className="field-grid line-fields">
@@ -336,7 +358,10 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
                   {sale ? <>
                     <div className="read-value"><span>Selling rate</span><strong>{line.product ? money.format(line.product.sale_rate) : '—'}</strong></div>
                     <label>Discount (%)<input type="number" min="0" max={line.product?.max_discount ?? 0} step=".01" value={line.discount} onChange={event => patch(line.key,{ discount:event.target.value })}/></label>
-                    <div className="read-value"><span>GST rate</span><strong>{line.product ? line.product.gst_rate + '%' : '—'}</strong></div>
+                    {chooseGst ? <label>{gstMode ? taxLabel+' rate (%)' : 'GST rate (%)'}<input
+                      type="number" min="0" max="100" step=".01" required disabled={!gstMode}
+                      value={line.appliedGst ?? ''} onChange={event=>patch(line.key,{appliedGst:event.target.value})}/></label>
+                      : <div className="read-value"><span>GST rate</span><strong>{line.product ? line.product.gst_rate + '%' : '—'}</strong></div>}
                   </> : <>
                     <label>Cost per unit (₹)<input type="number" min="0" step=".01" required value={line.rate} onChange={event => patch(line.key,{ rate:event.target.value })}/></label>
                     <label>GST rate (%)<input type="number" min="0" max="100" step=".01" required value={line.gst} onChange={event => patch(line.key,{ gst:event.target.value })}/></label>
@@ -348,7 +373,9 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
         {!review && <>
           <div><button type="button" className="secondary" disabled={lines.length >= 100} onClick={() => setLines([...lines,newLine()])}><Plus size={17}/> Add item</button></div>
           {!quote && <div className="field-grid"><label>{sale ? 'Additional charges (₹)' : 'Freight (₹)'}<input type="number" min="0" step=".01" value={extra} onChange={event => setExtra(event.target.value)}/></label>
-            <label>{sale ? 'GST on charges (%)' : 'Loading (₹)'}<input type="number" min="0" max={sale ? '100' : undefined} step=".01" value={extraGst} onChange={event => setExtraGst(event.target.value)}/></label></div>}
+            <label>{sale ? (gstMode ? taxLabel+' on charges (%)' : 'GST on charges (%)') : 'Loading (₹)'}<input type="number" min="0" max={sale ? '100' : undefined} step=".01" value={extraGst} disabled={chooseGst && !gstMode} onChange={event => setExtraGst(event.target.value)}/></label></div>}
+          {chooseGst && <label className="checkbox"><input type="checkbox" checked={roundTotal}
+            onChange={event=>setRoundTotal(event.target.checked)}/> Round grand total to the nearest rupee</label>}
         </>}
         {missingGstin && <div className="notice">{supplier
           ? 'Configure your supplier GSTIN in Invoice settings before posting taxable invoices.'
@@ -363,8 +390,8 @@ export function DocumentEditor({ section, close, submit, busy, quote = false }: 
   </Modal>
 }
 
-type Summary = { taxable: number; charges: number; discount?: number; cgst: number; sgst: number; igst: number; total: number; split: boolean; sale: boolean; localTaxName?: string }
-function Totals({ taxable,charges,discount,cgst,sgst,igst,total,split,sale,localTaxName }: Summary) {
+type Summary = { taxable: number; charges: number; discount?: number; roundOff?: number; cgst: number; sgst: number; igst: number; total: number; split: boolean; sale: boolean; localTaxName?: string }
+function Totals({ taxable,charges,discount,roundOff,cgst,sgst,igst,total,split,sale,localTaxName }: Summary) {
   const gst = cgst + sgst + igst
   return <dl className="totals">
     <div><dt>{sale ? 'Taxable items' : 'Subtotal'}</dt><dd>{money.format(taxable)}</dd></div>
@@ -375,6 +402,7 @@ function Totals({ taxable,charges,discount,cgst,sgst,igst,total,split,sale,local
       <div><dt>{localTaxName || 'SGST'}</dt><dd>{money.format(sgst)}</dd></div>
     </> : <div><dt>IGST</dt><dd>{money.format(igst)}</dd></div>)}
     <div className="gst-total"><dt>GST</dt><dd>{money.format(gst)}</dd></div>
+    {Boolean(roundOff) && <div><dt>Round-off</dt><dd>{money.format(roundOff!)}</dd></div>}
     <div className="grand-total"><dt>Grand total</dt><dd>{money.format(total)}</dd></div>
   </dl>
 }
@@ -490,10 +518,14 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
         <div><p>Supplier state</p><strong>{stateName(invoice.supplier_state)}</strong><p>Place of supply</p><strong>{stateName(invoice.supply_state)}</strong></div></div>
       <Table headers={['Item','HSN / SAC','Qty','Rate','Discount','Taxable','GST','Line total']} empty={false}>
         {invoice.lines.map(line => <tr key={line.id}><td>{line.product_name}</td><td>{line.hsn_sac || '—'}</td><td>{quantities.format(line.quantity)} {line.unit}</td><td>{money.format(line.rate)}</td>
-          <td>{money.format(line.discount)}</td><td>{money.format(line.taxable_amount)}</td><td>{line.gst_rate}%<small className="cell-meta">{money.format(line.cgst+line.sgst+line.igst)}</small></td>
+          <td>{money.format(line.discount)}</td><td>{money.format(line.taxable_amount)}</td><td>
+            {invoice.supplier_state===invoice.supply_state ? <>
+              <small className="cell-meta">CGST {line.gst_rate/2}% · {money.format(line.cgst)}</small>
+              <small className="cell-meta">{localGstName(invoice.supplier_state)} {line.gst_rate/2}% · {money.format(line.sgst)}</small>
+            </> : <small className="cell-meta">IGST {line.gst_rate}% · {money.format(line.igst)}</small>}</td>
           <td>{money.format(line.taxable_amount+line.cgst+line.sgst+line.igst)}</td></tr>)}
       </Table>
-      <Totals taxable={invoice.taxable_amount} charges={invoice.charges} discount={invoice.discount}
+      <Totals taxable={invoice.taxable_amount} charges={invoice.charges} discount={invoice.discount} roundOff={invoice.round_off}
         cgst={invoice.cgst} sgst={invoice.sgst} igst={invoice.igst} total={invoice.total} split={invoice.supplier_state === invoice.supply_state} localTaxName={localGstName(invoice.supplier_state)} sale/>
       {words && <div><p>Amount in words</p><strong>{words}</strong></div>}
       {Boolean(invoiceMeta?.credited) && <p>Credit notes applied · {money.format(invoiceMeta!.credited!)}</p>}
@@ -515,6 +547,18 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
         setClipboardMessage('Invoice copied.')
       } catch {setClipboardMessage('Clipboard access is unavailable. Select the invoice text to copy it.')}
     }}><ClipboardCopy size={17}/> Copy invoice</button>}
+    {canCopy && <button type="button" className="secondary" onClick={() => {
+      const columns = [['item','Item'],['hsn','HSN / SAC'],['quantity','Quantity'],['rate','Unit rate'],['discount','Discount'],
+        ['taxable','Taxable amount'],['cgst','CGST'],['sgst',localGstName(invoice.supplier_state)],['igst','IGST'],['total','Total']]
+        .map(([key,label])=>({key,label}))
+      const rows = invoice.lines.map(line=>({item:line.product_name,hsn:line.hsn_sac ?? '',quantity:line.quantity,rate:line.rate,
+        discount:line.discount,taxable:line.taxable_amount,cgst:line.cgst,sgst:line.sgst,igst:line.igst,
+        total:line.taxable_amount+line.cgst+line.sgst+line.igst}))
+      void writeWorkbook(invoice.invoice_ref ?? documentNumber(section,invoice.number),columns,[
+        ...rows,{item:'Invoice total',hsn:'',quantity:0,rate:0,discount:invoice.discount,
+          taxable:invoice.taxable_amount+invoice.charges,cgst:invoice.cgst,sgst:invoice.sgst,igst:invoice.igst,total:invoice.total},
+      ],'Invoice '+(invoice.invoice_ref ?? documentNumber(section,invoice.number))).catch(err=>setError(errorMessage(err)))
+    }}>Download Excel</button>}
     {canPrint && <button type="button" className="primary" disabled={Boolean(logoId && logo?.id !== id && !logoError)}
       onClick={async () => {
         const image = invoiceText.current?.querySelector('img')

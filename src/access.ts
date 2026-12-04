@@ -43,8 +43,8 @@ export const permissionGroups = Object.entries(modules).map(([module, label]) =>
 export type Access = { email: string; role: string; owner: boolean; permissions: string[] }
 export type Role = { id: string; name: string; kind: 'owner' | 'admin' | 'preset' | 'custom'; permissions: string[] }
 export type Assignment = { role_id: string; grants: string[]; denials: string[] }
-export type Member = Assignment & { user_id: string; email: string; active: boolean }
-export type Invitation = Assignment & { id: string; email: string; expires_at: string }
+export type Member = Assignment & { display_name?: string; user_id: string; email: string; active: boolean }
+export type Invitation = Assignment & { display_name?: string; mail_sent_at?: string | null; created_by?: string; id: string; email: string; expires_at: string }
 export type Audit = { id: number; actor_email: string; action: string; target: string; occurred_at: string; details: Record<string, unknown> }
 export type Directory = { members: Member[]; roles: Role[]; invitations: Invitation[]; audit: Audit[] }
 
@@ -57,4 +57,14 @@ export async function rpc<T>(name: string, args?: Record<string, unknown>): Prom
 
 export function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Something went wrong. Please try again.'
+}
+
+export async function sendInvitationEmail(invitationId: string) {
+  const { data } = await supabase!.auth.getSession()
+  if (!data.session) throw new Error('Sign in to send the invitation.')
+  const response = await fetch('/api/send-invitation',{method:'POST',headers:{
+    Authorization:'Bearer '+data.session.access_token, 'Content-Type':'application/json', 'x-erp-unlock':portalTabToken,
+  },body:JSON.stringify({invitation_id:invitationId})})
+  const result = await response.json().catch(()=>null)
+  if (!response.ok || !result?.sent) throw new Error(result?.error ?? 'The invitation email could not be sent.')
 }

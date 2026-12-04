@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Download } from 'lucide-react'
 import { type Access, errorMessage, rpc } from './access'
-import { Table } from './controls'
+import { SearchableSelect, Table } from './controls'
 import { useWarehouses } from './fulfil-fields'
 import { money, quantities } from './trade-model'
 import { type Column, type ExportRow, writeReportPdf, writeWorkbook } from './workbook'
@@ -93,24 +93,24 @@ export function InventoryReport({ access }: { access: Access }) {
   return <>
     <div className="page-heading"><div><h1>Inventory report</h1><p>Check stock on hand and low-stock thresholds across warehouses.</p></div></div>
     <form className="panel finance-filter" onSubmit={apply}>
-      <label>Warehouse<select aria-label="Warehouse" value={draft.warehouse_key ?? ''} disabled={Boolean(warehouseError)}
+      <label>Warehouse<SearchableSelect aria-label="Warehouse" value={draft.warehouse_key ?? ''} disabled={Boolean(warehouseError)}
         onChange={event => setDraft({ ...draft, warehouse_key: event.target.value || null })}>
         <option value="">All warehouses</option>
         {locations.map(location => <option key={location.id} value={location.id}>{location.name}</option>)}
-      </select></label>
-      <label>Category<select aria-label="Category" value={draft.category_key ?? ''} onChange={event => setDraft({ ...draft, category_key: event.target.value || null })}>
+      </SearchableSelect></label>
+      <label>Category<SearchableSelect aria-label="Category" value={draft.category_key ?? ''} onChange={event => setDraft({ ...draft, category_key: event.target.value || null })}>
         <option value="">All categories</option>
         {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
-      </select></label>
-      <label>Stock status<select aria-label="Stock status" value={draft.stock_status}
+      </SearchableSelect></label>
+      <label>Stock status<SearchableSelect aria-label="Stock status" value={draft.stock_status}
         onChange={event => setDraft({ ...draft, stock_status: event.target.value as Filters['stock_status'] })}>
         <option value="all">All statuses</option>
         {Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-      </select></label>
-      <label>Sort by<select aria-label="Sort by" value={draft.sort_by} onChange={event => setDraft({ ...draft, sort_by: event.target.value as Filters['sort_by'] })}>
+      </SearchableSelect></label>
+      <label>Sort by<SearchableSelect aria-label="Sort by" value={draft.sort_by} onChange={event => setDraft({ ...draft, sort_by: event.target.value as Filters['sort_by'] })}>
         <option value="name">Product name</option><option value="status">Shortages first</option>
         {canValue && <option value="value">Highest stock value</option>}
-      </select></label>
+      </SearchableSelect></label>
       <label>Search<input value={draft.search_term} maxLength={100} placeholder="Product, SKU, or category"
         onChange={event => setDraft({ ...draft, search_term: event.target.value })}/></label>
       <button className="primary" disabled={exporting}>Apply filters</button>

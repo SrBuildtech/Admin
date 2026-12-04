@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ClipboardPlus, Search } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
-import { Modal, Table } from './controls'
+import { SearchableSelect, Modal, Table } from './controls'
 import { useWarehouses } from './fulfil-fields'
 import { SearchChoice } from './fulfilment'
 import { formatDate, money, quantities } from './trade-model'
@@ -94,13 +94,13 @@ function CountEditor({close,posted}: {close:()=>void;posted:()=>void}) {
     <div className="modal-body">
       <fieldset className="finance-fields" disabled={busy}>
         <SearchChoice label="Product" choice="products" value={product} select={record=>{if(record.id!==product?.id)clear();setProduct(record)}}/>
-        <label>Warehouse<select value={warehouse} required onChange={event=>{clear();setWarehouse(event.target.value)}}>
+        <label>Warehouse<SearchableSelect value={warehouse} required onChange={event=>{clear();setWarehouse(event.target.value)}}>
           <option value="">Select a warehouse</option>{locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}
-        </select></label>
+        </SearchableSelect></label>
         {balance&&<div className="field-grid"><div className="read-value"><span>Recorded quantity</span><strong>{quantities.format(balance.quantity)} {balance.unit}</strong></div>
           <label>Counted quantity<input type="number" required min="0" step={balance.fractional?'.001':'1'} value={count} onChange={event=>setCount(event.target.value)}/></label></div>}
         {product&&warehouse&&!balance&&!error&&<p role="status">Checking warehouse stock…</p>}
-        <label>Adjustment type<select value={kind} onChange={event=>setKind(event.target.value)}>{Object.entries(kinds).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+        <label>Adjustment type<SearchableSelect value={kind} onChange={event=>setKind(event.target.value)}>{Object.entries(kinds).map(([key,label])=><option key={key} value={key}>{label}</option>)}</SearchableSelect></label>
         <label>Reason<textarea name="reason" rows={3} maxLength={500} required/></label>
       </fieldset>
       {delta!==undefined&&<p>{delta===0?'The count matches recorded stock.':'Warehouse adjustment · '+signed(delta)+' '+balance?.unit}</p>}

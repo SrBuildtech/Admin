@@ -1,3 +1,4 @@
+import { RemovableFile, SearchableSelect } from './controls'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Building2, Save } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
@@ -58,8 +59,8 @@ export function BillingSettings({ access }: { access:Access }) {
         <fieldset className="finance-fields" disabled={!mayEdit || busy}>
           <label>Legal business name<input name="legal_name" required maxLength={150} defaultValue={supplier?.legal_name ?? 'SR Build Tech'}/></label>
           <label>Registered address<textarea name="address" maxLength={600} rows={3} required defaultValue={supplier?.address}/></label>
-          <div className="field-grid"><label>Supplier state<select name="state_code" required defaultValue={supplier?.state_code ?? ''}>
-            <option value="" disabled>Select state</option>{states.map(([code,name])=><option key={code} value={code}>{code} · {name}</option>)}</select></label>
+          <div className="field-grid"><label>Supplier state<SearchableSelect name="state_code" required defaultValue={supplier?.state_code ?? ''}>
+            <option value="" disabled>Select state</option>{states.map(([code,name])=><option key={code} value={code}>{name}</option>)}</SearchableSelect></label>
             <label>Supplier GSTIN<input name="gstin" maxLength={15} minLength={15} autoCapitalize="characters" defaultValue={supplier?.gstin} placeholder="Required to charge GST"/></label></div>
           <div className="field-grid"><label>Phone<input type="tel" name="phone" maxLength={50} defaultValue={supplier?.phone}/></label>
             <label>Email<input type="email" name="email" maxLength={254} defaultValue={supplier?.email}/></label></div>
@@ -139,8 +140,8 @@ function BusinessSettingsPanel({ mayEdit }: { mayEdit: boolean }) {
     {settings ? <form key={settings.revision} className="exchange-form" onSubmit={save}>
       <fieldset className="finance-fields" disabled={!mayEdit || busy}>
         <label>Trading name on invoices<input name="trading_name" maxLength={150} defaultValue={settings.trading_name}/></label>
-        <label>Invoice logo<input type="file" name="logo" accept="image/png,image/jpeg"/>
-          <small>PNG or JPEG up to 150 KB. {settings.has_logo ? 'A logo is set for new invoices.' : 'New invoices have no logo.'}</small></label>
+        <div><RemovableFile label="Invoice logo" name="logo" accept="image/png,image/jpeg"/>
+          <small>PNG or JPEG up to 150 KB. {settings.has_logo ? 'A logo is set for new invoices.' : 'New invoices have no logo.'}</small></div>
         {settings.has_logo && <label className="checkbox"><input type="checkbox" name="remove_logo"/> Remove logo from new invoices</label>}
         <label>Invoice prefix<input name="invoice_prefix" required maxLength={7} pattern="[A-Za-z][A-Za-z0-9]{0,5}[-]"
           defaultValue={settings.invoice_prefix ?? 'INV-'}/><small>Start with a letter and end with a hyphen, for example SRBT-.</small></label>
@@ -149,10 +150,10 @@ function BusinessSettingsPanel({ mayEdit }: { mayEdit: boolean }) {
           <small>Leave this blank to continue the current sequence. Changes apply to newly posted invoices.</small></label>
         <label>Default low-stock threshold for new products<input name="reorder_threshold" type="number"
           min={0} max={999999999} step={1} required defaultValue={settings.reorder_threshold ?? 0}/></label>
-        <label>Default warehouse for new stock transactions<select name="warehouse_id" defaultValue={settings.warehouse_id ?? ''}>
+        <label>Default warehouse for new stock transactions<SearchableSelect name="warehouse_id" defaultValue={settings.warehouse_id ?? ''}>
           <option value="">Use {settings.warehouses.find(location => location.main)?.name ?? 'Main Shop'}</option>
           {settings.warehouses.filter(location => !location.main).map(location => <option key={location.id} value={location.id}>{location.name}</option>)}
-        </select></label>
+        </SearchableSelect></label>
       </fieldset>
       {mayEdit && <div><button className="primary" disabled={busy}><Save size={17}/>{busy ? 'Saving…' : 'Save business settings'}</button></div>}
     </form> : !error && <div className="empty" role="status">Loading business settings…</div>}

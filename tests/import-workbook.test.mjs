@@ -32,7 +32,7 @@ test('existing Excel headings map by meaning and preserve source row numbers', (
 })
 
 test('duplicate mapped headings, missing required headings, and unlabelled data are rejected', () => {
-  assert.throws(()=>mapImportSheet('vendors',[['Supplier Name','Vendor Name'],['A','B']]),/both match Vendor name/)
+  assert.throws(()=>mapImportSheet('vendors',[['Supplier Name','Vendor Name'],['A','B']]),/both match Firm name/)
   assert.throws(()=>mapImportSheet('customers',[['Mobile'],['01234567']]),/Missing columns: Customer name/)
   assert.throws(()=>mapImportSheet('customers',[['Customer Name',null],['Test','unexpected']]),/row 2.*blank column/)
 })

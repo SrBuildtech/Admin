@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Plus, Search } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
 import { DeliveryProofs } from './delivery-proofs'
-import { Modal, Table } from './controls'
+import { SearchableSelect, Modal, Table } from './controls'
 import { useWarehouses, WarehouseSelect } from './fulfil-fields'
 import { formatDate, money, quantities } from './trade-model'
 
@@ -265,7 +265,7 @@ function FulfilEditor({ editor,locations,close,done,mayPostExpense }: {
         {operation==='staff.link' && !editor.question && <SearchChoice label="Existing portal account" choice="portal_members" value={selection} select={setSelection}/>}
         {operation==='attendance.save' && <>
           <div className="field-grid"><label>Work date<input name="work_date" type="date" max={dateToday()} defaultValue={dateToday()} required/></label>
-            <label>Attendance status<select name="status">{['Present','Absent','Half day','On leave'].map(item=><option key={item}>{item}</option>)}</select></label></div>
+            <label>Attendance status<SearchableSelect name="status">{['Present','Absent','Half day','On leave'].map(item=><option key={item}>{item}</option>)}</SearchableSelect></label></div>
           <label>Notes<textarea name="notes" maxLength={500} rows={3}/></label>
         </>}
         {operation==='leave.create' && <>
@@ -273,16 +273,16 @@ function FulfilEditor({ editor,locations,close,done,mayPostExpense }: {
           <label>Reason<textarea name="reason" maxLength={500} rows={3} required/></label>
         </>}
         {operation==='payroll.create' && <>
-          <div className="field-grid"><label>Entry type<select name="kind" value={payrollKind} onChange={event => setPayrollKind(event.target.value)}><option>Salary</option><option>Advance</option></select></label>
+          <div className="field-grid"><label>Entry type<SearchableSelect name="kind" value={payrollKind} onChange={event => setPayrollKind(event.target.value)}><option>Salary</option><option>Advance</option></SearchableSelect></label>
             <label>Amount (₹)<input name="amount" type="number" required min=".01" step=".01"/></label></div>
           <label>Booking date<input name="booked_on" type="date" required defaultValue={dateToday()} max={dateToday()}/></label>
           <label>Payment reference<input name="reference" maxLength={150} required/></label>
           {mayPostExpense && payrollKind==='Salary' && <label>Post a payroll expense with this payment
-            <select name="expense_method" defaultValue="">
+            <SearchableSelect name="expense_method" defaultValue="">
               <option value="">Record in staff history only</option><option value="cash">Cash</option>
               <option value="upi">UPI</option><option value="bank_transfer">Bank transfer</option>
               <option value="credit_card">Credit card</option><option value="debit_card">Debit card</option>
-            </select>
+            </SearchableSelect>
           </label>}
         </>}
         {operation==='warehouse.create' && <><label>Warehouse name<input required name="name" maxLength={100}/></label><label>Address<textarea name="address" maxLength={600} rows={3}/></label></>}
@@ -306,8 +306,8 @@ function FulfilEditor({ editor,locations,close,done,mayPostExpense }: {
           <label>Driver phone<input name="driver_phone" type="tel" maxLength={50} defaultValue={row?.driver_phone}/></label>
         </>}
         {operation==='delivery.update' && <>
-          <label>New status<select name="status" value={status} onChange={event=>setStatus(event.target.value)}>
-            {(received?['Partially delivered','Delivered']:[status]).map(item=><option key={item}>{item}</option>)}</select></label>
+          <label>New status<SearchableSelect name="status" value={status} onChange={event=>setStatus(event.target.value)}>
+            {(received?['Partially delivered','Delivered']:[status]).map(item=><option key={item}>{item}</option>)}</SearchableSelect></label>
           {received && <><label>Cumulative delivered quantity<input key={status} name="delivered" type="number" min={row?.fractional?'.001':'1'}
             step={row?.fractional?'.001':'1'} max={row?.quantity} defaultValue={status==='Delivered'?row?.quantity:undefined} required/></label>
             <label>Proof of delivery reference<textarea name="proof" maxLength={600} rows={3} placeholder="e.g. Signed receipt number" required/></label></>}

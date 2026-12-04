@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, Bell, Boxes, ChartColumnIncreasing, FileText, Wallet } from 'lucide-react'
+import { writeWorkbook } from './workbook'
 import { rpc, errorMessage } from './access'
 import { money, quantities } from './trade-model'
 
@@ -20,9 +21,10 @@ type Metrics = { sales_total?:number; invoices?:number; operating_result?:number
   sales_trend?:{period:string;total:number;invoices:number}[] }
 const indianDate = () => new Intl.DateTimeFormat('en-CA',{ timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit' }).format(new Date())
 
-export function Dashboard({ navigate, openActions }: {
+export function Dashboard({ navigate, openActions, canExport }: {
   navigate: (destination: AlertDestination, kind: Alert['kind']) => void
   openActions?: () => void
+  canExport: boolean
 }) {
   const today=indianDate()
   const [from,setFrom]=useState(today.slice(0,8)+'01')
@@ -46,12 +48,20 @@ export function Dashboard({ navigate, openActions }: {
     { label:'Invoiced sales including GST', value:data.sales_total,icon:ChartColumnIncreasing,currency:true },
     { label:'Posted invoices',value:data.invoices,icon:FileText,currency:false },
     { label:'Products',value:data.products,icon:Boxes,currency:false },
-    { label:'Operating result',value:data.operating_result,icon:Wallet,currency:true },
+    { label:'Net profit (operations)',value:data.operating_result,icon:Wallet,currency:true },
   ] : []
   const trend=data?.sales_trend ?? []
   const max=Math.max(1,...trend.map(item=>item.total))
   return <>
-    <div className="page-heading"><div><h1>Dashboard</h1><p>Sales trends and current items that need attention.</p></div></div>
+    <div className="page-heading"><div><h1>Dashboard</h1><p>Sales trends and current items that need attention.</p></div>
+      {canExport && data && <button className="secondary" onClick={() => {
+        const columns = [{key:'metric',label:'Metric'},{key:'value',label:'Value'},{key:'period',label:'Period (IST)'}]
+        const interval = range.from+' to '+range.to
+        const rows = [...cards.filter(card=>card.value!==undefined).map(card=>({metric:card.label,value:card.value!,period:interval})),
+          ...pending.map(item=>({metric:alerts[item.kind][0],value:item.count,period:interval})),
+          ...trend.map(item=>({metric:'Daily invoiced sales',value:item.total,period:item.period}))]
+        void writeWorkbook('sr-build-tech-dashboard',columns,rows,'Dashboard '+interval).catch(err=>setError(errorMessage(err)))
+      }}>Download Excel</button>}</div>
     <form className="panel finance-filter" onSubmit={event=>{event.preventDefault();setError('');setData(undefined);setRange({from,to})}}>
       <label>From<input type="date" required value={from} max={to} onChange={event=>setFrom(event.target.value)}/></label>
       <label>Through<input type="date" required value={to} min={from} onChange={event=>setTo(event.target.value)}/></label>

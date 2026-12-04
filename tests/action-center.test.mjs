@@ -280,3 +280,58 @@ test('bulk imports write mapped product tax codes, warehouse stock, and contacts
     assert.equal((await directory(dataset,contact.name)).rows[0].phone,contact.phone)
   }
 })
+
+test('named invitations expire after three days and preserve assigned duties', async () => {
+  await as(owner)
+  const roles=(await rpc('erp_access_directory',[])).roles
+  const role=roles.find(item=>item.name==='Salesperson')
+  const payload={email:'outsider@gmail.com',display_name:'Sample employee',role_id:role.id,denials:['customers.create']}
+  const invite=await rpc('erp_change_access',['invitation.create', JSON.stringify(payload)])
+  const message=await rpc('erp_invitation_email',[invite.id,false])
+  assert.equal(message.name,payload.display_name)
+  assert.equal(message.role,role.name)
+  assert.equal(message.permissions.includes('customers.create'),false)
+  assert.ok(Math.abs(Date.parse(message.expires_at)-Date.now()-3*86400000)<15000)
+  await db.exec('reset role')
+  await db.query("update erp_access.invitations set expires_at=now()-interval '1 second' where id=$1",[invite.id])
+  await as(owner)
+  assert.equal((await rpc('erp_access_directory',[])).invitations.some(row=>row.id===invite.id),false)
+  await as(outsider)
+  await assert.rejects(rpc('erp_accept_invitation',[invite.token]),/expired/)
+  assert.equal(await rpc('erp_session',[]),null)
+})
+
+test('invoice GST selection and rounding reconcile the payment, credit note, and sales register',async()=>{
+  await as(owner)
+  const productId=(await change('product.create',{sku:'ROUND-1',name:'Rounding sample',unit:'Piece',sale_rate:'10.03',gst_rate:'5'})).id
+  await change('stock.opening',{id:productId,quantity:'3',rate:'6'})
+  const draft={party_id:customer,supplier_state:'27',supply_state:'27',gst_mode:'split',round_total:true,
+    lines:[{product_id:productId,quantity:'2',expected_gst_rate:'5',applied_gst_rate:'18'}]}
+  await assert.rejects(change('invoice.post',{...draft,gst_mode:'igst'}),/GST type must match/)
+  const invoice=(await change('invoice.post',draft)).id
+  const saved=await rpc('erp_trade_detail',['sales',invoice])
+  assert.deepEqual([saved.lines[0].gst_rate,saved.cgst,saved.sgst,saved.round_off,saved.total],[18,1.81,1.81,0.32,24])
+  await finance('finance.post',{kind:'customer_payment',document_id:invoice,booked_on:today,amount:'24',method:'cash'})
+  const returns={invoice_id:invoice,reason:'Return rounding regression',lines:[{invoice_line_id:saved.lines[0].id,quantity:'2'}]}
+  const preview=await rpc('erp_returns_preview',[JSON.stringify(returns)])
+  assert.deepEqual([preview.cgst,preview.sgst,preview.round_off,preview.total,preview.refund],[1.81,1.81,0.32,24,24])
+  const posted=await rpc('erp_returns_post',[JSON.stringify({...returns,refund_method:'cash',refund_reference:'test refund'}),
+    randomUUID(),JSON.stringify(preview)])
+  assert.equal((await rpc('erp_returns_read',['',0,posted.id]))[0].round_off,0.32)
+  assert.equal((await rpc('erp_billing_invoice_meta',[invoice])).balance,0)
+  const report=await rpc('erp_sales_register',[today,today,'invoice',saved.invoice_ref])
+  assert.equal(report.rows[0].round_off,0.32)
+})
+
+test('vendors keep contact details and product associations in directory and Excel export', async () => {
+  await as(owner)
+  const record = {name:'Vendor import sample',contact_person:'Sample contact',phone:'0123456789',
+    email:'SAMPLE@example.test',address:'Fixture address',supplied_skus:'ROUND-1'}
+  const item=(await change('vendor.create',record)).id
+  const stored=(await rpc('erp_trade_directory',['vendors',0,record.name])).rows[0]
+  assert.deepEqual([stored.contact_person,stored.email,stored.supplied_skus],[record.contact_person,'sample@example.test','ROUND-1'])
+  assert.equal((await rpc('erp_exchange_export',['vendors',record.name]))[0].supplied_skus,'ROUND-1')
+  await assert.rejects(change('vendor.edit',{...record,id:item,supplied_skus:'DOES-NOT-EXIST'}),/Unknown vendor SKU/)
+  assert.equal((await rpc('erp_trade_directory',['vendors',0,record.name])).rows[0].supplied_skus,'ROUND-1')
+  assert.ok((await rpc('erp_export_identity',[])).exported_by.includes('owner@gmail.com'))
+})

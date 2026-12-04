@@ -1,3 +1,4 @@
+import { SearchableSelect } from './controls'
 import { useEffect, useState } from 'react'
 import { errorMessage, rpc } from './access'
 
@@ -18,9 +19,9 @@ export function useWarehouses(enabled: boolean, revision = 0) {
 }
 
 export function WarehouseSelect({ locations, name, label }: { locations: Location[]; name: string; label: string }) {
-  return <label>{label}<select name={name} required defaultValue=""><option value="" disabled>Select a warehouse</option>
+  return <label>{label}<SearchableSelect name={name} required defaultValue=""><option value="" disabled>Select a warehouse</option>
     {locations.map(location => <option key={location.id} value={location.id}>{location.name}</option>)}
-  </select></label>
+  </SearchableSelect></label>
 }
 
 export function WarehouseField({ label, value, select }: { label: string; value: string; select: (value: string) => void }) {
@@ -33,8 +34,8 @@ export function WarehouseField({ label, value, select }: { label: string; value:
   }, [])
   const preferred = locations.find(location => location.id === defaultId) ?? locations.find(location => location.main)
   if (locations.length<2) return null
-  return <label>{label}<select value={value} onChange={event => select(event.target.value)}>
+  return <label>{label}<SearchableSelect value={value} onChange={event => select(event.target.value)}>
     <option value="">{preferred?.name ?? 'Main Shop'} (default)</option>
     {locations.filter(location => location.id !== preferred?.id).map(location => <option key={location.id} value={location.id}>{location.name}</option>)}
-  </select></label>
+  </SearchableSelect></label>
 }

@@ -186,6 +186,10 @@ function App() {
     {profile && <PinSettings email={access.email} enabled={pin.enabled} onUpdate={updatePin} close={() => setProfile(false)}/>}
   </>
 
+  if (status === 'loading') return <main className="portal-loading" role="status">
+    <span aria-hidden="true" className="loading-ring"/><p>Loading your workspace…</p>
+  </main>
+
   const invited = Boolean(sessionStorage.getItem(inviteKey))
   const callbackError = new URLSearchParams(window.location.search).get('error_description')
   return <div className="entry">
@@ -196,7 +200,7 @@ function App() {
     </aside>
     <main className="entry-main">
       <div className="mobile-brand"><Brand/></div>
-      <section className="entry-card" aria-busy={status === 'loading'}>
+      <section className="entry-card" >
         <span className="feature-icon"><LockKeyhole size={24}/></span>
         {signedIn && pin.locked && status === 'ready' ? <>
           {error && <div className="notice error" role="alert">{error}</div>}
@@ -209,10 +213,10 @@ function App() {
           }}/>
         </> : <>
         <h1>{signedIn ? 'Portal access' : invited ? 'Accept your invitation' : 'Sign in to your workspace'}</h1>
-        <p>{status === 'loading' ? 'Checking your session…' : signedIn ? 'An active membership is required to open the portal.' : invited ? 'Continue with the Google account that received the invitation.' : 'Continue with your approved Google account.'}</p>
+        <p>{signedIn ? 'An active membership is required to open the portal.' : invited ? 'Continue with the Google account that received the invitation.' : 'Continue with your approved Google account.'}</p>
         {(error || callbackError) && <div className="notice error" role="alert">{error || callbackError}</div>}
         {!supabase && <div className="notice">Connect this installation to Supabase to enable sign-in.</div>}
-        {status !== 'loading' && supabase && (signedIn ? <div className="entry-actions">
+        {supabase && (signedIn ? <div className="entry-actions">
           {status === 'error' && <button className="primary" onClick={() => { setStatus('loading'); setAttempt(attempt + 1) }}>Retry</button>}
           <button className="secondary" disabled={working} onClick={signOut}><LogOut size={17}/> Sign out</button>
         </div> : <button className="primary google" onClick={signIn} disabled={working}><span aria-hidden="true">G</span>{working ? 'Opening Google…' : 'Continue with Google'}</button>)}

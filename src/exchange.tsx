@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Download, FileSpreadsheet, Upload } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
-import { Table } from './controls'
+import { SearchableSelect, Table } from './controls'
 import { type Column, type ExportRow, writeCsv, writeWorkbook } from './workbook'
 
 import { canImport, fieldLabel as label, importFieldLabel, importKeys, imports, mapImportSheet, type ImportBatch, type ImportKey } from './import-workbook'
@@ -10,7 +10,7 @@ const exports = {
   categories:['inventory','Categories','name'],
   inventory:['inventory','Inventory','sku name category hsn_sac unit fractional stock low_stock sale_rate gst_rate max_discount average_cost'],
   customers:['customers','Customers','name phone address gstin'],
-  vendors:['vendors','Vendors','name phone address gstin'],
+  vendors:['vendors','Vendors','name contact_person phone email address gstin supplied_skus'],
   staff:['hr','Staff','code name designation phone alternate_phone email address emergency_contact joined_on active'],
   sales:['sales','Invoices','number party total created_at'],
   quotations:['sales','Quotations','number customer_name status valid_through subtotal gst total'],
@@ -23,9 +23,16 @@ const exports = {
   delivery:['delivery','Deliveries','number invoice customer product_name quantity delivered unit status scheduled_on address vehicle driver driver_phone transport loading proof'],
   warehouse:['inventory','Warehouses','name address main products'],
   reports:['reports','Financial report','metric amount'],
+  followups:['customers','Customer follow-ups','customer stage due_on completed source expected_value assignee notes'],
+  customer_returns:['sales','Customer credit notes','number invoice_ref party reason taxable cgst sgst igst round_off total refund refund_method created_at'],
+  stock_adjustments:['inventory','Stock adjustments','sku product_name warehouse unit before_quantity counted_quantity delta reason_kind reason created_at'],
+  transfers:['inventory','Stock transfers','name origin destination quantity unit created_at'],
+  receivables:['payments','Customer receivables','number party total paid due'],
+  payables:['payments','Vendor payables','number party total paid due'],
+  cash_accounts:['payments','Cash and bank accounts','name kind opening_date opening_balance closed_through balance'],
 } as const
 type ExportKey = keyof typeof exports
-const datedDatasets: ExportKey[] = ['sales','purchases','quotations','payments','expenses','delivery','reorders','reports','purchase_history','supplier_returns']
+const datedDatasets: ExportKey[] = ['sales','purchases','quotations','payments','expenses','delivery','reorders','reports','purchase_history','supplier_returns','followups','customer_returns','stock_adjustments','transfers']
 const cutoverHints: Partial<Record<ImportKey,string>> = {
   purchase_history:'One row per vendor invoice and SKU. GST and freight are line amounts. This records purchase history without receiving stock.',
   opening_receivables:'Enter the unpaid amount per legacy invoice on the cutover date. Use the exact customer name.',
@@ -114,11 +121,11 @@ function ImportForm({available,access,initialDataset,viewRecords}: {
       <div className="panel-head"><h2>Import Excel workbook</h2></div>
       <div className="exchange-form">
         <div className="field-grid">
-          <label>Data set<select value={dataset} disabled={busy} onChange={event=>{setSelected(event.target.value as ImportKey);setMode('new');clearReview()}}>
-            {available.map(key=><option key={key} value={key}>{imports[key].label}</option>)}</select></label>
-          <label>Existing records<select value={mode} disabled={busy} onChange={event=>{setMode(event.target.value);clearReview()}}>
+          <label>Data set<SearchableSelect value={dataset} disabled={busy} onChange={event=>{setSelected(event.target.value as ImportKey);setMode('new');clearReview()}}>
+            {available.map(key=><option key={key} value={key}>{imports[key].label}</option>)}</SearchableSelect></label>
+          <label>Existing records<SearchableSelect value={mode} disabled={busy} onChange={event=>{setMode(event.target.value);clearReview()}}>
             <option value="new">Create new records only</option><option value="skip">Skip duplicates</option>
-            {update && <option value="update">Add and update existing records</option>}</select></label>
+            {update && <option value="update">Add and update existing records</option>}</SearchableSelect></label>
         </div>
         {dataset==='inventory' && canImport(access,'opening_stock') && <p className="hint">
           To load products and stock together, include opening quantity and unit cost. Enter a warehouse name or use the default warehouse. Categories must already exist.
@@ -136,6 +143,7 @@ function ImportForm({available,access,initialDataset,viewRecords}: {
           }}/>
         </div>
         <p className="hint">Required columns: {required.map(key=>importFieldLabel(dataset,key)).join(', ')}. Use row 1 for headings. Up to 200 rows per import.</p>
+        {uploaded && !preview?.saved && <button type="button" className="secondary" disabled={busy} onClick={clearReview}>Remove workbook</button>}
         <details><summary>Template columns</summary>
           <p className="hint">{fields.map(key=>importFieldLabel(dataset,key)).join(' · ')}</p>
           <p className="hint">Keep SKU, phone numbers, tax IDs and reference numbers as text to preserve leading zeros.</p>
@@ -180,8 +188,8 @@ function ExportForm({available,access}: {available: ExportKey[];access: Access})
     try {
       let keys = exports[dataset][2].split(' ')
       if (!access.permissions.includes('inventory.view_purchase_prices')) keys=keys.filter(key=>key!=='average_cost')
-      if (['purchases','purchase_history','supplier_returns'].includes(dataset) && !access.permissions.includes('purchases.view_purchase_prices')) keys=keys.filter(key=>!['total','taxable','rate','gst','freight_loading','refund','refund_method','refund_reference','refund_reversal_method','refund_reversal_reference'].includes(key))
-      if (dataset==='supplier_returns' && !access.permissions.some(p=>p==='payments.view' || p==='payments.manage_payments'))
+      if (['purchases','purchase_history','supplier_returns','followups','customer_returns','stock_adjustments','transfers'].includes(dataset) && !access.permissions.includes('purchases.view_purchase_prices')) keys=keys.filter(key=>!['total','taxable','rate','gst','freight_loading','refund','refund_method','refund_reference','refund_reversal_method','refund_reversal_reference'].includes(key))
+      if (['supplier_returns','customer_returns'].includes(dataset) && !access.permissions.some(p=>p==='payments.view' || p==='payments.manage_payments'))
         keys=keys.filter(key=>!['refund','refund_method','refund_reference','refund_reversal_method','refund_reversal_reference'].includes(key))
       let rows=await rpc<ExportRow[]>('erp_exchange_export',{dataset,search_term:query,from_date:dated && from || null,to_date:dated && to || null})
       if(dataset==='reports')rows=rows.map(row=>({...row,metric:label(String(row.metric))}))
@@ -196,8 +204,8 @@ function ExportForm({available,access}: {available: ExportKey[];access: Access})
   return <section className="panel exchange-panel">
     <div className="panel-head"><h2>Export data</h2></div>
     <div className="exchange-form">
-      <div className="field-grid"><label>Data set<select value={dataset} disabled={busy} onChange={event=>{setSelected(event.target.value as ExportKey);setQuery('');setFrom('');setTo('')}}>
-        {available.map(key=><option key={key} value={key}>{exports[key][1]}</option>)}</select></label>
+      <div className="field-grid"><label>Data set<SearchableSelect value={dataset} disabled={busy} onChange={event=>{setSelected(event.target.value as ExportKey);setQuery('');setFrom('');setTo('')}}>
+        {available.map(key=><option key={key} value={key}>{exports[key][1]}</option>)}</SearchableSelect></label>
         <label>Search filter<input value={query} maxLength={100} onChange={event=>setQuery(event.target.value)} placeholder="Leave blank for all records"/></label></div>
       {dated && <div className="field-grid"><label>From date<input type="date" max={to || undefined} value={from} onChange={event=>setFrom(event.target.value)}/></label>
         <label>Through date<input type="date" min={from || undefined} value={to} onChange={event=>setTo(event.target.value)}/></label></div>}

@@ -6,7 +6,7 @@ export const imports = {
   inventory: { module:'inventory', label:'Products', fields:'sku name category hsn_sac unit fractional low_stock sale_rate gst_rate max_discount opening_quantity opening_cost warehouse',
     required:'sku name unit sale_rate gst_rate', optional:{ fractional:'false',max_discount:'0' } },
   customers: { module:'customers', label:'Customers', fields:'name phone address gstin', required:'name', optional:{} },
-  vendors: { module:'vendors', label:'Vendors', fields:'name phone address gstin', required:'name', optional:{} },
+  vendors: { module:'vendors', label:'Vendors', fields:'name contact_person phone email address gstin supplied_skus', required:'name', optional:{} },
   opening_stock: { module:'inventory', label:'Opening stock', fields:'sku quantity rate warehouse', required:'sku quantity rate', optional:{} },
   purchase_history: { module:'purchases', label:'Historical purchase lines', fields:'vendor reference invoice_date sku quantity rate gst freight_loading',
     required:'vendor reference invoice_date sku quantity rate', optional:{ gst:'0',freight_loading:'0' } },
@@ -38,7 +38,7 @@ const specialHeadings: Record<string,string> = {
 export const fieldLabel = (key: string) => specialHeadings[key] ?? key.replaceAll('_',' ').replace(/^./,char=>char.toUpperCase())
 export function importFieldLabel(dataset: ImportKey, key: string) {
   if (key==='name') return ({
-    inventory:'Product name', categories:'Category name', customers:'Customer name', vendors:'Vendor name', staff:'Employee name',
+    inventory:'Product name', categories:'Category name', customers:'Customer name', vendors:'Firm name', staff:'Employee name',
   } as Partial<Record<ImportKey,string>>)[dataset] ?? fieldLabel(key)
   if (key==='rate' && dataset==='opening_stock') return 'Opening unit cost'
   if (key==='quantity' && dataset==='opening_stock') return 'Opening quantity'
@@ -66,7 +66,7 @@ const commonAliases: Record<string,string[]> = {
 const datasetAliases: Partial<Record<ImportKey,Record<string,string[]>>> = {
   inventory:{ name:['item name','material name'], opening_quantity:['stock','on hand'] },
   customers:{ name:['business name','company name','contact name'] },
-  vendors:{ name:['supplier name','business name','company name','contact name'] },
+  vendors:{ name:['vendor name','supplier name','business name','company name'], contact_person:['contact name'], supplied_skus:['skus','vendor skus'] },
   staff:{ name:['staff name','full name'] },
   opening_stock:{ quantity:commonAliases.opening_quantity, rate:commonAliases.opening_cost },
 }

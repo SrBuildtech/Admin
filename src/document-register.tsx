@@ -6,7 +6,7 @@ import { money } from './trade-model'
 import { type Column, type ExportRow, writeReportPdf, writeWorkbook } from './workbook'
 
 type Filters = { from_date: string; to_date: string; document_kind: string; search_term: string }
-type AmountKey = 'net_sales' | 'net_purchases' | 'cgst' | 'sgst' | 'igst' | 'gst' | 'goods' | 'freight' | 'loading' | 'total'
+type AmountKey = 'net_sales' | 'net_purchases' | 'cgst' | 'sgst' | 'igst' | 'gst' | 'goods' | 'round_off' | 'freight' | 'loading' | 'total'
 type Amounts = Partial<Record<AmountKey, number>> & { total: number }
 type Document = Amounts & { id: string; reference: string; posted_on: string; kind: string;
   customer?: string; vendor?: string; supplier_reference?: string }
@@ -28,7 +28,7 @@ const registers: Record<RegisterSettings['name'], RegisterSettings> = {
     name: 'sales', title: 'Sales register', party: 'customer', partyLabel: 'Customer',
     description: 'Review posted invoices, credit notes, reversals, and recorded GST.',
     kinds: { all: 'All documents', invoice: 'Invoice', credit: 'Credit note', reversal: 'Credit note reversal' },
-    amounts: [['net_sales', 'Before GST'], ['cgst', 'CGST'], ['sgst', 'SGST'], ['igst', 'IGST'], ['total', 'Including GST']],
+    amounts: [['net_sales', 'Before GST'], ['cgst', 'CGST'], ['sgst', 'SGST'], ['igst', 'IGST'], ['round_off','Round-off'], ['total', 'Including GST']],
     beforeTax: 'net_sales',
   },
   purchase: {

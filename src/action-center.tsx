@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowUpRight, Bell, RefreshCw } from 'lucide-react'
 import { type Access, errorMessage, rpc } from './access'
-import { Table } from './controls'
+import { SearchableSelect, Table } from './controls'
 import { money, quantities } from './trade-model'
 
 const queues = {
@@ -109,11 +109,11 @@ export function ActionCenter({ access, open }: {
       <button className="secondary" onClick={refresh}><RefreshCw size={16}/> Refresh</button>
     </div>
     <form className="panel finance-filter" onSubmit={apply}>
-      <label>Queue<select aria-label="Queue" value={draft.queue_kind}
+      <label>Queue<SearchableSelect aria-label="Queue" value={draft.queue_kind}
         onChange={e => setDraft({ ...draft, queue_kind: e.target.value as Query['queue_kind'] })}>
         <option value="all">All queues</option>
         {available.map(kind => <option key={kind} value={kind}>{queues[kind].label}</option>)}
-      </select></label>
+      </SearchableSelect></label>
       <label>Search<input maxLength={100} placeholder="Name, reference, or status" value={draft.search_term}
         onChange={e => setDraft({ ...draft, search_term: e.target.value })}/></label>
       <button className="primary">Apply filters</button>

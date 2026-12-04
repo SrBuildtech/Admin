@@ -271,3 +271,22 @@ textarea { width: 100%; font: inherit; resize: vertical; color: #23372c; padding
 .calendar-trend-bars .trend-track::before { position: absolute; content: ''; inset: 0 auto 0 50%; width: 1px; background: #93a89e; }
 .calendar-trend-bars .trend-track span { position: absolute; }
 .calendar-trend-bars .trend-track .negative { background: #a64c2c; }
+
+/* Scrollable areas stay operable by touch, wheel, and keyboard. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+.workspace, .content { min-width: 0; }
+.portal-loading { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .9rem; }
+.loading-ring { width: 32px; height: 32px; border: 3px solid var(--line); border-top-color: var(--green);
+  border-radius: 50%; animation: portal-spin .9s linear infinite; }
+@keyframes portal-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .loading-ring { animation: none; } }
+.select-search { display: grid; gap: .35rem; min-width: 0; }
+.select-search input { order: -1; }
+.file-picker { display: grid; gap: .4rem; min-width: 0; }
+.file-picker button { justify-self: start; }
+@media (max-width: 490px) {
+  .topbar { gap: .2rem; padding-inline: .6rem; }
+  .account { gap: .2rem; }
+  .account-details { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

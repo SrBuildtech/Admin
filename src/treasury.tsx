@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeftRight, Landmark, Plus, Search } from 'lucide-react'
 import { type Access, rpc, errorMessage } from './access'
-import { Modal, Table } from './controls'
+import { SearchableSelect, Modal, Table } from './controls'
 import { money } from './trade-model'
 
 type AccountChoice = { id:string;name:string;kind:'cash'|'bank';opening_date:string }
@@ -166,21 +166,21 @@ function TreasuryEditor({editor,accounts,close,posted}: {editor:Editor;accounts:
     <div className="modal-body">
       {editor.type==='account' && <>
         <label>Account name<input name="name" required maxLength={100}/></label>
-        <label>Account type<select name="kind"><option value="cash">Cash</option><option value="bank">Bank</option></select></label>
+        <label>Account type<SearchableSelect name="kind"><option value="cash">Cash</option><option value="bank">Bank</option></SearchableSelect></label>
         <div className="field-grid"><label>Opening date<input name="opening_date" type="date" required defaultValue={dateToday} max={dateToday}/></label>
           <label>Opening balance (₹)<input name="amount" type="number" step=".01" defaultValue="0" required/></label></div>
         <p className="hint">Use the balance immediately before the opening date’s movements.</p></>}
       {editor.type==='assign' && <>
         <p>{editor.movement.label} · {money.format(editor.movement.amount)} · {editor.movement.booked_on}</p>
-        <label>Account<select name="account_id" aria-label="Account" required defaultValue={editor.account?.id ?? ''}><option value="">Select an account</option>
+        <label>Account<SearchableSelect name="account_id" aria-label="Account" required defaultValue={editor.account?.id ?? ''}><option value="">Select an account</option>
           {assignChoices.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}
-          {editor.account && <option value="unassign">Remove assignment</option>}</select></label>
+          {editor.account && <option value="unassign">Remove assignment</option>}</SearchableSelect></label>
         {!assignChoices.length && <p className="hint">Add a matching {editor.movement.method==='cash'?'cash':'bank'} account first.</p>}
         {editor.movement.source_kind==='finance' && <p className="hint">Any reversal of this payment follows the same account.</p>}</>}
       {editor.type==='transfer' && <>
         {!reverse ? <><div className="field-grid">
-          <label>From account<select name="from_account" required defaultValue=""><option value="">Select account</option>{allAccountOptions}</select></label>
-          <label>To account<select name="to_account" required defaultValue=""><option value="">Select account</option>{allAccountOptions}</select></label></div>
+          <label>From account<SearchableSelect name="from_account" required defaultValue=""><option value="">Select account</option>{allAccountOptions}</SearchableSelect></label>
+          <label>To account<SearchableSelect name="to_account" required defaultValue=""><option value="">Select account</option>{allAccountOptions}</SearchableSelect></label></div>
           <label>Amount (₹)<input name="amount" required type="number" min=".01" step=".01"/></label>
           <p className="hint">Use bank and cash accounts for completed deposits or withdrawals.</p></> :
           <p>{money.format(Math.abs(editor.movement?.amount ?? 0))} · {editor.movement?.reference}. This records the opposite transfer in both accounts.</p>}

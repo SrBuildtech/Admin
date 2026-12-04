@@ -25,9 +25,19 @@ The portal supports Google authentication, access management, inventory, purchas
 
 Create a role in **Roles**, or choose a built-in role from **Members → Add member**. Choose the Gmail or Google Workspace address and set optional individual overrides. An explicit deny takes precedence over the role and any grant. Choose the built-in **Admin** role and grant the desired actions to create an additional administrator.
 
-After creating the invitation, open its Gmail draft and send it from Gmail, or copy the link. Share production invitations from the production domain. An invitation expires after seven days and can be redeemed once by the matching verified Google account. Revoke an old link before issuing a replacement. A suspended membership loses server-side access immediately. Re-enable the existing membership to restore it.
+The portal sends the invitation email with the role, duties, invitation link, and instructions for setting up a PIN. If delivery fails, retry or copy the invitation link. Share production invitations from the production domain. An invitation expires after three days and can be redeemed once by the matching verified Google account. Revoke an old link before issuing a replacement. A suspended membership loses server-side access immediately. Re-enable the existing membership to restore it.
 
 The three administration permissions control user management, role management, and management of administrators. Delegated admins can grant only permissions they hold. The Super Admin can edit custom roles already assigned to members or pending invitations. The audit view requires its own permission and shows up to 100 recent access events.
+
+### Automatic invitation email
+
+Set `RESEND_API_KEY` and `INVITATION_FROM` in the Vercel production environment using a sender from a verified Resend domain. The existing Supabase URL and publishable key are used to check permission before sending. `PORTAL_URL` is optional and defaults to the production portal. Deploy the invitation migration first. Expired invitations disappear from the pending directory and cannot be redeemed. The database keeps their history for audit.
+
+### Workspace adjustments
+
+Refresh in the header reloads the current module. A browser refresh restores the last permitted module in that tab. State dropdowns show names alphabetically. Dropdowns with over 12 choices have a search field. Excel exports include a separate **Export details** sheet with the firm, GSTIN, signed-in account, date and time in IST, and data description. Import templates keep their headings in row 1.
+
+Choose the invoice GST type based on the supplier state and place of supply. In-state invoices use CGST plus SGST or UTGST. Interstate invoices use IGST. Enter the combined line and charge rates for split GST. Whole-rupee rounding is optional and posts the difference separately from GST. Vendor records can include a contact person, email, and a list of existing SKUs.
 
 ## Browser PIN lock
 

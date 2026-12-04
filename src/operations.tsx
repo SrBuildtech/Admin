@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Plus, Printer, Search } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
-import { Modal, Table } from './controls'
+import { SearchableSelect, Modal, Table } from './controls'
 import { DocumentEditor } from './trade'
 import { type ExportRow, writeReportPdf, writeWorkbook } from './workbook'
 import { WarehouseField } from './fulfil-fields'
@@ -25,7 +25,7 @@ const headings = {
   reorders: ['Reorders', 'Review low stock, approve requests, and track purchasing through receipt.'],
   rates: ['Vendor rate comparison', 'Compare quoted rates with the last received cost for each product.'],
 }
-const stages = ['New lead','Contacted','Interested','Quotation sent','Follow-up pending','Converted','Not interested']
+const stages = ['Not contacted','New lead','Contacted','Interested','Quotation sent','Follow-up pending','Converted','Not interested']
 const quoteNumber = (number: number) => 'QT-' + String(number).padStart(5,'0')
 const amount = (value?: number | null) => value == null ? '—' : money.format(value)
 
@@ -263,7 +263,7 @@ function OperationsEditor({ editor,comparisonProduct,assign,busy,submit,close }:
           {assign && <Picker label="Assign to employee" choice="employees" selected={employee} select={setEmployee}/>}
           {!followup && !employee && <p className="hint">Assigned to you by default.</p>}
           <div className="field-grid"><label>Follow-up date<input type="date" name="due_on" required defaultValue={followup?.due_on}/></label>
-            <label>Stage<select name="stage" defaultValue={followup?.stage ?? stages[0]}>{stages.map(stage => <option key={stage}>{stage}</option>)}</select></label></div>
+            <label>Stage<SearchableSelect name="stage" defaultValue={followup?.stage ?? stages[0]}>{stages.map(stage => <option key={stage}>{stage}</option>)}</SearchableSelect></label></div>
           <div className="field-grid"><label>Lead source<input name="source" maxLength={100} defaultValue={followup?.source}/></label>
             <label>Expected value (₹)<input name="expected_value" type="number" min="0" step=".01" required defaultValue={followup?.expected_value ?? '0'}/></label></div>
           <label>Contact notes<textarea name="notes" required maxLength={2000} rows={4} defaultValue={followup?.notes}/></label>

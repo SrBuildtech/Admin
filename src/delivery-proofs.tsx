@@ -1,3 +1,4 @@
+import { RemovableFile } from './controls'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Download, Paperclip } from 'lucide-react'
 import { errorMessage, rpc } from './access'
@@ -71,8 +72,8 @@ export function DeliveryProofs({ delivery, editable }: { delivery: string; edita
       onClick={() => download(proof)}><Download size={15}/> {proof.filename}</button></li>)}</ul>
       : <p>{proofs ? 'No proof files attached.' : error ? '' : 'Loading proof files…'}</p>}
     {editable && <form className="finance-fields" onSubmit={upload}>
-      <label>JPEG, PNG, or PDF (up to 2 MB)<input name="proof" type="file" accept="image/jpeg,image/png,application/pdf"
-        required disabled={busy}/></label>
+      <RemovableFile label="JPEG, PNG, or PDF (up to 2 MB)" name="proof" accept="image/jpeg,image/png,application/pdf"
+        required disabled={busy}/>
       <div><button className="secondary" disabled={busy}><Paperclip size={15}/> Attach proof</button></div>
     </form>}
     {error && <div className="notice error" role="alert">{error}</div>}

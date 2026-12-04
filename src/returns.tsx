@@ -2,14 +2,14 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Plus, Printer, Search } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
 import { type Supplier } from './billing'
-import { Modal, Table } from './controls'
+import { SearchableSelect, Modal, Table } from './controls'
 import { useWarehouses } from './fulfil-fields'
 import { documentNumber, formatDate, localGstName, money, quantities, stateName, type Contact, type DocumentRow } from './trade-model'
 
 type SourceLine = { id:string; product_name:string; unit:string; fractional:boolean; remaining:number; open_delivery:boolean }
 type Source = { id:string; number:number; invoice_ref?:string; party:string; lines:SourceLine[] }
 type ReturnLine = { invoice_line_id?:string; purchase_line_id?:string; gst?:number; item:string; unit:string; quantity:number; hsn_sac?:string; restock:boolean; taxable:number; cgst:number; sgst:number; igst:number }
-type Preview = { gst?:number; lines:ReturnLine[]; taxable:number; cgst:number; sgst:number; igst:number; total:number; refund:number; warehouse?:string }
+type Preview = { gst?:number; round_off?:number; lines:ReturnLine[]; taxable:number; cgst:number; sgst:number; igst:number; total:number; refund:number; warehouse?:string }
 type Note = Omit<Preview,'refund'> & {
   id:string; number:number; invoice_number:number; invoice_ref?:string; invoice_date:string; purchase_number?:number; purchase_date?:string; supplier_reference?:string; vendor?:Contact; created_at:string; party:string; reason:string;
   supplier?:Supplier | null; customer:Contact; supplier_state:string; supply_state:string;
@@ -172,8 +172,8 @@ function ReturnEditor({initialDocument,canRestock,canRefund,close,posted,supplie
                 onChange={event=>{const value=event.target.value;setQuantity(prev=>({...prev,[line.id]:value}));if(!Number(value))setRestock(prev=>({...prev,[line.id]:false}))}}/></td>
               {!supplier && <td>{canRestock?<label className="checkbox"><input type="checkbox" disabled={!Number(quantity[line.id])} checked={restock[line.id] ?? false}
                 onChange={event=>setRestock(prev=>({...prev,[line.id]:event.target.checked}))}/> Restock</label>:'No restock'}</td>}</tr>)}</Table>
-          {needsWarehouse && <label>{supplier?'Return from warehouse':'Return to warehouse'}<select value={warehouse} required onChange={event=>setWarehouse(event.target.value)}>
-            <option value="">Select a warehouse</option>{locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}</select>
+          {needsWarehouse && <label>{supplier?'Return from warehouse':'Return to warehouse'}<SearchableSelect value={warehouse} required onChange={event=>setWarehouse(event.target.value)}>
+            <option value="">Select a warehouse</option>{locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}</SearchableSelect>
             {locationError && <span role="alert">{locationError}</span>}</label>}
           {supplier && <label>Supplier credit reference<input required maxLength={150} value={supplierReference} onChange={event=>setSupplierReference(event.target.value)}/></label>}
           <label>Reason<textarea required maxLength={500} rows={3} value={reason} onChange={event=>setReason(event.target.value)}/></label>
@@ -187,8 +187,8 @@ function ReturnEditor({initialDocument,canRestock,canRefund,close,posted,supplie
         <CreditTotals {...review} supplier={supplier} split={review.igst===0}/>
         {review.refund>0 && (canRefund?<fieldset className="finance-fields">
           <p>{supplier?'Record the supplier refund received of':'Record the completed refund of'} <strong>{money.format(review.refund)}</strong>.</p>
-          <div className="field-grid"><label>Refund method<select name="refund_method" required defaultValue=""><option value="">Select method</option>
-            {Object.entries(methods).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+          <div className="field-grid"><label>Refund method<SearchableSelect name="refund_method" required defaultValue=""><option value="">Select method</option>
+            {Object.entries(methods).map(([key,label])=><option key={key} value={key}>{label}</option>)}</SearchableSelect></label>
             <label>Refund reference<input name="refund_reference" required maxLength={150}/></label></div>
         </fieldset>:<div className="notice error" role="alert">This credit requires a refund. A user with Manage payments permission must post it.</div>)}
       </>}
@@ -212,14 +212,15 @@ function CreditLines({lines,supplier=false,prices=true}: {lines:ReturnLine[];sup
       </tr>
     })}</Table>
 }
-function CreditTotals({taxable,cgst,sgst,igst,total,split,state,refund,supplier=false,gst}: {
-  taxable:number;cgst:number;sgst:number;igst:number;total:number;split:boolean;state?:string;refund?:number;supplier?:boolean;gst?:number
+function CreditTotals({taxable,cgst,sgst,igst,total,split,state,refund,supplier=false,gst,round_off}: {
+  taxable:number;cgst:number;sgst:number;igst:number;total:number;split:boolean;state?:string;refund?:number;supplier?:boolean;gst?:number;round_off?:number
 }) {
   return <dl className="totals">
     <div><dt>Taxable credit</dt><dd>{money.format(taxable)}</dd></div>
     {!supplier && (split?<><div><dt>CGST</dt><dd>{money.format(cgst)}</dd></div><div><dt>{state?localGstName(state):'SGST / UTGST'}</dt><dd>{money.format(sgst)}</dd></div></>:
       <div><dt>IGST</dt><dd>{money.format(igst)}</dd></div>)}
     <div className="gst-total"><dt>GST</dt><dd>{money.format(supplier?gst ?? 0:cgst+sgst+igst)}</dd></div>
+    {Boolean(round_off) && <div><dt>Round-off</dt><dd>{money.format(round_off!)}</dd></div>}
     <div className="grand-total"><dt>Total credit</dt><dd>{money.format(total)}</dd></div>
     {Boolean(refund) && <div><dt>Refund</dt><dd>{money.format(refund!)}</dd></div>}
   </dl>
@@ -303,8 +304,8 @@ function ReversalEditor({note,supplier,needsGoods,close,posted}: {
         {supplier?'The goods have been recovered into '+(note.warehouse ?? 'the original warehouse')+'.':'Remove the returned goods from '+(note.warehouse ?? 'the original warehouse')+'.'}</label>}
       {Boolean(note.refund) && <fieldset className="finance-fields">
         <p>{supplier?'Record the refund amount paid back to the supplier.':'Record the refund amount recovered from the customer.'} <strong>{money.format(note.refund!)}</strong></p>
-        <div className="field-grid"><label>Reversal payment method<select name="method" required defaultValue=""><option value="">Select method</option>
-          {Object.entries(methods).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+        <div className="field-grid"><label>Reversal payment method<SearchableSelect name="method" required defaultValue=""><option value="">Select method</option>
+          {Object.entries(methods).map(([key,label])=><option key={key} value={key}>{label}</option>)}</SearchableSelect></label>
           <label>Reversal payment reference<input name="reference" required maxLength={150}/></label></div>
       </fieldset>}
       {error && <div className="notice error" role="alert">{error}</div>}

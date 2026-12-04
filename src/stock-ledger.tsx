@@ -1,7 +1,7 @@
 import { useEffect,useState,type FormEvent } from 'react'
 import { Download } from 'lucide-react'
 import { type Access,errorMessage,rpc } from './access'
-import { Table } from './controls'
+import { SearchableSelect, Table } from './controls'
 import { useWarehouses } from './fulfil-fields'
 import { SearchChoice } from './fulfilment'
 import { quantities } from './trade-model'
@@ -77,9 +77,9 @@ export function StockLedger({access}: {access:Access}){
       <form className="exchange-form" onSubmit={view}>
         <div className="field-grid">
           <SearchChoice label="Product" lookup="erp_stock_ledger_products" value={product} select={setProduct}/>
-          <label>Warehouse<select aria-label="Warehouse filter" value={warehouse} disabled={Boolean(locationsError)} onChange={event=>setWarehouse(event.target.value)}>
+          <label>Warehouse<SearchableSelect aria-label="Warehouse filter" value={warehouse} disabled={Boolean(locationsError)} onChange={event=>setWarehouse(event.target.value)}>
             <option value="">All warehouses</option>{locations.map(location=><option value={location.id} key={location.id}>{location.name}</option>)}
-          </select></label>
+          </SearchableSelect></label>
         </div>
         <div className="field-grid">
           <label>From date<input type="date" required value={from} max={to} onChange={event=>setFrom(event.target.value)}/></label>

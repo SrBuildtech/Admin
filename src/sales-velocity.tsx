@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Download } from 'lucide-react'
 import { type Access, errorMessage, rpc } from './access'
-import { Table } from './controls'
+import { SearchableSelect, Table } from './controls'
 import { useWarehouses } from './fulfil-fields'
 import { quantities } from './trade-model'
 import { type Column, type ExportRow, writeReportPdf, writeWorkbook } from './workbook'
@@ -98,18 +98,18 @@ export function SalesVelocity({ access }: { access: Access }) {
         onChange={event => setDraft({ ...draft, from_date: event.target.value })}/></label>
       <label>Through<input type="date" required min={draft.from_date} max={today} value={draft.to_date}
         onChange={event => setDraft({ ...draft, to_date: event.target.value })}/></label>
-      <label>Warehouse<select aria-label="Warehouse" value={draft.warehouse_key ?? ''} disabled={Boolean(warehouseError)}
+      <label>Warehouse<SearchableSelect aria-label="Warehouse" value={draft.warehouse_key ?? ''} disabled={Boolean(warehouseError)}
         onChange={event => setDraft({ ...draft, warehouse_key: event.target.value || null })}>
         <option value="">All warehouses</option>
         {locations.map(location => <option key={location.id} value={location.id}>{location.name}</option>)}
-      </select></label>
+      </SearchableSelect></label>
       <label>Fast-moving from (selling days)<input type="number" min={1} max={366} step={1} required value={draft.fast_days || ''}
         onChange={event => setDraft({ ...draft, fast_days: Number(event.target.value) })}/></label>
-      <label>Sales frequency<select aria-label="Sales frequency" value={draft.movement_band}
+      <label>Sales frequency<SearchableSelect aria-label="Sales frequency" value={draft.movement_band}
         onChange={event => setDraft({ ...draft, movement_band: event.target.value as Filters['movement_band'] })}>
         <option value="all">All products</option>
         {Object.entries(bands).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-      </select></label>
+      </SearchableSelect></label>
       <label>Search<input value={draft.search_term} maxLength={100} placeholder="Product, SKU, or category"
         onChange={event => setDraft({ ...draft, search_term: event.target.value })}/></label>
       <button className="primary" disabled={exporting}>Apply filters</button>
