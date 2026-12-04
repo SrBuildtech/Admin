@@ -266,7 +266,7 @@ export function Workspace({ access, signOut, lock, openProfile, busy, accountErr
 
   return <div className={collapsed ? 'shell collapsed' : 'shell'}>
     {mobileOpen && <button className="scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)}/>}
-    <aside className={'sidebar' + (mobileOpen ? ' open' : '')}>
+    <aside id="workspace-navigation" className={'sidebar' + (mobileOpen ? ' open' : '')}>
       <Brand/>
       {overviewTabs.length > 0 && <nav aria-label="Overview and data">
         <div className="nav-heading">Workspace</div>
@@ -301,8 +301,8 @@ export function Workspace({ access, signOut, lock, openProfile, busy, accountErr
     </aside>
     <div className="workspace">
       <header className="topbar">
-        <button className="icon-button desktop-toggle" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(!collapsed)}><Menu size={19}/></button>
-        <button className="icon-button mobile-toggle" aria-label="Open navigation" onClick={() => setMobileOpen(!mobileOpen)}><Menu size={19}/></button>
+        <button className="icon-button desktop-toggle" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-controls="workspace-navigation" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}><Menu size={19}/></button>
+        <button className="icon-button mobile-toggle" aria-label="Open navigation" aria-controls="workspace-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}><Menu size={19}/></button>
         <span className="breadcrumb">{finance || tab==='treasury' || tab==='statements' || tab==='profitability' || tab==='aging' || tab==='sales_register' || tab==='purchase_register' || tab==='customer_sales' || tab==='vendor_purchasing' || tab==='product_purchases' || tab==='sales_trends' || tab==='purchase_trends' || tab==='product_sales' ? 'Finance' : fulfil || tab==='stock_ledger' || tab==='inventory_report' || tab==='sales_velocity' ? 'Staff & logistics' : trade || operations ? 'Operations' : tab && tab!=='action_center' ? 'Access management' : 'Workspace'}</span>
         <div className="account">{tab && <button className="icon-button" title={'Refresh '+titles[tab]} aria-label={'Refresh '+titles[tab]}
           disabled={busy || saving || Boolean(editor || confirmation || invite)} onClick={() => {

@@ -73,7 +73,7 @@ export function Dashboard({ navigate, openActions, canExport }: {
       <div className="stats dashboard-stats">{cards.filter(card=>card.value!==undefined).map(({ label,value,icon:Icon,currency })=>
         <div className="stat" key={label}><div><p>{label}</p><strong>{currency?money.format(value!):quantities.format(value!)}</strong></div>
           <span className="feature-icon"><Icon size={20}/></span></div>)}</div>
-      <div className={'dashboard-columns'+(data.sales_trend?'':' single')}>
+      <div className="dashboard-columns">
         {data.sales_trend && <section className="panel"><div className="panel-head"><h2>Sales trend</h2></div>
           {trend.length ? <ul className="trend-list">{trend.map(item=><li key={item.period}>
             <time dateTime={item.period}>{new Date(item.period+'T00:00:00Z').toLocaleDateString('en-IN',{day:'numeric',month:'short',timeZone:'UTC'})}</time>
