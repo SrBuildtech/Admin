@@ -76,8 +76,8 @@ p { margin: 0; color: var(--muted); line-height: 1.55; }
 .notice.error { color: var(--attention-ink); background: var(--attention-soft); border-color: var(--attention); }
 label { display: grid; gap: .35rem; font-size: var(--body-size); font-weight: 600; }
 input:not([type=checkbox]), select { width: 100%; min-width: 0; min-height: 42px; padding: .55rem .75rem; color: var(--ink); border: 1px solid var(--input-line); border-radius: .55rem; background: var(--paper); }
-.entry { display: grid; grid-template-columns: minmax(310px, .85fr) 1.15fr; min-height: 100dvh; background: var(--canvas); }
-.entry-brand { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: space-between; gap: 3rem; min-height: 540px; padding: clamp(1.6rem, 5vw, 4.4rem); overflow: hidden; background: var(--gradient); }
+.entry { display: grid; grid-template-columns: minmax(310px, .85fr) 1.15fr; min-height: 100dvh; background: var(--gradient); }
+.entry-brand { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: space-between; gap: 3rem; min-height: 540px; padding: clamp(1.6rem, 5vw, 4.4rem); overflow: hidden; }
 .entry-brand .brand, .entry-brand .brand small { color: var(--ink); }
 .entry-brand .brand-icon { background: var(--paper); }
 .building-grid { position: absolute; top: 31%; left: 27%; z-index: -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 76%; max-width: 500px; aspect-ratio: 1; transform: rotate(-22deg) skewX(11deg); opacity: .8; }
@@ -184,7 +184,7 @@ pre { max-width: 330px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .scrim { display: block; position: fixed; inset: 0; z-index: 2; background: var(--overlay); border: 0; }
   .mobile-toggle { display: inline-flex; }
   .desktop-toggle { display: none; }
-  .entry { display: block; background: var(--gradient); }
+  .entry { display: block; }
   .entry-brand { display: none; }
   .entry-main { min-height: 100dvh; align-content: center; gap: 1.4rem; padding: 1.25rem; }
   .entry-card { padding: clamp(1rem, 5vw, 1.6rem); background: var(--paper); border: 1px solid var(--line); border-radius: .85rem; box-shadow: 0 3px 14px var(--shadow); }
