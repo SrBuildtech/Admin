@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Plus, ReceiptText, Search } from 'lucide-react'
 import { DateRangePicker } from './date-range-picker'
 import { type Access, errorMessage, rpc } from './access'
 import { SearchableSelect, Modal, Table } from './controls'
 import { writeWorkbook } from './workbook'
 import { money } from './trade-model'
+
+const MetricBars = lazy(()=>import('./report-charts').then(module=>({default:module.MetricBars})))
 
 export type FinanceTab = 'payments' | 'expenses' | 'reports'
 type Section = 'receivables' | 'payables' | 'payments' | 'expenses'
@@ -210,6 +212,10 @@ function FinanceReport({canExport}:{canExport:boolean}) {
     ['Net sales before GST',report.revenue], ['Sales GST',report.gst],
     ...(report.cogs === undefined ? [] : [['Cost of goods sold',report.cogs], ['Gross profit',report.gross_profit!], ...(report.supplier_return_variance===undefined?[]:[['Supplier return variance',report.supplier_return_variance]]), ...(report.stock_adjustment_value===undefined?[]:[['Stock adjustment value',report.stock_adjustment_value]]), ['Net profit (operations)',report.operating_result!]] as [string,number][]),
   ] as [string,number][] : []
+  const profitMetrics = report && report.gross_profit!==undefined && report.operating_result!==undefined ? [
+    {label:'Net sales before GST',value:report.revenue}, {label:'Gross profit',value:report.gross_profit},
+    {label:'Net profit (operations)',value:report.operating_result},
+  ] : []
   return <>
     <div className="page-heading"><div><h1>Financial reports</h1><p>Review sales, costs, and payment activity by date.</p></div>
       {canExport && report && <button className="secondary" onClick={()=>{
@@ -225,6 +231,10 @@ function FinanceReport({canExport}:{canExport:boolean}) {
     {!report && !error && <div className="panel empty" role="status">Loading report…</div>}
     {report && <>
       <div className="stats finance-stats">{results.map(([title,value]) => <div className="stat" key={title}><div><p>{title}</p><strong>{money.format(value)}</strong></div><span className="feature-icon"><ReceiptText size={19}/></span></div>)}</div>
+      {profitMetrics.some(item=>item.value!==0) && <section className="panel">
+        <div className="panel-head"><h2>Sales and profit</h2></div>
+        <Suspense fallback={null}><MetricBars title="Sales and profit chart" series="Amount" rows={profitMetrics}/></Suspense>
+      </section>}
       <section className="panel">
         <div className="panel-head"><h2>Payment activity</h2><span className="hint">Indian Standard Time</span></div>
         <Table headers={['Activity', 'Amount']} empty={false}>

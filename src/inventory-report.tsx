@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Download } from 'lucide-react'
 import { type Access, errorMessage, rpc } from './access'
+import { StockDonut } from './report-charts'
 import { SearchableSelect, Table } from './controls'
 import { useWarehouses } from './fulfil-fields'
 import { money, quantities } from './trade-model'
@@ -125,6 +126,10 @@ export function InventoryReport({ access }: { access: Access }) {
         ].map(([label, value]) => <div className="stat" key={label}><div><p>{label}</p><strong>{value}</strong></div></div>)}
         {report.value !== null && <div className="stat"><div><p>Stock value</p><strong>{money.format(report.value)}</strong></div></div>}
       </div>
+      {report.count > 0 && <section className="panel">
+        <div className="panel-head"><h2>Stock status by product</h2></div>
+        <StockDonut total={report.count} low={report.low_count} out={report.out_count}/>
+      </section>}
       <section className="panel">
         <div className="panel-head">
           <div><h2>{report.warehouse}</h2><p>Stock status uses the product’s threshold for the selected warehouse scope.</p></div>

@@ -4,6 +4,7 @@ import { errorMessage } from './access'
 import { SearchableSelect, Table } from './controls'
 import { compareLookup, lookupFields, lookupStatuses, lookupText, type LookupGrid, type LookupMode, type LookupStatus, type LookupValue } from './workbook-lookup'
 import { writeWorkbook } from './workbook'
+import { MetricBars } from './report-charts'
 
 type Workbook = { name: string; id?: string; sheets: { sheet: string; data: LookupGrid }[] }
 type Selection = { sheet: number; key?: number; value?: number }
@@ -141,8 +142,9 @@ function LookupResults({result,formula,labels,canExport}: {result: Result; formu
   const [error,setError] = useState('')
   const rows = result.rows.filter(row=>(!status || row.status===status) && row.key.includes(filter.trim().toLowerCase()))
   const pageCount = Math.max(1,Math.ceil(rows.length/pageSize))
-  const changes = rows.filter(row=>row.delta!==null && row.delta!==0).sort((a,b)=>Math.abs(b.delta!)-Math.abs(a.delta!)).slice(0,8)
-  const range = Math.max(0,...changes.map(row=>Math.abs(row.delta!)))
+  const numericMatches = rows.flatMap(row=>typeof row.a==='number' && typeof row.b==='number' && row.delta!==null
+    ? [{label:row.label,value:row.a,comparison:row.b,change:Math.abs(row.delta)}] : [])
+  const comparisonRows = numericMatches.sort((a,b)=>b.change-a.change).slice(0,8)
 
   async function download() {
     setDownloading(true);setError('')
@@ -167,12 +169,11 @@ function LookupResults({result,formula,labels,canExport}: {result: Result; formu
           <span>{lookupStatuses[key]}</span><span className="trend-track" aria-hidden="true"><span style={{width:result.rows.length?100*result.counts[key]/result.rows.length+'%':'0'}}/></span>
           <strong>{result.counts[key]}</strong></button></li>)}
       </ul>
-      {changes.length>0 && <div><h2>Largest numeric changes</h2><p className="hint">Difference is B minus A.</p>
-        <ul className="lookup-chart lookup-deltas" aria-label="Largest numeric differences">{changes.map(row=><li key={row.key}>
-          <span>{row.label}</span><span className="trend-track" aria-hidden="true">
-            <span className={row.delta!<0?'negative':undefined} style={{width:Math.abs(row.delta!/range)*50+'%',left:Math.min(50,50+row.delta!/range*50)+'%'}}/></span>
-          <strong>{numbers.format(row.delta!)}</strong>
-        </li>)}</ul></div>}
+      {comparisonRows.length>0 && <div className="lookup-metric-chart"><h2>Workbook values side by side</h2>
+        {numericMatches.length>8 && <p className="hint">Showing the 8 matches with the largest differences.</p>}
+        <MetricBars title="Numeric comparison by record code" rows={comparisonRows} series={'A · '+labels[0]}
+          comparison={'B · '+labels[1]} unit="count" formatValue={numbers.format}/>
+      </div>}
       <label>Find a record<input type="search" value={filter} onChange={event=>{setFilter(event.target.value);setPage(0)}}/></label>
       {error && <p className="notice error" role="alert">{error}</p>}
     </div>

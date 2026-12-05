@@ -4,6 +4,7 @@ import { DateRangePicker } from './date-range-picker'
 import { writeWorkbook } from './workbook'
 import { rpc, errorMessage } from './access'
 import { money, quantities } from './trade-model'
+import { PeriodChart, StockDonut } from './report-charts'
 
 const alerts = {
   sold_out:['Sold-out products','inventory'],
@@ -21,6 +22,23 @@ export type AlertDestination = typeof alerts[keyof typeof alerts][1]
 type Metrics = { sales_total?:number; invoices?:number; operating_result?:number; products?:number; alerts:Alert[];
   sales_trend?:{period:string;total:number;invoices:number}[] }
 const indianDate = () => new Intl.DateTimeFormat('en-CA',{ timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit' }).format(new Date())
+const dayLabel = new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',timeZone:'UTC'})
+const monthLabel = new Intl.DateTimeFormat('en-IN',{month:'short',year:'numeric',timeZone:'UTC'})
+
+function trendPoints(trend: NonNullable<Metrics['sales_trend']>, from: string, to: string, measure: 'total' | 'invoices') {
+  const start = new Date(from+'T00:00:00Z')
+  const end = new Date(to+'T00:00:00Z')
+  const monthly = end.getTime()-start.getTime()>45*86400000
+  if (monthly) start.setUTCDate(1)
+  const values = new Map(trend.map(row=>[row.period,row[measure]]))
+  const points = []
+  for (const date = start; date<=end;) {
+    points.push({label:(monthly?monthLabel:dayLabel).format(date),value:values.get(date.toISOString().slice(0,10)) ?? 0})
+    if (monthly) date.setUTCMonth(date.getUTCMonth()+1)
+    else date.setUTCDate(date.getUTCDate()+1)
+  }
+  return points
+}
 
 export function Dashboard({ navigate, openActions, canExport }: {
   navigate: (destination: AlertDestination, kind: Alert['kind']) => void
@@ -29,6 +47,7 @@ export function Dashboard({ navigate, openActions, canExport }: {
 }) {
   const today=indianDate()
   const [range,setRange]=useState({from:today.slice(0,8)+'01',to:today})
+  const [measure,setMeasure]=useState<'total' | 'invoices'>('total')
   const [data,setData]=useState<Metrics>()
   const [error,setError]=useState('')
   useEffect(()=>{
@@ -50,7 +69,9 @@ export function Dashboard({ navigate, openActions, canExport }: {
     { label:'Net profit (operations)',value:data.operating_result,icon:Wallet,currency:true },
   ] : []
   const trend=data?.sales_trend ?? []
-  const max=Math.max(1,...trend.map(item=>item.total))
+  const low=data?.alerts.find(item=>item.kind==='low_stock')?.count ?? 0
+  const out=data?.alerts.find(item=>item.kind==='sold_out')?.count ?? 0
+  const showStock=Boolean(data?.products)
   return <>
     <div className="page-heading"><div><h1>Dashboard</h1><p>Sales trends and current items that need attention.</p></div>
       {canExport && data && <button className="secondary" onClick={() => {
@@ -71,13 +92,16 @@ export function Dashboard({ navigate, openActions, canExport }: {
         <div className="stat" key={label}><div><p>{label}</p><strong>{currency?money.format(value!):quantities.format(value!)}</strong></div>
           <span className="feature-icon"><Icon size={20}/></span></div>)}</div>
       <div className="dashboard-columns">
-        {data.sales_trend && <section className="panel"><div className="panel-head"><h2>Sales trend</h2></div>
-          {trend.length ? <ul className="trend-list">{trend.map(item=><li key={item.period}>
-            <time dateTime={item.period}>{new Date(item.period+'T00:00:00Z').toLocaleDateString('en-IN',{day:'numeric',month:'short',timeZone:'UTC'})}</time>
-            <div className="trend-track" aria-hidden="true"><span style={{width:100*item.total/max+'%'}}/></div>
-            <strong>{money.format(item.total)}</strong></li>)}</ul> : <div className="empty">No sales in this date range.</div>}
+        {data.sales_trend && <section className="panel"><div className="panel-head"><h2>Sales trend</h2>
+          {trend.length>0 && <div className="row-actions" role="group" aria-label="Sales chart measure">
+            <button className="quiet" type="button" aria-pressed={measure==='total'} onClick={()=>setMeasure('total')}>Sales</button>
+            <button className="quiet" type="button" aria-pressed={measure==='invoices'} onClick={()=>setMeasure('invoices')}>Invoices</button>
+          </div>}</div>
+          {trend.length ? <PeriodChart rows={trendPoints(trend,range.from,range.to,measure)} title={measure==='total'?'Invoiced sales trend':'Posted invoice trend'}
+            series={measure==='total'?'Sales including GST':'Posted invoices'} unit={measure==='total'?'money':'count'}/> :
+            <div className="empty">No sales in this date range.</div>}
         </section>}
-        <section className="panel">
+        <div className="dashboard-side"><section className="panel">
           <div className="panel-head"><h2><Bell size={18}/> Needs attention</h2>
             {openActions && <button className="secondary" onClick={openActions}>Review all</button>}
           </div>
@@ -86,6 +110,9 @@ export function Dashboard({ navigate, openActions, canExport }: {
               <span className="badge amber">{item.count}</span><ArrowUpRight size={16} aria-hidden="true"/></button></li>)}</ul> :
             <div className="empty">{data.alerts.length?'You’re up to date.':'No alerts are available for your role.'}</div>}
         </section>
+        {showStock && <section className="panel"><div className="panel-head"><h2>Current stock status</h2></div>
+          <StockDonut total={data.products!} low={low} out={out}/>
+        </section>}</div>
       </div>
     </>}
   </>

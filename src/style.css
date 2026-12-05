@@ -32,6 +32,9 @@
   --success-soft: color-mix(in srgb, var(--success) 22%, transparent);
   --attention-soft: color-mix(in srgb, var(--attention) 16%, transparent);
   --attention-ink: color-mix(in srgb, var(--attention) 33%, var(--ink));
+  --chart-primary: #6455a5;
+  --chart-secondary: #2e7647;
+  --chart-warning: #b95636;
   --heading-size: 48px;
   --heading-weight: 600;
   --subheading-size: 18px;
@@ -145,7 +148,7 @@ input:not([type=checkbox]), select { width: 100%; min-width: 0; min-height: 42px
   @container workspace (min-width: 960px) {
     .content { --layout-columns: 12; --layout-margin: 32px; --report-span: 3; --filter-span: 3; }
     .dashboard-columns > .panel:first-child:not(:only-child) { grid-column: span 7; }
-    .dashboard-columns > .panel + .panel { grid-column: span 5; }
+    .dashboard-columns > .panel + .dashboard-side { grid-column: span 5; }
   }
 }
 .page-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.6rem; }
@@ -320,14 +323,25 @@ textarea { width: 100%; font: inherit; resize: vertical; background: transparent
   display: grid; grid-template-columns: repeat(var(--layout-columns), minmax(0, 1fr));
   gap: var(--layout-gutter); align-items: start;
 }
-.dashboard-columns > .panel { grid-column: 1 / -1; min-width: 0; margin: 0; }
+.dashboard-columns > *, .dashboard-side > .panel { grid-column: 1 / -1; min-width: 0; margin: 0; }
+.dashboard-side { display: grid; gap: var(--layout-gutter); }
 .dashboard-columns h2 { display: flex; gap: .5rem; align-items: center; }
-.dashboard-alerts, .trend-list { list-style: none; margin: 0; padding: 0; }
+.dashboard-alerts { list-style: none; margin: 0; padding: 0; }
 .dashboard-alerts button { border: 0; border-top: 1px solid var(--line); padding: .8rem 1.1rem; color: var(--ink); background: transparent; width: 100%; text-align: left; display: grid; grid-template-columns: 1fr auto auto; gap: .55rem; align-items: center; }
 .dashboard-alerts button:hover { background: var(--soft); }
-.trend-list { display: grid; gap: .7rem; padding: .45rem 1.1rem 1.1rem; max-height: 360px; overflow-y: auto; }
-.trend-list li { display: grid; grid-template-columns: 3.5rem minmax(2rem,1fr) max-content; gap: .65rem; align-items: center; font-size: .9rem; }
-.trend-list time { color: var(--muted); }
+.dashboard-columns [aria-pressed=true] { background: var(--soft); }
+.metric-chart { min-width: 0; padding: 0 .65rem .8rem; }
+.metric-chart-period { height: clamp(190px, 26vw, 270px); }
+.metric-chart-key { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: .5rem 0 0; padding: 0; list-style: none; font-size: .85rem; }
+.metric-chart-key li { display: flex; align-items: center; gap: .4rem; min-width: 0; overflow-wrap: anywhere; }
+.metric-chart-key li > span { width: .7rem; height: .7rem; flex: none; border-radius: .2rem; }
+.stock-donut { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .75rem 1.15rem; }
+.stock-donut .metric-chart-key { display: grid; }
+.stock-donut-plot { position: relative; width: 10.5rem; height: 10.5rem; }
+.stock-donut-total { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+.stock-donut-total strong { font-size: 1.65rem; }
+.stock-donut-total small { color: var(--muted); }
+.lookup-metric-chart .metric-chart { padding-inline: 0; }
 .trend-track { border-radius: 999px; background: var(--soft); height: 12px; overflow: hidden; }
 .trend-track span { display: block; border-radius: inherit; background: color-mix(in srgb, var(--success) 70%, transparent); height: 100%; }
 .import-values { white-space: normal; margin-top: .5rem; min-width: 15rem; max-width: 24rem; }
@@ -347,11 +361,6 @@ textarea { width: 100%; font: inherit; resize: vertical; background: transparent
 .statement-stats .stat strong { font-size: clamp(1.1rem,3vw,1.65rem); overflow-wrap: anywhere; }
 .aging-buckets { padding: 0 1.1rem; }
 
-.calendar-trend-bars li { grid-template-columns: max-content minmax(1.5rem,1fr) max-content; }
-.calendar-trend-bars .trend-track { position: relative; }
-.calendar-trend-bars .trend-track::before { position: absolute; content: ''; inset: 0 auto 0 50%; width: 1px; background: var(--muted); }
-.calendar-trend-bars .trend-track span { position: absolute; }
-.calendar-trend-bars .trend-track .negative { background: color-mix(in srgb, var(--attention) 70%, transparent); }
 
 /* Scrollable areas stay operable by touch, wheel, and keyboard. */
 * { scrollbar-width: none; }
@@ -377,16 +386,10 @@ textarea { width: 100%; font: inherit; resize: vertical; background: transparent
 .lookup-file span, .lookup-code { min-width: 0; overflow-wrap: anywhere; }
 .lookup-file svg { flex: none; }
 .lookup-chart { display: grid; gap: .35rem; margin: 0; padding: 0; list-style: none; }
-.lookup-chart button, .lookup-deltas li { display: grid; grid-template-columns: minmax(6.75rem, 1fr) minmax(3rem, 3fr) minmax(2rem, auto); align-items: center; gap: .65rem; }
+.lookup-chart button { display: grid; grid-template-columns: minmax(6.75rem, 1fr) minmax(3rem, 3fr) minmax(2rem, auto); align-items: center; gap: .65rem; }
 .lookup-chart button { width: 100%; min-height: 40px; padding: .4rem .55rem; color: var(--ink); text-align: left; background: transparent; border: 1px solid transparent; border-radius: .55rem; }
 .lookup-chart button:hover, .lookup-chart button[aria-pressed='true'] { background: var(--soft); border-color: var(--line); }
 .lookup-chart strong { text-align: right; font-variant-numeric: tabular-nums; }
-.lookup-deltas { margin-top: .6rem; }
-.lookup-deltas li > span:first-child { overflow-wrap: anywhere; }
-.lookup-deltas .trend-track { position: relative; }
-.lookup-deltas .trend-track::before { position: absolute; content: ''; inset: 0 auto 0 50%; width: 1px; background: var(--muted); }
-.lookup-deltas .trend-track span { position: absolute; }
-.lookup-deltas .trend-track .negative { background: var(--attention); }
 
 .date-range-field { display: grid; align-content: start; gap: .35rem; min-width: 0; }
 .date-range-label { font-weight: 600; }

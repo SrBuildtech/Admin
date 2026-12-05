@@ -4,6 +4,7 @@ import { DateRangePicker } from './date-range-picker'
 import { type Access, errorMessage, rpc } from './access'
 import { Table } from './controls'
 import { money } from './trade-model'
+import { PeriodChart } from './report-charts'
 import { type Column, type ExportRow, writeReportPdf, writeWorkbook } from './workbook'
 
 const groups = { day: 'Daily', week: 'Weekly', month: 'Monthly', year: 'Yearly' } as const
@@ -27,6 +28,7 @@ const dateFormat = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
 })
 const chartDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+const chartTick = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 
 export function CalendarTrends({ access, kind }: { access: Access; kind: TrendsKind }) {
   const { name, title, documents, documentLabel, credits, creditLabel, amount, netLabel, description } = trendReports[kind]
@@ -117,7 +119,14 @@ export function CalendarTrends({ access, kind }: { access: Access; kind: TrendsK
           [netLabel + ' including GST', money.format(report.totals.total)],
         ].map(([label, value]) => <div className="stat" key={label}><div><p>{label}</p><strong>{value}</strong></div></div>)}
       </div>
-      <TrendChart rows={report.rows} amount={amount} title={netLabel + ' before GST on this page'}/>
+      {report.rows.some(row=>row[amount] || row.total) && <section className="panel">
+        <div className="panel-head"><h2>{netLabel} by period on this page</h2></div>
+        <PeriodChart title={netLabel+' by period'} series={netLabel+' before GST'} comparison={netLabel+' including GST'}
+          rows={[...report.rows].reverse().map(row=>{
+            const date = new Date(row.first_day+'T00:00:00Z')
+            return { label:chartDate.format(date),tick:chartTick.format(date),value:row[amount] ?? 0,comparison:row.total }
+          })}/>
+      </section>}
       <section className="panel">
         <div className="panel-head">
           <div><h2>{groups[filters.group_period]} {name}</h2><p>{filters.from_date} through {filters.to_date} (IST)</p></div>
@@ -146,25 +155,4 @@ export function CalendarTrends({ access, kind }: { access: Access; kind: TrendsK
       </section>
     </>}
   </>
-}
-
-function TrendChart({ rows, amount, title }: { rows: Period[]; amount: TrendSettings['amount']; title: string }) {
-  const max = Math.max(0, ...rows.map(row => Math.abs(row[amount] ?? 0)))
-  if (max === 0) return null
-  return <section className="panel">
-    <div className="panel-head"><h2>{title}</h2></div>
-    <ul className="trend-list calendar-trend-bars">
-      {[...rows].reverse().map(row => {
-        const value = (row[amount] ?? 0) / max * 50
-        return <li key={row.first_day}>
-          <time dateTime={row.first_day}>{chartDate.format(new Date(row.first_day + 'T00:00:00Z'))}</time>
-          <div className="trend-track" aria-hidden="true">
-            <span className={value < 0 ? 'negative' : undefined}
-              style={{ left: Math.min(50, 50 + value) + '%', width: Math.abs(value) + '%' }}/>
-          </div>
-          <strong>{money.format(row[amount] ?? 0)}</strong>
-        </li>
-      })}
-    </ul>
-  </section>
 }
