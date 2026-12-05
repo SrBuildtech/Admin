@@ -190,6 +190,7 @@ th { background: transparent; color: var(--muted); font-size: .79rem; }
 .badge { color: var(--ink); background: var(--soft); border-radius: 999px; padding: .2rem .57rem; font-size: .8rem; font-weight: 700; }
 .badge.green { color: var(--ink); background: var(--success-soft); }
 .protected, .row-actions, .pager { display: flex; align-items: center; gap: .4rem; }
+.fulfil-actions { flex-wrap: wrap; }
 .protected { color: var(--muted); }
 .pager { justify-content: end; gap: .5rem; padding: .75rem 1rem; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .pager span { margin-right: auto; color: var(--muted); font-size: .85rem; }

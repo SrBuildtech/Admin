@@ -167,7 +167,7 @@ export function Fulfilment({ tab,access,initialSearch = '',importAction }: { tab
         <button key={key} className={section===key?'primary':'secondary'} onClick={() => go(key,parent)}>{titles[key]}</button>)}
     </div>}
     {readable && <section className="panel">
-      <div className="panel-head"><h2>{parent ? parent.name + ' · ' + titles[section] : titles[section]}</h2><div className="row-actions">
+      <div className="panel-head"><h2>{parent ? parent.name + ' · ' + titles[section] : titles[section]}</h2><div className="row-actions fulfil-actions">
         {canExportStaff && <button className="secondary" disabled={exporting || !rows} onClick={() => exportStaff(staffExport,parent)}>
           <Download size={16}/>{exporting?'Preparing Excel…':'Download Excel'}</button>}
         {section==='attendance' && can('hr.edit') && parent?.active && <button className="secondary" onClick={() => open('attendance.save','Record attendance',undefined,{staff_id:parent.id})}>Record attendance</button>}
