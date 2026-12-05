@@ -200,7 +200,10 @@ function App() {
   if (!signedIn && !invited && supabase) return <main className="entry-main entry-with-art" aria-label="Sign in">
     <section className="entry-login" aria-labelledby="login-title">
       <header className="entry-login-header">
-        <p className="entry-privacy"><ShieldCheck size={16} aria-hidden="true"/> Private workspace</p>
+        <div className="entry-note">
+          <p className="entry-privacy"><ShieldCheck size={16} aria-hidden="true"/> Private Workspace</p>
+          <p>Build by Damcraft Studio</p>
+        </div>
         <div className="entry-intro">
           <h1 id="login-title">SR Build Tech</h1>
           <p>Business Management</p>
@@ -215,10 +218,7 @@ function App() {
         <p>Continue with your approved Google account.</p>
         {(error || callbackError) && <div className="notice error" role="alert">{error || callbackError}</div>}
         {googleButton}
-        <div className="entry-note">
-          <p>Need access? Ask your administrator for an invitation.</p>
-          <p>Build by Damcraft Studio</p>
-        </div>
+        <p className="entry-note">Need access? Ask your administrator for an invitation.</p>
       </div>
     </section>
   </main>
