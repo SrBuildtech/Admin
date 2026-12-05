@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Download } from 'lucide-react'
+import { DateRangePicker } from './date-range-picker'
 import { type Access, errorMessage, rpc } from './access'
 import { SearchableSelect, Table } from './controls'
 import { useWarehouses } from './fulfil-fields'
@@ -94,10 +95,8 @@ export function SalesVelocity({ access }: { access: Access }) {
   return <>
     <div className="page-heading"><div><h1>Stock sales activity</h1><p>Compare sales frequency with current stock. Gross sold uses posted sales quantities before returns.</p></div></div>
     <form className="panel finance-filter" onSubmit={apply}>
-      <label>From<input type="date" required max={draft.to_date} value={draft.from_date}
-        onChange={event => setDraft({ ...draft, from_date: event.target.value })}/></label>
-      <label>Through<input type="date" required min={draft.from_date} max={today} value={draft.to_date}
-        onChange={event => setDraft({ ...draft, to_date: event.target.value })}/></label>
+      <DateRangePicker from={draft.from_date} to={draft.to_date} submitOnApply disabled={exporting}
+        onChange={({ from, to }) => setDraft({ ...draft, from_date: from, to_date: to })}/>
       <label>Warehouse<SearchableSelect aria-label="Warehouse" value={draft.warehouse_key ?? ''} disabled={Boolean(warehouseError)}
         onChange={event => setDraft({ ...draft, warehouse_key: event.target.value || null })}>
         <option value="">All warehouses</option>

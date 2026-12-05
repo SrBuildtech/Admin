@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Download, ReceiptText } from 'lucide-react'
+import { DateRangePicker } from './date-range-picker'
 import { type Access, errorMessage, rpc } from './access'
 import { Table } from './controls'
 import { money } from './trade-model'
@@ -81,8 +82,8 @@ export function Statements({access}: {access:Access}) {
           setKind(event.target.value as Kind);setSelected(undefined);clear()
         }}><option value="customer">Customer</option><option value="vendor">Vendor</option></select></label>
           <ContactPicker key={kind} kind={kind} value={selected} select={contact=>{setSelected(contact);clear()}}/></div>
-        <div className="field-grid"><label>From date<input type="date" value={from} max={to} required onChange={event=>setFrom(event.target.value)}/></label>
-          <label>Through date<input type="date" value={to} min={from} max={lastDate} required onChange={event=>setTo(event.target.value)}/></label></div>
+        <DateRangePicker from={from} to={to} submitOnApply
+          onChange={range => { setFrom(range.from); setTo(range.to) }}/>
         <div><button className="primary" disabled={!selected}>View statement</button></div>
       </form>
     </section>

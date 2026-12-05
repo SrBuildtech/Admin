@@ -384,3 +384,45 @@ textarea { width: 100%; font: inherit; resize: vertical; background: transparent
 .lookup-deltas .trend-track::before { position: absolute; content: ''; inset: 0 auto 0 50%; width: 1px; background: var(--muted); }
 .lookup-deltas .trend-track span { position: absolute; }
 .lookup-deltas .trend-track .negative { background: var(--attention); }
+
+.date-range-field { display: grid; align-content: start; gap: .35rem; min-width: 0; }
+.date-range-label { font-weight: 600; }
+.date-range-trigger { justify-self: start; max-width: 100%; justify-content: flex-start; }
+.date-range-trigger span { overflow: hidden; text-overflow: ellipsis; }
+.date-range-popover {
+  color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 1rem;
+  box-shadow: 0 .8rem 2.5rem #24242426; width: min(48rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem);
+  padding: .8rem; overflow: auto; overscroll-behavior: contain;
+}
+.date-range-body { display: grid; grid-template-columns: minmax(8rem, .75fr) minmax(0, 2.35fr); }
+.date-range-presets { display: grid; align-content: start; gap: .2rem; padding-inline-end: .75rem; border-inline-end: 1px solid var(--line); }
+.date-range-presets .quiet { justify-content: flex-start; min-height: 36px; white-space: nowrap; }
+.date-range-presets [aria-pressed=true] { background: var(--soft); }
+.date-range-calendar { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; padding-inline-start: .75rem; }
+.date-range-month-controls { position: absolute; inset: 0 0 auto .75rem; display: flex; justify-content: space-between; pointer-events: none; }
+.date-range-month-controls button { pointer-events: auto; min-height: 36px; min-width: 36px; }
+.date-range-month { min-width: 0; }
+.date-range-month h3 { min-height: 36px; display: grid; place-items: center; margin: 0; font-size: 1rem; font-weight: 600; }
+.date-range-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .14rem 0; text-align: center; }
+.date-range-weekday { display: grid; place-items: center; height: 30px; color: var(--muted); font-size: .8rem; }
+.date-range-days button { min-width: 0; min-height: 37px; border: 1px solid transparent; padding: 0; background: transparent; color: var(--ink); font-size: .9rem; }
+.date-range-days button[aria-current=date] { font-weight: 750; text-decoration: underline; text-underline-offset: .2rem; }
+.date-range-days button:disabled { opacity: .35; }
+.date-range-days button.date-range-selected { background: var(--soft); }
+.date-range-days button.date-range-edge { background: var(--lavender); border-radius: .45rem; font-weight: 700; }
+.date-range-days button:hover:not(:disabled) { border-color: var(--input-line); border-radius: .45rem; }
+.date-range-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .5rem; padding-top: .7rem; margin-top: .8rem; border-top: 1px solid var(--line); }
+.date-range-footer > span { margin-inline-end: auto; font-size: .88rem; color: var(--muted); }
+@supports (position-area: block-end span-inline-end) {
+  @media (min-width: 761px) {
+    .date-range-popover { position-area: block-end span-inline-end; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; margin: .35rem 0; }
+  }
+}
+@media (max-width: 760px) {
+  .date-range-popover { width: min(27rem, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); inset: auto 0 0; margin: 0 auto .5rem; }
+  .date-range-body { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+  .date-range-presets { display: flex; flex-wrap: wrap; padding: 0 0 .45rem; border: 0; border-bottom: 1px solid var(--line); }
+  .date-range-calendar { grid-template-columns: minmax(0, 1fr); padding-inline-start: 0; }
+  .date-range-month-controls { inset-inline-start: 0; }
+  .date-range-earlier { display: none; }
+}

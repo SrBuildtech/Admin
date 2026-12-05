@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Download } from 'lucide-react'
+import { DateRangePicker } from './date-range-picker'
 import { type Access, errorMessage, rpc } from './access'
 import { Table } from './controls'
 import { money } from './trade-model'
@@ -117,10 +118,8 @@ export function DocumentRegister({ access, register }: { access: Access; registe
   return <>
     <div className="page-heading"><div><h1>{title}</h1><p>{description}</p></div></div>
     <form className="panel finance-filter" onSubmit={apply}>
-      <label>From<input type="date" required max={draft.to_date} value={draft.from_date}
-        onChange={event => setDraft({ ...draft, from_date: event.target.value })}/></label>
-      <label>Through<input type="date" required min={draft.from_date} max={today} value={draft.to_date}
-        onChange={event => setDraft({ ...draft, to_date: event.target.value })}/></label>
+      <DateRangePicker from={draft.from_date} to={draft.to_date} submitOnApply disabled={exporting}
+        onChange={({ from, to }) => setDraft({ ...draft, from_date: from, to_date: to })}/>
       <label>Document type<select value={draft.document_kind}
         onChange={event => setDraft({ ...draft, document_kind: event.target.value })}>
         {Object.entries(kinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}

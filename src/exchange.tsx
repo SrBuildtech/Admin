@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Download, FileSpreadsheet, Upload } from 'lucide-react'
+import { DateRangePicker } from './date-range-picker'
 import { errorMessage, rpc, type Access } from './access'
 import { SearchableSelect, Table } from './controls'
 import { ExcelLookup } from './excel-lookup'
@@ -210,8 +211,8 @@ function ExportForm({available,access}: {available: ExportKey[];access: Access})
       <div className="field-grid"><label>Data set<SearchableSelect value={dataset} disabled={busy} onChange={event=>{setSelected(event.target.value as ExportKey);setQuery('');setFrom('');setTo('')}}>
         {available.map(key=><option key={key} value={key}>{exports[key][1]}</option>)}</SearchableSelect></label>
         <label>Search filter<input value={query} maxLength={100} onChange={event=>setQuery(event.target.value)} placeholder="Leave blank for all records"/></label></div>
-      {dated && <div className="field-grid"><label>From date<input type="date" max={to || undefined} value={from} onChange={event=>setFrom(event.target.value)}/></label>
-        <label>Through date<input type="date" min={from || undefined} value={to} onChange={event=>setTo(event.target.value)}/></label></div>}
+      {dated && <DateRangePicker from={from} to={to} allowOpenEnded allowFuture disabled={busy}
+        onChange={range => { setFrom(range.from); setTo(range.to) }}/>}
       <div className="exchange-actions"><button className="primary" disabled={busy} onClick={()=>download('xlsx')}><Download size={17}/> Download Excel</button>
         <button className="secondary" disabled={busy} onClick={()=>download('csv')}>Download CSV</button></div>
       {notice && <p role="status">{notice}</p>}{error && <div className="notice error" role="alert">{error}</div>}

@@ -1,5 +1,6 @@
 import { useEffect,useState,type FormEvent } from 'react'
 import { Download, Search } from 'lucide-react'
+import { DateRangePicker } from './date-range-picker'
 import { type Access,errorMessage,rpc } from './access'
 import { Table } from './controls'
 import { money,quantities } from './trade-model'
@@ -64,8 +65,8 @@ export function Profitability({access}: {access:Access}){
     <div className="page-heading"><div><h1>Product profitability</h1><p>Compare net sales, recorded costs, and gross profit by product or current category.</p></div></div>
     <form className="panel finance-filter" onSubmit={apply}>
       <label>Group by<select value={group} onChange={event=>setGroup(event.target.value as Group)}><option value="product">Product</option><option value="category">Category</option></select></label>
-      <label>From<input type="date" max={to} required value={from} onChange={event=>setFrom(event.target.value)}/></label>
-      <label>Through<input type="date" min={from} max={last} required value={to} onChange={event=>setTo(event.target.value)}/></label>
+      <DateRangePicker from={from} to={to} submitOnApply
+        onChange={range => { setFrom(range.from); setTo(range.to) }}/>
       <label><span>Search</span><span className="search"><Search size={16}/><input aria-label="Search profit report" value={search} maxLength={100}
         placeholder={group==='product'?'Product, SKU or category':'Category'} onChange={event=>setSearch(event.target.value)}/></span></label>
       <button className="primary">Apply filters</button>

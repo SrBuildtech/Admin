@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, Bell, Boxes, ChartColumnIncreasing, FileText, Wallet } from 'lucide-react'
+import { DateRangePicker } from './date-range-picker'
 import { writeWorkbook } from './workbook'
 import { rpc, errorMessage } from './access'
 import { money, quantities } from './trade-model'
@@ -27,9 +28,7 @@ export function Dashboard({ navigate, openActions, canExport }: {
   canExport: boolean
 }) {
   const today=indianDate()
-  const [from,setFrom]=useState(today.slice(0,8)+'01')
-  const [to,setTo]=useState(today)
-  const [range,setRange]=useState({from,to})
+  const [range,setRange]=useState({from:today.slice(0,8)+'01',to:today})
   const [data,setData]=useState<Metrics>()
   const [error,setError]=useState('')
   useEffect(()=>{
@@ -62,11 +61,9 @@ export function Dashboard({ navigate, openActions, canExport }: {
           ...trend.map(item=>({metric:'Daily invoiced sales',value:item.total,period:item.period}))]
         void writeWorkbook('sr-build-tech-dashboard',columns,rows,'Dashboard '+interval).catch(err=>setError(errorMessage(err)))
       }}>Download Excel</button>}</div>
-    <form className="panel finance-filter" onSubmit={event=>{event.preventDefault();setError('');setData(undefined);setRange({from,to})}}>
-      <label>From<input type="date" required value={from} max={to} onChange={event=>setFrom(event.target.value)}/></label>
-      <label>Through<input type="date" required value={to} min={from} onChange={event=>setTo(event.target.value)}/></label>
-      <button className="primary">Apply dates</button>
-    </form>
+    <div className="panel finance-filter">
+      <DateRangePicker from={range.from} to={range.to} onChange={value=>{setError('');setData(undefined);setRange(value)}}/>
+    </div>
     {error && <div className="notice error" role="alert">{error}<button className="secondary" onClick={()=>setRange({...range})}>Retry</button></div>}
     {!data && !error && <div className="panel empty" role="status">Loading dashboard…</div>}
     {data && <>

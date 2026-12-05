@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Download } from 'lucide-react'
+import { DateRangePicker } from './date-range-picker'
 import { type Access, errorMessage, rpc } from './access'
 import { Table } from './controls'
 import { money } from './trade-model'
@@ -95,10 +96,8 @@ export function CustomerSales({ access }: { access: Access }) {
   return <>
     <div className="page-heading"><div><h1>Customer sales</h1><p>Compare customer purchases and net sales for the selected period.</p></div></div>
     <form className="panel finance-filter" onSubmit={apply}>
-      <label>From<input type="date" required max={draft.to_date} value={draft.from_date}
-        onChange={event => setDraft({ ...draft, from_date: event.target.value })}/></label>
-      <label>Through<input type="date" required min={draft.from_date} max={today} value={draft.to_date}
-        onChange={event => setDraft({ ...draft, to_date: event.target.value })}/></label>
+      <DateRangePicker from={draft.from_date} to={draft.to_date} submitOnApply disabled={exporting}
+        onChange={({ from, to }) => setDraft({ ...draft, from_date: from, to_date: to })}/>
       <label>Customer status<select aria-label="Customer status" value={draft.customer_status}
         onChange={event => setDraft({ ...draft, customer_status: event.target.value as Filters['customer_status'] })}>
         <option value="all">All customers</option>

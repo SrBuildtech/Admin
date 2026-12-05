@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Plus, ReceiptText, Search } from 'lucide-react'
+import { DateRangePicker } from './date-range-picker'
 import { type Access, errorMessage, rpc } from './access'
 import { SearchableSelect, Modal, Table } from './controls'
 import { writeWorkbook } from './workbook'
@@ -195,9 +196,7 @@ function FinanceEditor({ editor, close, done }: { editor: Editor; close: () => v
 
 function FinanceReport({canExport}:{canExport:boolean}) {
   const today = indianDate()
-  const [from,setFrom] = useState(today.slice(0,8) + '01')
-  const [to,setTo] = useState(today)
-  const [period,setPeriod] = useState({ from, to })
+  const [period,setPeriod] = useState({ from:today.slice(0,8)+'01', to:today })
   const [report,setReport] = useState<Report>()
   const [error,setError] = useState('')
   useEffect(() => {
@@ -219,11 +218,9 @@ function FinanceReport({canExport}:{canExport:boolean}) {
         void writeWorkbook('sr-build-tech-financial-report',[{key:'metric',label:'Metric'},{key:'amount',label:'Amount (INR)'}],
           rows,'Financial report '+period.from+' to '+period.to).catch(err=>setError(errorMessage(err)))
       }}>Download Excel</button>}</div>
-    <form className="panel finance-filter" onSubmit={event => { event.preventDefault(); setError(''); setReport(undefined); setPeriod({ from, to }) }}>
-      <label>From<input type="date" value={from} onChange={event => setFrom(event.target.value)} required/></label>
-      <label>Through<input type="date" min={from} value={to} onChange={event => setTo(event.target.value)} required/></label>
-      <button className="primary">Apply dates</button>
-    </form>
+    <div className="panel finance-filter">
+      <DateRangePicker from={period.from} to={period.to} onChange={value=>{setError('');setReport(undefined);setPeriod(value)}}/>
+    </div>
     {error && <div className="notice error" role="alert">{error}</div>}
     {!report && !error && <div className="panel empty" role="status">Loading report…</div>}
     {report && <>

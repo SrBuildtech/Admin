@@ -1,5 +1,6 @@
 import { useEffect,useState,type FormEvent } from 'react'
 import { Download } from 'lucide-react'
+import { DateRangePicker } from './date-range-picker'
 import { type Access,errorMessage,rpc } from './access'
 import { SearchableSelect, Table } from './controls'
 import { useWarehouses } from './fulfil-fields'
@@ -81,10 +82,8 @@ export function StockLedger({access}: {access:Access}){
             <option value="">All warehouses</option>{locations.map(location=><option value={location.id} key={location.id}>{location.name}</option>)}
           </SearchableSelect></label>
         </div>
-        <div className="field-grid">
-          <label>From date<input type="date" required value={from} max={to} onChange={event=>setFrom(event.target.value)}/></label>
-          <label>Through date<input type="date" required value={to} min={from} max={last} onChange={event=>setTo(event.target.value)}/></label>
-        </div>
+        <DateRangePicker from={from} to={to} submitOnApply
+          onChange={range => { setFrom(range.from); setTo(range.to) }}/>
         {locationsError&&<p role="alert">{locationsError}</p>}
         <div><button className="primary" disabled={!product}>View stock ledger</button></div>
       </form>
