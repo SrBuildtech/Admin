@@ -5,3 +5,9 @@ Run `npm ci` followed by `node demo/server.mjs` and open `http://localhost:3000/
 The demo opens as a sample Super Admin and is intended for localhost or a private preview. The demo banner links to an inventory import workbook and a workbook with vertical and horizontal lookup examples. You can create and edit demo records. Restart the server for a fresh dataset. Invitation email delivery is disabled.
 
 The regular Vite build and Vercel deployment use the production entry point. The demo needs no Supabase, Resend, or Cloudflare credentials.
+
+## Sample records in the live portal
+
+Run `node demo/production-seed.mjs /path/to/sample.sql --verify` to generate and test the one-time SQL batch. Apply the generated file in the SR Build Tech Supabase SQL Editor. It opens one transaction, verifies stock balances, and refuses to install the same batch twice.
+
+The batch uses `Sample ·` names, `DEMO-` SKUs and separate document numbers. It stores the exact primary keys inserted into each table in `erp_demo.records`, available to the database administrator. Portal users, permissions, invitations, company settings and the production invoice sequence are excluded. Before removing the batch, check for records created later that reference sample data. Remove approved sample records in dependency order using their tracked keys.

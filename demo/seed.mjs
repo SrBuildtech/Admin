@@ -12,7 +12,7 @@ const employees = [
 ]
 const dateShift=(today,days)=>new Date(Date.parse(today)+days*86400000).toISOString().slice(0,10)
 
-export async function createDemoDatabase() {
+export async function createDemoDatabase({ empty = false } = {}) {
   const db=openDatabase()
   const scalar=async(sql,values=[])=>(await db.query(sql,values)).rows[0]?.value
   const rpc=async(name,args=[])=>{
@@ -57,6 +57,7 @@ export async function createDemoDatabase() {
       await db.query(`insert into erp_access.members(user_id,email,role_id,display_name,active)
         select $1,$2,id,$3,$5 from erp_access.roles where name=$4`,[user.id,user.email,user.name,user.role,user.role!=='Manager'])
     }
+    if (empty) return db
 
     const today=await scalar('select erp_finance.today()::text as value')
     const day=days=>dateShift(today,days)
