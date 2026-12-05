@@ -4,7 +4,7 @@ const modules = {
 }
 const title = value => value.replaceAll('_',' ').replace(/^./,letter=>letter.toUpperCase())
 
-export function invitationEmail(invitation, portalUrl) {
+export function invitationEmail(invitation, portalUrl, passwordSetup = false) {
   const link = new URL(portalUrl)
   link.hash = 'invite=' + invitation.token
   const duties = new Map()
@@ -20,8 +20,10 @@ export function invitationEmail(invitation, portalUrl) {
     ...(duties.size ? Array.from(duties,([module,actions])=>'- '+(modules[module] ?? title(module))+': '+actions.join(', '))
       : ['- No module permissions are assigned yet.']),
     '', 'Accept your invitation: '+link,
-    'Sign in with the Google account that received this email. The invitation can be used once and expires after 3 days.',
-    '', 'After accepting, open Profile → Security and create your six-digit portal PIN.',
+    passwordSetup ? 'Use the email address that received this invitation. Create a password and verify your email, or sign in if you already have an account.'
+      : 'Sign in with the Google account that received this email.',
+    'The invitation can be used once and expires after 3 days.',
+    '', 'After accepting, open Profile → Security and create your '+(passwordSetup ? 'four' : 'six')+'-digit portal PIN.',
     '', 'SR Build Tech',
   ].join('\n')
 }
@@ -52,11 +54,14 @@ export default async function sendInvitation(req,res) {
     if (!data.ok) return res.status(403).json({error:'The invitation is expired or you do not have permission to send it.'})
     const invitation = await data.json()
     if (invitation.sent) return res.status(200).json({sent:true})
+    const passwordSetup = await fetch(new URL('/rest/v1/rpc/erp_password_login_available',base), {
+      method:'POST', headers:{authorization,apikey:key}, signal:AbortSignal.timeout(4000),
+    }).then(async response => response.ok && await response.json() === true).catch(()=>false)
     const sent = await fetch('https://api.resend.com/emails',{
       method:'POST',
       headers:{Authorization:'Bearer '+providerKey,'Content-Type':'application/json','Idempotency-Key':'erp-invitation/'+invitationId},
       body:JSON.stringify({from:sender,to:[invitation.email],subject:'Your SR Build Tech portal invitation',
-        text:invitationEmail(invitation, process.env.PORTAL_URL ?? 'https://srbuildtech.com/admin')}),
+        text:invitationEmail(invitation, process.env.PORTAL_URL ?? 'https://srbuildtech.com/admin',passwordSetup)}),
       signal:AbortSignal.timeout(8000),
     })
     if (!sent.ok) return res.status(502).json({error:'The email provider could not send the invitation. Try again or copy the link.'})

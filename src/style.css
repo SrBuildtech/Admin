@@ -492,3 +492,9 @@ textarea { width: 100%; font: inherit; resize: vertical; background: transparent
   .date-range-month-controls { inset-inline-start: 0; }
   .date-range-earlier { display: none; }
 }
+
+.entry-auth-form { display: grid; gap: .65rem; min-width: 0; }
+.entry-auth-form label { text-align: start; }
+.entry-auth-links { display: flex; justify-content: center; flex-wrap: wrap; gap: .25rem .55rem; }
+.entry-login .pin-form input { text-align: center; letter-spacing: .4em; }
+.account-password { border-top: 1px solid var(--line); max-height: none; }

@@ -1,6 +1,6 @@
 # SR Build Tech Business Portal
 
-The portal supports Google authentication, access management, inventory, purchase receiving, and sales invoicing. React and Vite render the portal. Supabase Auth establishes identity. PostgreSQL owns membership, permission checks, invitation acceptance and audit history.
+The portal supports Google and invited email/password authentication, access management, inventory, purchase receiving, and sales invoicing. React and Vite render the portal. Supabase Auth establishes identity. PostgreSQL owns membership, permission checks, invitation acceptance and audit history.
 
 ## Local setup
 
@@ -23,15 +23,24 @@ The portal supports Google authentication, access management, inventory, purchas
 
 ## Invite and manage staff
 
-Create a role in **Roles**, or choose a built-in role from **Members → Add member**. Choose the Gmail or Google Workspace address and set optional individual overrides. An explicit deny takes precedence over the role and any grant. Choose the built-in **Admin** role and grant the desired actions to create an additional administrator.
+Create a role in **Roles**, or choose a built-in role from **Members → Add member**. Enter the member’s email address and set optional individual overrides. An explicit deny takes precedence over the role and any grant. Choose the built-in **Admin** role and grant the desired actions to create an additional administrator.
 
-The portal sends the invitation email with the role, duties, invitation link, and instructions for setting up a PIN. If delivery fails, retry or copy the invitation link. Share production invitations from the production domain. An invitation expires after three days and can be redeemed once by the matching verified Google account. Revoke an old link before issuing a replacement. A suspended membership loses server-side access immediately. Re-enable the existing membership to restore it.
+The portal sends the invitation email with the role, duties, invitation link, and instructions for setting up a PIN. If delivery fails, retry or copy the invitation link. Share production invitations from the production domain. An invitation expires after three days and can be redeemed once by the matching verified email address. Revoke an old link before issuing a replacement. A suspended membership loses server-side access immediately. Re-enable the existing membership to restore it.
 
 The three administration permissions control user management, role management, and management of administrators. Delegated admins can grant only permissions they hold. The Super Admin can edit custom roles already assigned to members or pending invitations. The audit view requires its own permission and shows up to 100 recent access events.
 
 ### Automatic invitation email
 
 Set `RESEND_API_KEY` and `INVITATION_FROM` in the Vercel production environment using a sender from a verified Resend domain. The existing Supabase URL and publishable key are used to check permission before sending. `PORTAL_URL` is optional and defaults to the production portal. Deploy the invitation migration first. Expired invitations disappear from the pending directory and cannot be redeemed. The database keeps their history for audit.
+
+### Staff password setup and recovery
+
+1. In Supabase **Authentication → Sign In / Providers**, enable **Email**, **Allow new users to sign up**, and **Confirm email**. Use the exact portal URL in **URL Configuration**.
+2. Configure custom SMTP for Auth emails so staff outside the Supabase project team can receive verification codes. For Resend, use a verified sender, SMTP host `smtp.resend.com`, port `587`, username `resend`, and the Resend API key as the SMTP password. The portal’s existing Resend invitation settings send the invitation email separately.
+3. In **Authentication → Email Templates**, include `{{ .Token }}` in **Confirm signup**, **Magic link**, **Reset password**, and **Reauthentication**. Label it as the code to enter in the portal. Enable **Secure password change** for verification when changing passwords from an older session.
+4. Apply `20261205000100_invited_passwords_and_four_digit_pin.sql` in the Supabase SQL Editor. This turns on staff email/password sign-in and four-digit PINs. Existing Google accounts can set a password from **Profile and security** and retain their existing memberships. Google sign-in remains available.
+
+For a new member, the invitation opens the email verification screen. After verifying the inbox, the member sets a password and is prompted to create a PIN. Supabase can issue an Auth account separately from the portal, but the portal only grants access to an active membership and redeems invitations against the matching verified email. To recover a password, use **Forgot password?**, verify the emailed code, and set a new password.
 
 ### Workspace adjustments
 
@@ -41,7 +50,7 @@ Choose the invoice GST type based on the supplier state and place of supply. In-
 
 ## Browser PIN lock
 
-Apply the portal PIN migration before deploying the updated frontend. Open **Profile → Security** while signed in and choose a six-digit PIN. The PIN protects the current Google session for this browser. Reopening or refreshing a tab requires the PIN. Use the lock button beside your profile to lock open portal tabs. Five wrong attempts cause a 15-minute cooldown. To regain access immediately, sign out and sign back in with Google, then set a PIN for the new session.
+Open **Profile and security** while signed in and choose a four-digit PIN. The PIN protects the current signed-in browser session. Reopening or refreshing a tab asks for the PIN and verifies it as soon as the fourth digit is entered. Use the lock button beside your profile to lock open portal tabs. Five wrong attempts cause a 15-minute cooldown. An existing six-digit PIN is still required for its original session until the member unlocks and changes it, or signs in again and sets a new PIN.
 
 The database checks the unlocked tab on protected API calls. Each tab has a random unlock token held in memory. The database stores a bcrypt hash of the PIN and fingerprints of unlocked tabs. Role permissions and membership are checked as usual after unlocking.
 
@@ -49,7 +58,7 @@ The database checks the unlocked tab on protected API calls. Each tab has a rand
 
 Run `npm test` to apply the migration to an isolated PostgreSQL runtime with Supabase Auth fixtures and exercise access RPCs using anonymous and authenticated database roles. Run `npm run build` to type-check and build the frontend.
 
-For a real-provider smoke test, sign in as the owner, create an invitation, open it with a different Google account, then redeem it with the intended account. Verify it cannot be reused and that the recipient can sign out and back in. Suspend the recipient and confirm an already open session cannot read protected data. Verify that the Gmail draft contains the correct recipient and link before sending.
+For a real-provider smoke test, sign in as the owner and invite a test email address. Try the wrong email first, then verify the intended inbox, set a password, and create a PIN. Check that the invitation cannot be reused, the new password works after signing out, and password recovery delivers the code. Suspend the test member and confirm an existing session cannot read protected data.
 
 Deploy the Vite `dist/` directory to a static HTTPS host with the correct Supabase build environment, and add the exact production redirect URL to Supabase. Use each subsequent module’s action keys in server-side checks and PostgreSQL RLS policies via `public.erp_has_permission(text)`. Use separate protected queries or views for sensitive cost and profit fields.
 

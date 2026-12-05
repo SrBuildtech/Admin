@@ -492,7 +492,7 @@ function AccessEditor({ editor, close, change, access, roles, saving }: {
   return <Modal title={title} close={close} busy={saving}><form onSubmit={submit}>
     <div className="modal-body">
       {editor.type === 'role' ? <label>Role name<input required maxLength={60} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Branch manager"/></label> : <>
-        {member ? <p className="member-email">{member.email}</p> : <><label>Full name<input value={displayName} required pattern={'.*\\S.*'} maxLength={120} onChange={event=>setDisplayName(event.target.value)}/></label><label>Google account email<input required type="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} placeholder="name@gmail.com"/></label></>}
+        {member ? <p className="member-email">{member.email}</p> : <><label>Full name<input value={displayName} required pattern={'.*\\S.*'} maxLength={120} onChange={event=>setDisplayName(event.target.value)}/></label><label>Email address<input required type="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} placeholder="name@gmail.com"/></label></>}
         <label>Role<SearchableSelect required value={roleId} onChange={e => setRoleId(e.target.value)}><option value="">Select a role</option>{eligible.map(role => <option value={role.id} key={role.id}>{role.name}</option>)}</SearchableSelect></label>
         {member && <label>Account status<SearchableSelect value={String(active)} onChange={e => setActive(e.target.value === 'true')}><option value="true">Active</option><option value="false">Suspended</option></SearchableSelect></label>}
       </>}

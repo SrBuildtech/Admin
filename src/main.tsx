@@ -4,11 +4,13 @@ import { LockKeyhole, LogOut, ShieldCheck } from 'lucide-react'
 import { supabase, rpc, errorMessage, clearPortalTabToken, type Access } from './access'
 import { Workspace } from './workspace'
 import { announcePinChange, off, pinEvent, portalPin, PinSettings, PinUnlock, type PinState } from './portal-pin'
+import { PasswordAccess, PasswordSettings } from './password-access'
 import loginArtwork from './assets/login-building-1800.webp'
 import compactLoginArtwork from './assets/login-building-864.webp'
 import './style.css'
 
 const inviteKey = 'sr-build-tech-invitation'
+const setupKey = 'sr-build-tech-password-setup'
 const fragment = new URLSearchParams(window.location.hash.slice(1))
 const invitation = fragment.get('invite')
 if (invitation && /^[a-f0-9-]{36}$/i.test(invitation)) {
@@ -25,8 +27,21 @@ function App() {
   const [attempt, setAttempt] = useState(0)
   const [pin,setPin] = useState<PinState>(off)
   const [profile,setProfile] = useState(false)
+  const [passwordLogin,setPasswordLogin] = useState(false)
+  const [recovering,setRecovering] = useState(false)
+  const [settingUp,setSettingUp] = useState(false)
+  const recovery = useRef(false)
   const subject = useRef<string | undefined>(undefined)
   const accessEpoch = useRef(0)
+
+  useEffect(() => {
+    if (!supabase) return
+    let active = true
+    void rpc<boolean>('erp_password_login_available').then(available => {
+      if (active) setPasswordLogin(available)
+    }).catch(() => {})
+    return () => { active = false }
+  },[])
 
   useEffect(() => {
     function pause(event: PageTransitionEvent) {
@@ -68,6 +83,17 @@ function App() {
     let generation = 0
     let lookup: ReturnType<typeof setTimeout>
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY' && session) {
+        clearTimeout(lookup)
+        generation++
+        recovery.current = true
+        setRecovering(true)
+        setSignedIn(true)
+        setAccess(null)
+        setStatus('ready')
+        return
+      }
+      if (recovery.current && session) return
       if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
         clearTimeout(lookup)
         const version = ++generation
@@ -83,6 +109,14 @@ function App() {
           if (session) setStatus('loading')
         }
         if (!session) {
+          setSettingUp(false)
+          setAccess(null)
+          setStatus('ready')
+          return
+        }
+        const setupInvite = sessionStorage.getItem(inviteKey)
+        if (setupInvite && sessionStorage.getItem(setupKey) === setupInvite+':'+session.user.email?.toLowerCase()) {
+          setSettingUp(true)
           setAccess(null)
           setStatus('ready')
           return
@@ -101,15 +135,18 @@ function App() {
             }
             const token = sessionStorage.getItem(inviteKey)
             let inviteError = ''
+            let accepted = false
             if (token) {
               try {
                 await rpc('erp_accept_invitation', { invite_token: token })
                 sessionStorage.removeItem(inviteKey)
+                accepted = true
               } catch (err) { inviteError = errorMessage(err) }
             }
             const membership = await rpc<Access | null>('erp_session')
             if (current && version === generation && epoch === accessEpoch.current) {
               setAccess(membership)
+              if (accepted && membership && !pinState.enabled) setProfile(true)
               setError(membership ? '' : inviteError)
               setStatus('ready')
             }
@@ -133,7 +170,10 @@ function App() {
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: window.location.origin + window.location.pathname, queryParams: { prompt: 'select_account' } },
+        options: {
+          redirectTo: window.location.origin + window.location.pathname,
+          ...(sessionStorage.getItem(inviteKey) && { queryParams: { prompt: 'select_account' } }),
+        },
       })
       if (error) throw new Error(error.message)
     } catch (err) { setError(errorMessage(err)); setWorking(false) }
@@ -146,6 +186,10 @@ function App() {
       const result = await supabase?.auth.signOut({ scope: 'local' })
       if (result?.error) throw new Error(result.error.message)
       accessEpoch.current++
+      recovery.current = false
+      setRecovering(false)
+      setSettingUp(false)
+      sessionStorage.removeItem(setupKey)
       clearPortalTabToken()
       setSignedIn(false)
       setAccess(null)
@@ -185,19 +229,72 @@ function App() {
   if (access) return <>
     <Workspace access={access} signOut={signOut} lock={pin.enabled ? lock : undefined}
       openProfile={() => setProfile(true)} busy={working} accountError={error}/>
-    {profile && <PinSettings email={access.email} enabled={pin.enabled} onUpdate={updatePin} close={() => setProfile(false)}/>}
+    {profile && <PinSettings email={access.email} enabled={pin.enabled} digits={pin.digits ?? 6}
+      nextDigits={pin.digits !== undefined || passwordLogin ? 4 : 6} extra={passwordLogin && <PasswordSettings/>} onUpdate={updatePin} close={() => setProfile(false)}/>}
   </>
 
   if (status === 'loading') return <main className="portal-loading" role="status">
     <span aria-hidden="true" className="loading-ring"/><p>Loading your workspace…</p>
   </main>
 
-  const invited = Boolean(sessionStorage.getItem(inviteKey))
+  const invited = sessionStorage.getItem(inviteKey)
   const callbackError = new URLSearchParams(window.location.search).get('error_description')
-  const googleButton = <button className="primary google" onClick={signIn} disabled={working}>
+  const googleButton = <button className={passwordLogin ? "secondary google" : "primary google"} onClick={signIn} disabled={working}>
     {working ? 'Opening Google…' : 'Continue with Google'}
   </button>
-  if (!signedIn && !invited && supabase) return <main className="entry-main entry-with-art" aria-label="Sign in">
+  if (recovering || settingUp) return <EntryLayout label={recovering ? 'Reset password' : 'Accept invitation'}>
+    <PasswordSettings purpose={recovering ? 'reset' : 'invite'} onSaved={() => {
+      sessionStorage.removeItem(setupKey)
+      setSettingUp(false)
+      recovery.current = false
+      setRecovering(false)
+      setStatus('loading')
+      setAttempt(value => value+1)
+    }}/>
+    <button className="secondary google" disabled={working} onClick={signOut}>Sign out</button>
+  </EntryLayout>
+
+  if (signedIn && pin.locked && status === 'ready') return <EntryLayout label="Unlock">
+    {error && <div className="notice error" role="alert">{error}</div>}
+    <PinUnlock state={pin} signOut={signOut} working={working} onUpdate={next => {
+      updatePin(next)
+      if (!next.locked && !next.message) {
+        setStatus('loading')
+        setAttempt(value => value+1)
+      }
+    }}/>
+  </EntryLayout>
+
+  if (!signedIn && supabase) return <EntryLayout label="Sign in">
+    {(error || callbackError) && <div className="notice error" role="alert">{error || callbackError}</div>}
+    {passwordLogin ? <PasswordAccess key={invited ?? 'login'} invitation={invited ?? undefined} fallback={googleButton} onVerifyInvite={email => {
+      if (email && invited) sessionStorage.setItem(setupKey,invited+':'+email)
+      else sessionStorage.removeItem(setupKey)
+    }}/> : <>
+      {invited && <h2>Accept your invitation</h2>}
+      <p>{invited ? 'Continue with the Google account that received the invitation.' : 'Continue with your approved Google account.'}</p>
+      {googleButton}
+    </>}
+    {!invited && <p className="entry-note">Need access? Ask your administrator for an invitation.</p>}
+  </EntryLayout>
+
+  return <main className="entry-main">
+    <section className="entry-card">
+      <span className="feature-icon"><LockKeyhole size={24}/></span>
+      <h1>{signedIn ? 'Portal access' : 'Sign in to your workspace'}</h1>
+      <p>{signedIn ? 'An active membership is required to open the portal.' : 'Continue with your approved account.'}</p>
+      {(error || callbackError) && <div className="notice error" role="alert">{error || callbackError}</div>}
+      {!supabase && <div className="notice">Connect this installation to Supabase to enable sign-in.</div>}
+      {signedIn && <div className="entry-actions">
+        {status === 'error' && <button className="primary" onClick={() => { setStatus('loading'); setAttempt(attempt + 1) }}>Retry</button>}
+        <button className="secondary" disabled={working} onClick={signOut}><LogOut size={17}/> Sign out</button>
+      </div>}
+    </section>
+  </main>
+}
+
+function EntryLayout({ label, children }: { label: string; children: React.ReactNode }) {
+  return <main className="entry-main entry-with-art" aria-label={label}>
     <section className="entry-login" aria-labelledby="login-title">
       <header className="entry-login-header">
         <div className="entry-note">
@@ -215,36 +312,8 @@ function App() {
           alt="" fetchPriority="high"/>
       </div>
       <div className="entry-login-actions">
-        <p>Continue with your approved Google account.</p>
-        {(error || callbackError) && <div className="notice error" role="alert">{error || callbackError}</div>}
-        {googleButton}
-        <p className="entry-note">Need access? Ask your administrator for an invitation.</p>
+        {children}
       </div>
-    </section>
-  </main>
-
-  return <main className="entry-main">
-    <section className="entry-card">
-      <span className="feature-icon"><LockKeyhole size={24}/></span>
-      {signedIn && pin.locked && status === 'ready' ? <>
-        {error && <div className="notice error" role="alert">{error}</div>}
-        <PinUnlock state={pin} signOut={signOut} working={working} onUpdate={next => {
-          updatePin(next)
-          if (!next.locked && !next.message) {
-            setStatus('loading')
-            setAttempt(value => value+1)
-          }
-        }}/>
-      </> : <>
-        <h1>{signedIn ? 'Portal access' : invited ? 'Accept your invitation' : 'Sign in to your workspace'}</h1>
-        <p>{signedIn ? 'An active membership is required to open the portal.' : invited ? 'Continue with the Google account that received the invitation.' : 'Continue with your approved Google account.'}</p>
-        {(error || callbackError) && <div className="notice error" role="alert">{error || callbackError}</div>}
-        {!supabase && <div className="notice">Connect this installation to Supabase to enable sign-in.</div>}
-        {supabase && (signedIn ? <div className="entry-actions">
-          {status === 'error' && <button className="primary" onClick={() => { setStatus('loading'); setAttempt(attempt + 1) }}>Retry</button>}
-          <button className="secondary" disabled={working} onClick={signOut}><LogOut size={17}/> Sign out</button>
-        </div> : googleButton)}
-      </>}
     </section>
   </main>
 }
