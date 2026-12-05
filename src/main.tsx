@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { LockKeyhole, LogOut } from 'lucide-react'
+import { LockKeyhole, LogOut, ShieldCheck } from 'lucide-react'
 import { supabase, rpc, errorMessage, clearPortalTabToken, type Access } from './access'
 import { Workspace } from './workspace'
 import { announcePinChange, off, pinEvent, portalPin, PinSettings, PinUnlock, type PinState } from './portal-pin'
@@ -200,12 +200,20 @@ function App() {
   if (!signedIn && !invited && supabase) return <main className="entry-main entry-with-art" aria-label="Sign in">
     <div className="entry-artwork">
       <img className="entry-art" src={loginArtwork} srcSet={compactLoginArtwork+' 864w, '+loginArtwork+' 1800w'}
-        sizes="(width < 700px) min(100vw, 56.8svh), min(54vw, 98svh)" alt="" fetchPriority="high"/>
+        sizes="(width < 700px) and (height < 640px) min(100vw, 47svh), (width < 700px) min(100vw, 56.8svh), min(calc(54vw - 1.2rem), 98svh)"
+        alt="" fetchPriority="high"/>
     </div>
-    <div className="entry-login">
+    <section className="entry-login" aria-labelledby="login-title">
+      <p className="entry-privacy"><ShieldCheck size={16} aria-hidden="true"/> Private workspace</p>
+      <div className="entry-intro">
+        <h1 id="login-title">SR Build Tech</h1>
+        <p>Business Management</p>
+      </div>
+      <p>Continue with your approved Google account.</p>
       {(error || callbackError) && <div className="notice error" role="alert">{error || callbackError}</div>}
       {googleButton}
-    </div>
+      <p className="entry-note">Need access? Ask your administrator for an invitation.</p>
+    </section>
   </main>
 
   return <main className="entry-main">

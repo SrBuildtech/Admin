@@ -89,10 +89,15 @@ p { margin: 0; color: var(--muted); line-height: 1.55; }
 label { display: grid; gap: .35rem; font-size: var(--body-size); font-weight: 600; }
 input:not([type=checkbox]), select { width: 100%; min-width: 0; min-height: 42px; padding: .55rem .75rem; color: var(--ink); border: 1px solid var(--input-line); border-radius: .55rem; background: transparent; }
 .entry-main { display: grid; place-items: center; min-height: 100dvh; padding: clamp(1rem, 4vw, 2rem); }
-.entry-login { width: min(100%, 280px); }
+.entry-login { display: grid; gap: .95rem; min-width: 0; }
+.entry-privacy { display: flex; align-items: center; gap: .4rem; color: var(--accent); font-size: .85rem; font-weight: 650; }
+.entry-intro > p { margin-top: .25rem; font-size: var(--subheading-size); }
+.entry-login .notice { margin: 0; }
+.entry-login .google { max-width: 320px; }
+.entry-note { font-size: .875rem; }
 .entry-with-art { position: relative; grid-template-columns: 54% 46%; }
 .entry-artwork {
-  position: absolute; inset: auto auto 0 0; width: min(54%, 98svh); pointer-events: none;
+  position: absolute; inset: auto auto 0 0; width: min(calc(54% - 1.2rem), 98svh); pointer-events: none;
   filter: drop-shadow(clamp(9px, 1.9vw, 30px) clamp(6px, 1.25vw, 20px) clamp(9px, 1.55vw, 24px) rgb(0 0 0 / .28));
 }
 .entry-art { display: block; width: 100%; height: auto; }
@@ -114,11 +119,18 @@ input:not([type=checkbox]), select { width: 100%; min-width: 0; min-height: 42px
     }
   }
 }
-.entry-with-art .entry-login { position: relative; grid-column: 2; width: min(100%, 320px); }
+.entry-with-art .entry-login { position: relative; grid-column: 2; width: min(100%, 390px); }
 @media (width < 700px) {
-  .entry-with-art { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(min-content, 44svh) 1fr; }
-  .entry-with-art .entry-login { grid-column: 1; grid-row: 1; justify-self: end; width: min(100%, 280px); }
-  .entry-artwork { width: min(100%, 56.8svh); }
+  .entry-with-art {
+    --entry-gutter: clamp(1rem, 4vw, 2rem);
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; row-gap: 1rem;
+    padding: var(--entry-gutter) var(--entry-gutter) 0 0;
+  }
+  .entry-with-art .entry-login { grid-column: 1; grid-row: 1; justify-self: end; width: min(calc(100% - var(--entry-gutter)), 320px); gap: .7rem; }
+  .entry-artwork { position: relative; inset: auto; grid-row: 2; justify-self: start; width: min(100vw, 56.8svh); }
+}
+@media (width < 700px) and (height < 640px) {
+  .entry-artwork { width: min(100vw, 47svh); }
 }
 .entry-card { width: min(100%, 420px); }
 .entry-card h1 { margin: 1.25rem 0 .65rem; }
