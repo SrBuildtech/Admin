@@ -4,6 +4,8 @@ import { LockKeyhole, LogOut } from 'lucide-react'
 import { supabase, rpc, errorMessage, clearPortalTabToken, type Access } from './access'
 import { Workspace } from './workspace'
 import { announcePinChange, off, pinEvent, portalPin, PinSettings, PinUnlock, type PinState } from './portal-pin'
+import loginArtwork from './assets/login-building-1800.webp'
+import compactLoginArtwork from './assets/login-building-864.webp'
 import './style.css'
 
 const inviteKey = 'sr-build-tech-invitation'
@@ -195,7 +197,9 @@ function App() {
   const googleButton = <button className="primary google" onClick={signIn} disabled={working}>
     {working ? 'Opening Google…' : 'Continue with Google'}
   </button>
-  if (!signedIn && !invited && supabase) return <main className="entry-main" aria-label="Sign in">
+  if (!signedIn && !invited && supabase) return <main className="entry-main entry-with-art" aria-label="Sign in">
+    <img className="entry-art" src={loginArtwork} srcSet={compactLoginArtwork+' 864w, '+loginArtwork+' 1800w'}
+      sizes="(width < 700px) min(100vw, 63svh), min(54vw, 98svh)" alt="" fetchPriority="high"/>
     <div className="entry-login">
       {(error || callbackError) && <div className="notice error" role="alert">{error || callbackError}</div>}
       {googleButton}
