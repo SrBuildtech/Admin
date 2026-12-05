@@ -48,7 +48,14 @@
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; }
 @media screen {
-  body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--gradient); }
+  body::before {
+    content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(ellipse 68% 66% at 61% -10%, rgb(255 255 255 / .42), rgb(255 255 255 / .12) 50%, transparent 84%),
+      linear-gradient(117deg, transparent 12%, rgb(255 255 255 / .04) 26%, rgb(255 255 255 / .19) 42%, rgb(255 255 255 / .07) 56%, transparent 71%),
+      radial-gradient(ellipse 55% 64% at 106% 88%, rgb(255 255 255 / .23), transparent 82%),
+      var(--gradient);
+  }
 }
 button, input, select { font: inherit; }
 button, a, summary, select { cursor: pointer; }
