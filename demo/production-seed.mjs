@@ -1,4 +1,5 @@
 import { writeFile } from 'node:fs/promises'
+import { jsPDF } from 'jspdf'
 import { createDemoDatabase, demoOwner } from './seed.mjs'
 
 // Keep this in foreign-key order. Warehouse balances are built by the stock
@@ -19,6 +20,16 @@ const tables = [
 const batch = 'sr-build-tech-sample-2026-12'
 const prefix = 'Sample · '
 const literal = value => '$sample_data$' + JSON.stringify(value) + '$sample_data$'
+
+function sampleDeliveryReceipt() {
+  const document = new jsPDF({compress:true})
+  document.setFontSize(20)
+  document.text('Sample delivery receipt',20,25)
+  document.setFontSize(12)
+  document.text(['SR Build Tech sample records','Received by: Demo site supervisor',
+    'Training example. No actual delivery.'],20,45)
+  return '\\x'+Buffer.from(document.output('arraybuffer')).toString('hex')
+}
 
 async function generate() {
   const db = await createDemoDatabase()
@@ -52,6 +63,7 @@ async function generate() {
         // Temporary documents use their own numbers, without advancing production sequences.
         for (const key of ['number','entry_number']) if (typeof row[key]==='number') row[key]=-900000+row[key]
         if (table==='erp_trade.stock_moves') row.id=-900000+row.id
+        if (table==='erp_fulfil.delivery_proofs') row.content=sampleDeliveryReceipt()
         if ('created_by' in row) row.created_by=demoOwner.id
         if ('uploaded_by' in row) row.uploaded_by=demoOwner.id
       }
@@ -78,7 +90,7 @@ async function generate() {
   insert into erp_demo.records values ('${batch}','${table}',${literal(recorded)}::jsonb);`)
       if(table==='erp_trade.invoices') {
         const snapshots = rows.map(({id,supplier_snapshot})=>({id,supplier_snapshot}))
-        inserts.push(`  update erp_trade.invoices i set supplier_snapshot=x.supplier_snapshot
+        inserts.push(`  update erp_trade.invoices i set supplier_snapshot=x.supplier_snapshot,invoice_prefix='DEMO'
     from jsonb_to_recordset(${literal(snapshots)}::jsonb) x(id uuid,supplier_snapshot jsonb) where i.id=x.id;`)
       }
     }
@@ -145,7 +157,8 @@ if (process.argv.includes('--verify')) {
     await db.exec(sql)
     const result = await db.query(`select count(*) tables, sum(jsonb_array_length(row_keys)) records from erp_demo.records`)
     const after = (await db.query('select erp_billing.next_invoice_number() n')).rows[0].n
-    if (before!==after || Number(result.rows[0].tables)!==tables.length+1) throw new Error('Unexpected sample seed result')
+    const invoices = (await db.query("select count(*) n from erp_trade.invoices where invoice_ref ~ '^DEMO-[0-9]+$'")).rows[0].n
+    if (before!==after || Number(result.rows[0].tables)!==tables.length+1 || Number(invoices)!==7) throw new Error('Unexpected sample seed result')
     console.log('Verified sample load and unchanged invoice numbering',result.rows[0])
   } catch (error) {
     throw new Error([error.message,error.detail,error.where].filter(Boolean).join('\n'))
