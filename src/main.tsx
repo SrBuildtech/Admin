@@ -198,23 +198,27 @@ function App() {
     {working ? 'Opening Google…' : 'Continue with Google'}
   </button>
   if (!signedIn && !invited && supabase) return <main className="entry-main entry-with-art" aria-label="Sign in">
-    <div className="entry-artwork">
-      <img className="entry-art" src={loginArtwork} srcSet={compactLoginArtwork+' 864w, '+loginArtwork+' 1800w'}
-        sizes="(width < 700px) and (height < 640px) min(100vw, 47svh), (width < 700px) min(100vw, 56.8svh), min(calc(54vw - 1.2rem), 98svh)"
-        alt="" fetchPriority="high"/>
-    </div>
     <section className="entry-login" aria-labelledby="login-title">
-      <p className="entry-privacy"><ShieldCheck size={16} aria-hidden="true"/> Only for staff use</p>
-      <div className="entry-intro">
-        <h1 id="login-title">SR Build Tech</h1>
-        <p>Business Management</p>
+      <header className="entry-login-header">
+        <p className="entry-privacy"><ShieldCheck size={16} aria-hidden="true"/> Private workspace</p>
+        <div className="entry-intro">
+          <h1 id="login-title">SR Build Tech</h1>
+          <p>Business Management</p>
+        </div>
+      </header>
+      <div className="entry-artwork">
+        <img className="entry-art" src={loginArtwork} srcSet={compactLoginArtwork+' 864w, '+loginArtwork+' 1800w'}
+          sizes="(width < 700px) and (height < 640px) min(100vw, 47svh), (width < 700px) min(100vw, 56.8svh), min(calc(54vw - 1.2rem), 98svh)"
+          alt="" fetchPriority="high"/>
       </div>
-      <p>Continue with your approved Google account.</p>
-      {(error || callbackError) && <div className="notice error" role="alert">{error || callbackError}</div>}
-      {googleButton}
-      <div className="entry-note">
-        <p>Need access? Ask your administrator for an invitation.</p>
-        <p>Build by Damcraft Studio</p>
+      <div className="entry-login-actions">
+        <p>Continue with your approved Google account.</p>
+        {(error || callbackError) && <div className="notice error" role="alert">{error || callbackError}</div>}
+        {googleButton}
+        <div className="entry-note">
+          <p>Need access? Ask your administrator for an invitation.</p>
+          <p>Build by Damcraft Studio</p>
+        </div>
       </div>
     </section>
   </main>
