@@ -297,7 +297,9 @@ export function Workspace({ access, signOut, lock, openProfile, busy, accountErr
         <div className="nav-heading">Access management</div>
         {tabs.map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => select(key)}><Icon size={19}/><span>{titles[key]}</span></button>)}
       </nav>}
-      <div className="sidebar-footer"><ShieldCheck size={18}/><span>Private workspace</span></div>
+      <div className="sidebar-footer"><ShieldCheck size={18} aria-hidden="true"/><span>Private workspace
+        <small>Build by Damcraft Studio</small>
+      </span></div>
     </aside>
     <div className="workspace">
       <header className="topbar">

@@ -106,6 +106,8 @@ input:not([type=checkbox]), select { width: 100%; min-width: 0; min-height: 42px
 .sidebar nav button.selected { background: var(--soft); font-weight: 600; }
 .sidebar nav button.selected::before { content: ''; position: absolute; inset-inline-start: .24rem; inset-block: 27%; width: 3px; background: var(--ink); }
 .sidebar-footer { margin-top: auto; display: flex; gap: .55rem; align-items: center; border-top: 1px solid var(--line); padding: 1rem .65rem .2rem; color: var(--muted); font-size: .86rem; white-space: nowrap; }
+.sidebar-footer > svg { align-self: start; flex: none; }
+.sidebar-footer small { display: block; margin-top: .15rem; font-size: .78rem; }
 @media (width >= 1024px) {
   .collapsed .sidebar .brand > span:last-child, .collapsed .sidebar nav span, .collapsed .nav-heading, .collapsed .sidebar-footer span { display: none; }
   .collapsed .sidebar .brand, .collapsed .sidebar nav button, .collapsed .sidebar-footer { justify-content: center; padding-inline: 0; }
