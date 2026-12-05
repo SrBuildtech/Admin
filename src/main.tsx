@@ -204,7 +204,7 @@ function App() {
         alt="" fetchPriority="high"/>
     </div>
     <section className="entry-login" aria-labelledby="login-title">
-      <p className="entry-privacy"><ShieldCheck size={16} aria-hidden="true"/> Private workspace</p>
+      <p className="entry-privacy"><ShieldCheck size={16} aria-hidden="true"/> Only for staff use</p>
       <div className="entry-intro">
         <h1 id="login-title">SR Build Tech</h1>
         <p>Business Management</p>
@@ -212,7 +212,10 @@ function App() {
       <p>Continue with your approved Google account.</p>
       {(error || callbackError) && <div className="notice error" role="alert">{error || callbackError}</div>}
       {googleButton}
-      <p className="entry-note">Need access? Ask your administrator for an invitation.</p>
+      <div className="entry-note">
+        <p>Need access? Ask your administrator for an invitation.</p>
+        <p>Build by Damcraft Studio</p>
+      </div>
     </section>
   </main>
 
