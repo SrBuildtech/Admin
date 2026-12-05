@@ -47,6 +47,14 @@ function scaled(value: string | number, places: number) {
 function roundRatio(numerator: bigint, denominator: bigint) {
   return (numerator + denominator / 2n) / denominator
 }
+function discountInPaise(base: bigint, rate: string | number) {
+  return roundRatio(base * scaled(rate, 2), 10000n)
+}
+export function unitDiscount(sellingRate: number, discountRate: number) {
+  const base = scaled(sellingRate, 2)
+  const discount = discountInPaise(base, discountRate)
+  return { amount: Number(discount) / 100, finalRate: Number(base - discount) / 100 }
+}
 export function previewTotals(lines: DraftLine[], sale: boolean, extra: string, extraGst: string, sameState: boolean, roundTotal = false) {
   const totals = { taxable: 0n, discount: 0n, cgst: 0n, sgst: 0n, igst: 0n, charges: 0n }
   function addGst(base: bigint, rate: bigint) {
@@ -63,7 +71,7 @@ export function previewTotals(lines: DraftLine[], sale: boolean, extra: string, 
       if (!line.product) continue
       const quantity = scaled(line.quantity, 3)
       const base = roundRatio(quantity * scaled(sale ? line.product.sale_rate : line.rate, 2), 1000n)
-      const discount = sale ? roundRatio(base * scaled(line.discount, 2), 10000n) : 0n
+      const discount = sale ? discountInPaise(base, line.discount) : 0n
       if (discount > base) return null
       totals.discount += discount
       totals.taxable += base - discount

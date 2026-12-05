@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Boxes, ClipboardCopy, Plus, Printer, RotateCcw, Search, Trash2, Truck } from 'lucide-react'
+import { Boxes, ClipboardCopy, Ellipsis, History, Pencil, Plus, Printer, RotateCcw, Search, Trash2, Truck } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
 import {
   type Category, type Contact, type DocumentRow, type DraftLine, type Invoice,
   type Movements, type Product, type Purchase, type TradeTab, documentNumber,
-  formatDate, localGstName, money, previewTotals, quantities, stateName, states,
+  formatDate, localGstName, money, previewTotals, quantities, stateName, states, unitDiscount,
 } from './trade-model'
 import { SearchableSelect, Modal, Table } from './controls'
 import { PurchaseHistory } from './purchase-history'
@@ -86,7 +86,7 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
   const rows = data?.rows.slice(0, PAGE_SIZE) ?? []
   const categories = data?.categories ?? []
   const headers = section === 'inventory'
-    ? ['Product', 'Category', 'On hand', 'Status', 'Selling rate', ...(hasInventoryCost ? ['Avg. cost'] : []), 'Actions']
+    ? ['Product name', 'Category', 'On hand', 'Status', 'Selling rate', ...(hasInventoryCost ? ['Cost price'] : []), 'Max discount', 'Action', 'More']
     : isDocument
     ? ['Document', section === 'sales' ? 'Customer' : 'Vendor', 'Date', 'Status', ...(section === 'sales' || hasPurchaseCost ? ['Total'] : []), 'Actions']
     : section==='vendors' ? ['Firm name','Contact person','Contact number','Email','Address','GSTIN','Supplied SKUs','Actions']
@@ -108,7 +108,7 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
       <button className={historical?'primary':'secondary'} aria-pressed={historical} onClick={()=>setHistorical(true)}>Historical purchases</button>
     </div>}
     {historical && canRead && <PurchaseHistory prices={hasPurchaseCost}/>}
-    {canRead && !historical && <section className="panel">
+    {canRead && !historical && <section className={section === 'inventory' ? 'panel inventory-directory' : 'panel'}>
       <div className="panel-head"><h2>{section === 'sales' ? 'Invoice directory' : section === 'purchases' ? 'Purchase orders' : section === 'inventory' ? 'Product directory' : 'Contact directory'}</h2>
         <label className="search"><Search size={18}/><input aria-label={'Search ' + labels.title.toLowerCase()} value={query} placeholder="Search…" onChange={event => { setQuery(event.target.value); setPage(0) }}/></label>
       </div>
@@ -118,12 +118,17 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
           if (section === 'inventory') {
             const item = row as Product
             const status = item.stock === 0 ? 'Out of stock' : item.stock <= item.low_stock ? 'Low stock' : 'In stock'
+            const discount = unitDiscount(item.sale_rate, item.max_discount)
             return <tr key={item.id}><td><strong>{item.name}</strong><small className="cell-meta">{item.sku}</small></td>
               <td>{categories.find(category => category.id === item.category_id)?.name ?? '—'}</td>
               <td>{quantities.format(item.stock)} {item.unit}</td><td><span className={'badge ' + (status === 'In stock' ? 'green' : status === 'Low stock' ? 'amber' : '')}>{status}</span></td>
               <td>{money.format(item.sale_rate)}</td>{hasInventoryCost && <td>{item.average_cost === undefined ? '—' : money.format(item.average_cost)}</td>}
-              <td><div className="row-actions"><button className="quiet" onClick={() => setDetailId(item.id)}>History</button>
-                {can('edit') && <button className="quiet" onClick={() => showEditor({ kind: 'record', row })}>Edit</button>}</div></td></tr>
+              <td><strong>{item.max_discount}%</strong>
+                <small className="cell-meta">Discount {money.format(discount.amount)}</small>
+                <small className="cell-meta">After discount {money.format(discount.finalRate)}</small></td>
+              <td>{onReorder ? <button type="button" className="primary inventory-reorder" onClick={() => onReorder(item)}>Reorder</button> : '—'}</td>
+              <td><ProductActions product={item} onHistory={() => setDetailId(item.id)}
+                onEdit={can('edit') ? () => showEditor({ kind: 'record', row }) : undefined}/></td></tr>
           }
           if (isDocument) {
             const item = row as DocumentRow
@@ -149,6 +154,24 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
       <RecordEditor section={section} editor={editor} categories={categories} close={() => setEditor(undefined)} submit={submit} busy={busy}/>)}
     {canRead && detailId && (section === 'inventory' || isDocument) && <TradeDetail section={section} id={detailId} revision={revision}
       close={() => setDetailId(undefined)} canReceive={can('approve')} canOpenStock={can('edit') && hasInventoryCost} canPrint={can('print')} canCopy={can('export')} onReturn={onReturn} busy={busy} submit={submit}/>}
+  </>
+}
+
+function ProductActions({ product, onHistory, onEdit }: { product: Product; onHistory: () => void; onEdit?: () => void }) {
+  const actions = useRef<HTMLDivElement>(null)
+  const actionsId = 'product-actions-' + product.id
+  function choose(action: () => void) {
+    actions.current?.hidePopover()
+    action()
+  }
+  return <>
+    <button type="button" className="icon-button" aria-label={'More actions for ' + product.name} popoverTarget={actionsId}>
+      <Ellipsis size={22} aria-hidden="true"/>
+    </button>
+    <div popover="auto" id={actionsId} ref={actions} role="group" aria-label={'Actions for ' + product.name} className="product-actions">
+      <button type="button" className="quiet" onClick={() => choose(onHistory)}><History size={16} aria-hidden="true"/>History</button>
+      {onEdit && <button type="button" className="quiet" onClick={() => choose(onEdit)}><Pencil size={16} aria-hidden="true"/>Edit</button>}
+    </div>
   </>
 }
 

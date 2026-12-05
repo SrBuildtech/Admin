@@ -170,6 +170,19 @@ input:not([type=checkbox]), select { width: 100%; min-width: 0; min-height: 42px
 table { border-collapse: collapse; width: 100%; text-align: left; font-size: var(--body-size); }
 th, td { padding: .8rem 1rem; border-top: 1px solid var(--line); white-space: nowrap; }
 th { background: transparent; color: var(--muted); font-size: .79rem; }
+.inventory-directory :is(th, td) { padding-inline: .75rem; }
+.inventory-directory td:first-child { min-inline-size: 11rem; white-space: normal; }
+.inventory-directory td:nth-child(2) { min-inline-size: 8rem; white-space: normal; }
+.inventory-reorder { padding-inline: .7rem; font-size: .9rem; }
+.product-actions {
+  padding: .25rem; min-inline-size: 8rem; border: 1px solid var(--line); border-radius: .65rem;
+  background: var(--gradient); color: var(--ink); box-shadow: 0 .4rem 1.2rem #24242426;
+}
+.product-actions:popover-open { display: grid; }
+.product-actions .quiet { justify-content: flex-start; gap: .55rem; min-height: 42px; }
+@supports (position-area: block-end span-inline-start) {
+  .product-actions { position-area: block-end span-inline-start; position-try-fallbacks: flip-block; margin: .25rem 0; }
+}
 .identity { font-weight: 600; }
 .identity .avatar { margin-right: .6rem; vertical-align: middle; }
 .badge { color: var(--ink); background: var(--soft); border-radius: 999px; padding: .2rem .57rem; font-size: .8rem; font-weight: 700; }
