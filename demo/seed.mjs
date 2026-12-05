@@ -33,7 +33,7 @@ export async function createDemoDatabase({ empty = false } = {}) {
       create role anon;
       create role authenticated;
       create schema auth;
-      create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+      create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,confirmation_sent_at timestamptz);
       create table auth.identities(user_id uuid references auth.users(id),provider text,identity_data jsonb);
       create function auth.uid() returns uuid language sql stable as $$
         select nullif(current_setting('demo.uid',true),'')::uuid
@@ -48,7 +48,7 @@ export async function createDemoDatabase({ empty = false } = {}) {
     }
     const sampleUsers=[{...demoOwner,name:'Demo Administrator'},...employees.map(employee=>({...employee,id:randomUUID()}))]
     for(const user of sampleUsers) {
-      await db.query('insert into auth.users values($1,$2,now())',[user.id,user.email])
+      await db.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[user.id,user.email])
       await db.query("insert into auth.identities values($1,'google',$2)",[user.id,{ email:user.email,email_verified:true }])
     }
     await db.query('select erp_access.bootstrap_owner($1)',[demoOwner.email])

@@ -23,7 +23,7 @@ before(async () => {
     create role anon;
     create role authenticated;
     create schema auth;
-    create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+    create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,confirmation_sent_at timestamptz);
     create table auth.identities(user_id uuid references auth.users(id),provider text,identity_data jsonb);
     create function auth.uid() returns uuid language sql stable as $$
       select nullif(current_setting('test.uid',true),'')::uuid
@@ -36,7 +36,7 @@ before(async () => {
   }
   for (const [id,name] of [[owner,'owner'],[clerk,'clerk'],[outsider,'outsider']]) {
     const email = name + '@gmail.com'
-    await db.query('insert into auth.users values($1,$2,now())',[id,email])
+    await db.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[id,email])
     await db.query("insert into auth.identities values($1,'google',$2)",[id,JSON.stringify({ email,email_verified:true })])
   }
   await db.exec("select erp_access.bootstrap_owner('owner@gmail.com')")
