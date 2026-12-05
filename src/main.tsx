@@ -198,8 +198,10 @@ function App() {
     {working ? 'Opening Google…' : 'Continue with Google'}
   </button>
   if (!signedIn && !invited && supabase) return <main className="entry-main entry-with-art" aria-label="Sign in">
-    <img className="entry-art" src={loginArtwork} srcSet={compactLoginArtwork+' 864w, '+loginArtwork+' 1800w'}
-      sizes="(width < 700px) min(100vw, 63svh), min(54vw, 98svh)" alt="" fetchPriority="high"/>
+    <div className="entry-artwork">
+      <img className="entry-art" src={loginArtwork} srcSet={compactLoginArtwork+' 864w, '+loginArtwork+' 1800w'}
+        sizes="(width < 700px) min(100vw, 56.8svh), min(54vw, 98svh)" alt="" fetchPriority="high"/>
+    </div>
     <div className="entry-login">
       {(error || callbackError) && <div className="notice error" role="alert">{error || callbackError}</div>}
       {googleButton}
