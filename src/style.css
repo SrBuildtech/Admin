@@ -19,10 +19,9 @@
   --ink: #242424;
   --paper: #ffffff;
   --lavender: #c7c4f1;
-  --sand: #e9e2d7;
   --success: #5dd644;
   --attention: #fe6a3a;
-  --gradient: linear-gradient(to bottom right, var(--lavender), var(--sand));
+  --gradient: linear-gradient(to bottom right, #f2f1ed, #f6debc);
   --canvas: color-mix(in srgb, var(--lavender) 13%, var(--paper));
   --soft: color-mix(in srgb, var(--lavender) 40%, transparent);
   --line: color-mix(in srgb, var(--ink) 14%, var(--paper));
