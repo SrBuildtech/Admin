@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Plus, Search } from 'lucide-react'
+import { Download, Plus, Search } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
 import { DeliveryProofs } from './delivery-proofs'
 import { SearchableSelect, Modal, Table } from './controls'
 import { useWarehouses, WarehouseSelect } from './fulfil-fields'
 import { formatDate, money, quantities } from './trade-model'
+import { readExportPages, workbookRecordCode, writeWorkbook, type Column } from './workbook'
 
 export type FulfilTab = 'staff' | 'delivery' | 'warehouse'
 type Section = FulfilTab | 'warehouse_stock' | 'transfers' | 'attendance' | 'leaves' | 'payroll' | 'staff_activity' | 'staff_performance'
@@ -46,6 +47,12 @@ const headers: Record<Section,string[]> = {
   staff_activity:['When','Event'],
   staff_performance:['Metric','Entries','Total'],
 }
+const staffExportColumns = {
+  attendance: [{key:'work_date',label:'Date'},{key:'status',label:'Status'},{key:'notes',label:'Notes'}],
+  leaves: [{key:'starts_on',label:'From'},{key:'ends_on',label:'Through'},{key:'reason',label:'Reason'},{key:'status',label:'Status'}],
+  payroll: [{key:'booked_on',label:'Date'},{key:'kind',label:'Type'},{key:'amount',label:'Amount (INR)'},
+    {key:'reference',label:'Reference'},{key:'ledger',label:'Ledger'}],
+} satisfies Record<string, Column[]>
 export function Fulfilment({ tab,access,initialSearch = '',importAction }: { tab: FulfilTab; access: Access; initialSearch?: string; importAction?: ReactNode }) {
   const can = (key: string) => access.permissions.includes(key)
   const [section,setSection] = useState<Section>(tab)
@@ -57,6 +64,8 @@ export function Fulfilment({ tab,access,initialSearch = '',importAction }: { tab
   const [page,setPage] = useState(0)
   const [revision,setRevision] = useState(0)
   const [error,setError] = useState('')
+  const [exportError,setExportError] = useState('')
+  const [exporting,setExporting] = useState(false)
   const [notice,setNotice] = useState('')
   const { locations } = useWarehouses(tab==='warehouse',revision)
   const readable = section === 'delivery' ? can('delivery.view') : tab === 'staff' ? can('hr.view') && (section !== 'payroll' || can('hr.manage_payments'))
@@ -76,7 +85,25 @@ export function Fulfilment({ tab,access,initialSearch = '',importAction }: { tab
   },[section,parent?.id,page,query,readable,revision])
 
   function go(next: Section,row?: Row) {
-    setSection(next); setRows(undefined); setParent(row); setPage(0); setQuery(''); setError('')
+    setSection(next); setRows(undefined); setParent(row); setPage(0); setQuery(''); setError(''); setExportError('')
+  }
+  const staffExport = section==='attendance' || section==='leaves' || section==='payroll' ? section : undefined
+  const canExportStaff = readable && staffExport && parent && ['hr.export','excel.view','excel.export'].every(can)
+  async function exportStaff(dataset: keyof typeof staffExportColumns, employee: Row) {
+    setExporting(true);setExportError('')
+    try {
+      const records = await readExportPages(page_number=>rpc<Row[]>('erp_fulfil_read',{
+        section:dataset,record_id:employee.id,page_number,
+      }))
+      const columns = [{key:'record_code',label:'Record code'},{key:'employee_code',label:'Employee code'},
+        {key:'employee',label:'Employee'},...staffExportColumns[dataset]]
+      const rows = await Promise.all(records.map(async ({ id, expense_id, ...row })=>({
+        ...row, ledger:expense_id?'Expense recorded':null,
+        record_code:await workbookRecordCode(dataset,id),employee_code:employee.code ?? '',employee:employee.name ?? '',
+      })))
+      await writeWorkbook('sr-build-tech-'+dataset,columns,rows,titles[dataset]+' · '+employee.name)
+    } catch(err) {setExportError(errorMessage(err))}
+    finally {setExporting(false)}
   }
   function open(operation: string,title: string,row?: Row,fields?: Record<string,unknown>,question?: string) {
     setEditor({ operation,title,row,fields,question })
@@ -127,6 +154,7 @@ export function Fulfilment({ tab,access,initialSearch = '',importAction }: { tab
     </div></div>
     {notice && <div className="notice" role="status">{notice}</div>}
     {error && <div className="notice error" role="alert">{error}<button className="secondary" onClick={() => setRevision(value=>value+1)}>Retry</button></div>}
+    {exportError && <div className="notice error" role="alert">{exportError}</div>}
     {tab==='warehouse' && <div className="finance-tabs">
       <button className={section==='warehouse'?'primary':'secondary'} onClick={() => go('warehouse')}>Locations</button>
       <button className={section==='transfers'?'primary':'secondary'} onClick={() => go('transfers')}>Transfer history</button>
@@ -140,6 +168,8 @@ export function Fulfilment({ tab,access,initialSearch = '',importAction }: { tab
     </div>}
     {readable && <section className="panel">
       <div className="panel-head"><h2>{parent ? parent.name + ' · ' + titles[section] : titles[section]}</h2><div className="row-actions">
+        {canExportStaff && <button className="secondary" disabled={exporting || !rows} onClick={() => exportStaff(staffExport,parent)}>
+          <Download size={16}/>{exporting?'Preparing Excel…':'Download Excel'}</button>}
         {section==='attendance' && can('hr.edit') && parent?.active && <button className="secondary" onClick={() => open('attendance.save','Record attendance',undefined,{staff_id:parent.id})}>Record attendance</button>}
         {section==='leaves' && can('hr.create') && parent?.active && <button className="secondary" onClick={() => open('leave.create','Request leave',undefined,{staff_id:parent.id})}>Add leave</button>}
         {section==='payroll' && can('hr.manage_payments') && parent?.active && <button className="secondary" onClick={() => open('payroll.create','Record salary or advance',undefined,{staff_id:parent.id})}>Record payment</button>}

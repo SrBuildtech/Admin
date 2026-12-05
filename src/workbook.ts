@@ -4,6 +4,23 @@ export type RecordValue = string | number | boolean | null
 export type ExportRow = Record<string, RecordValue>
 export type Column = { key: string; label: string }
 
+export async function readExportPages<T extends { id: string }>(readPage: (page: number) => Promise<T[]>) {
+  const pageSize = 25
+  const records = new Map<string,T>()
+  for (let page = 0; ; page++) {
+    const rows = await readPage(page)
+    const previousSize = records.size
+    for (const row of rows.slice(0,pageSize)) records.set(row.id,row)
+    if (rows.length <= pageSize) return [...records.values()]
+    if (records.size === previousSize) throw new Error('Could not finish reading all records. Please retry the export.')
+  }
+}
+
+export async function workbookRecordCode(dataset: string, id: string) {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(dataset+':'+id))
+  return 'SR-'+Array.from(new Uint8Array(hash,0,12),byte=>byte.toString(16).padStart(2,'0')).join('').toUpperCase()
+}
+
 export async function writeWorkbook(filename: string, columns: Column[], rows: ExportRow[], title?: string) {
   const { default: write } = await import('write-excel-file/browser')
   const header = columns.map(column => ({ value: column.label, fontWeight: 'bold' as const, backgroundColor: '#E9F4EE', color: '#163E2D' }))

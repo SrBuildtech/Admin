@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Plus, Printer, Search } from 'lucide-react'
+import { Download, Plus, Printer, Search } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
 import { SearchableSelect, Modal, Table } from './controls'
 import { DocumentEditor } from './trade'
-import { type ExportRow, writeReportPdf, writeWorkbook } from './workbook'
+import { type Column, type ExportRow, readExportPages, workbookRecordCode, writeReportPdf, writeWorkbook } from './workbook'
 import { WarehouseField } from './fulfil-fields'
 import { formatDate, money, quantities } from './trade-model'
 
@@ -28,6 +28,14 @@ const headings = {
 const stages = ['Not contacted','New lead','Contacted','Interested','Quotation sent','Follow-up pending','Converted','Not interested']
 const quoteNumber = (number: number) => 'QT-' + String(number).padStart(5,'0')
 const amount = (value?: number | null) => value == null ? '—' : money.format(value)
+const rateExportDate = new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})
+const rateExportColumns: Column[] = [
+  {key:'record_code',label:'Record code'},{key:'sku',label:'SKU'},{key:'product',label:'Product'},
+  {key:'name',label:'Vendor'},{key:'phone',label:'Vendor phone'},{key:'quoted_rate',label:'Latest quote (INR)'},
+  {key:'quoted_on',label:'Quote date'},{key:'freight_per_unit',label:'Freight per unit (INR)'},
+  {key:'quote_landed',label:'Quoted landed cost (INR)'},{key:'purchase_rate',label:'Last purchase rate (INR)'},
+  {key:'purchased_on',label:'Received on (IST)'},{key:'landed_cost',label:'Last landed cost (INR)'},
+]
 
 export function OperationsWorkspace({ tab, access, initialProduct, clearInitial, initialSearch = '' }: {
   tab: OperationsTab; access: Access; initialSearch?: string; initialProduct?: Choice; clearInitial: () => void
@@ -48,6 +56,7 @@ export function OperationsWorkspace({ tab, access, initialProduct, clearInitial,
   const [warehouse,setWarehouse] = useState('')
   const [notice,setNotice] = useState('')
   const [exporting,setExporting]=useState(false)
+  const [exportError,setExportError]=useState('')
   const request = useRef<{ key: string; input: string } | null>(null)
   const isLow = section === 'low_stock'
   const canRead = section === 'quotations' ? can('sales.view') : section === 'rates' ? Boolean(product) : true
@@ -100,6 +109,22 @@ export function OperationsWorkspace({ tab, access, initialProduct, clearInitial,
     finally {setExporting(false)}
   }
   const canExportReorders=tab==='reorders' && !isLow && can('excel.view') && can('excel.export') && can('reorders.export')
+  const canExportRates=tab==='rates' && ['excel.view','excel.export','vendors.view','vendors.view_purchase_prices','vendors.export'].every(can)
+  async function exportRates(item: Choice) {
+    setExporting(true);setExportError('')
+    try {
+      const records = await readExportPages(async page_number=>(await rpc<{rows:Rate[]}>('erp_operations_read',{
+        section:'rates',product_key:item.id,page_number,search_term:query,
+      })).rows)
+      const rows = await Promise.all(records.map(async row=>({
+        ...row, product:item.name, sku:item.sku ?? '',
+        purchased_on:row.purchased_on ? rateExportDate.format(new Date(row.purchased_on)) : null,
+        record_code:await workbookRecordCode('vendor_rates',item.id+':'+row.id),
+      })))
+      await writeWorkbook('sr-build-tech-vendor-rates',rateExportColumns,rows,'Vendor rate comparison · '+item.name)
+    } catch(err) {setExportError(errorMessage(err))}
+    finally {setExporting(false)}
+  }
   const [title,description] = headings[tab]
   const columns = tab === 'followups' ? ['Customer','Due date','Stage','Assigned to','Expected value','Actions'] :
     tab === 'quotations' ? ['Quotation','Customer','Valid through','Status','Total','Actions'] :
@@ -116,15 +141,18 @@ export function OperationsWorkspace({ tab, access, initialProduct, clearInitial,
       <div className="row-actions">
       {canExportReorders && <button className="secondary" disabled={exporting} onClick={()=>exportReorders('xlsx')}>Export Excel</button>}
       {canExportReorders && can('reorders.print') && <button className="secondary" disabled={exporting} onClick={()=>exportReorders('pdf')}>Download PDF</button>}
+      {canExportRates && product && <button className="secondary" disabled={exporting || !rows} onClick={()=>exportRates(product)}>
+        <Download size={16}/>{exporting?'Preparing Excel…':'Download Excel'}</button>}
       {add && <button className="primary"  onClick={() => edit(add.editor)}><Plus size={18}/>{add.text}</button>}</div></div>
     {notice && <div className="notice" role="status">{notice}</div>}
     {error && <div className="notice error" role="alert">{error}<button className="secondary" onClick={() => setRevision(value => value + 1)}>Retry</button></div>}
+    {exportError && <div className="notice error" role="alert">{exportError}</div>}
     {tab === 'reorders' && <div className="finance-tabs" aria-label="Reorder views">
       <button className={!isLow ? 'primary' : 'secondary'} aria-pressed={!isLow} onClick={() => { if (isLow) { resetList(); setSection('reorders') } }}>Requests</button>
       <button className={isLow ? 'primary' : 'secondary'} aria-pressed={isLow} onClick={() => { if (!isLow) { resetList(); setSection('low_stock') } }}>Low-stock suggestions</button>
     </div>}
     {tab === 'rates' && <section className="panel operations-selection"><Picker label="Product to compare" choice="products" selected={product}
-      select={next => { resetList(); setProduct(next) }}/></section>}
+      select={next => { resetList(); setProduct(next); setExportError('') }}/></section>}
     {canRead && <section className="panel">
       <div className="panel-head"><h2>{isLow ? 'Low-stock suggestions' : tab === 'rates' ? product?.name : title}</h2>
         <label className="search"><Search size={18}/><input aria-label={'Search ' + title.toLowerCase()} placeholder="Search…" value={query}
