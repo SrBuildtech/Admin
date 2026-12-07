@@ -40,7 +40,7 @@ export const permissionGroups = Object.entries(modules).map(([module, label]) =>
   permissions: (module === 'access' ? Object.keys(actions).slice(10) : Object.keys(actions).slice(0, 10))
     .map(action => ({ key: module + '.' + action, label: actions[action as keyof typeof actions] })),
 }))
-export type Access = { email: string; role: string; owner: boolean; permissions: string[] }
+export type Access = { email: string; role: string; owner: boolean; permissions: string[]; display_name?: string; avatar_url?: string }
 export type Role = { id: string; name: string; kind: 'owner' | 'admin' | 'preset' | 'custom'; permissions: string[] }
 export type Assignment = { role_id: string; grants: string[]; denials: string[] }
 export type Member = Assignment & { display_name?: string; user_id: string; email: string; active: boolean }

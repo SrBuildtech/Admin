@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText, PackageSearch, ChartSpline, ContactRound, Building, PackageCheck, ChartNoAxesCombined, Bell, RefreshCw } from 'lucide-react'
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText, PackageSearch, ChartSpline, ContactRound, Building, PackageCheck, ChartNoAxesCombined, Bell, RefreshCw, ChevronDown, ChevronRight, KeyRound, Settings, PanelsTopLeft } from 'lucide-react'
 import { errorMessage, permissionGroups, rpc, sendInvitationEmail, type Access, type Assignment, type Directory, type Member, type Role } from './access'
 
 import { SearchableSelect, Modal, Table } from './controls'
@@ -80,8 +80,83 @@ function isAccessTab(tab: Tab | undefined): tab is AccessTab {
 }
 const date = (value: string) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-export function Workspace({ access, signOut, lock, openProfile, busy, accountError }: {
-  access: Access; signOut: () => void; lock?: () => void; openProfile: () => void; busy: boolean; accountError: string
+type NavigationItem = { key: Tab; icon: typeof Menu }
+
+function SidebarGroup({ label, icon: GroupIcon, items, current, rail, onExpand, onSelect, defaultOpen = false }: {
+  label: string; icon: typeof Menu; items: NavigationItem[]; current?: Tab; rail: boolean;
+  onExpand: () => void; onSelect: (tab: Tab) => void; defaultOpen?: boolean
+}) {
+  const active = items.some(item => item.key === current)
+  const [expanded,setExpanded] = useState(defaultOpen || active)
+  useEffect(() => { if (active) setExpanded(true) },[active,current])
+  if (!items.length) return null
+  const itemList = 'workspace-group-'+label.toLowerCase().replace(/[^a-z]+/g,'-')
+  return <nav aria-label={label} className="sidebar-group">
+    <button type="button" className={'nav-heading' + (active ? ' active-group' : '')} aria-expanded={!rail && expanded}
+      aria-controls={itemList} title={label} aria-label={label} onClick={() => {
+        if (rail) { setExpanded(true); onExpand() }
+        else setExpanded(value => !value)
+      }}>
+      <GroupIcon size={16} aria-hidden="true"/><span>{label}</span><ChevronRight size={14} className="nav-chevron" aria-hidden="true"/>
+    </button>
+    <div className="nav-links" id={itemList} hidden={rail || !expanded}>
+      {items.map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
+        aria-current={current===key?'page':undefined} className={current===key?'selected':''} onClick={()=>onSelect(key)}>
+        <Icon size={17} aria-hidden="true"/><span>{titles[key]}</span>
+      </button>)}
+    </div>
+  </nav>
+}
+
+function AccountMenu({ access, busy, onPin, onPassword, onSettings, onInvoiceSettings, onLock, onSignOut }: {
+  access: Access; busy: boolean; onPin: () => void; onPassword?: () => void;
+  onSettings: () => void; onInvoiceSettings?: () => void; onLock?: () => void; onSignOut: () => void
+}) {
+  const menu=useRef<HTMLDivElement>(null)
+  const [imageFailed,setImageFailed]=useState(false)
+  const [copied,setCopied]=useState('')
+  const name = access.display_name || access.email.split('@')[0].replace(/[._-]+/g,' ')
+  const initials = name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()
+  useEffect(() => { setImageFailed(false) },[access.avatar_url])
+
+  function choose(action: () => void) {
+    menu.current?.hidePopover()
+    action()
+  }
+  const avatar = access.avatar_url && !imageFailed
+    ? <img className="avatar account-avatar" alt="" src={access.avatar_url} referrerPolicy="no-referrer" onError={()=>setImageFailed(true)}/>
+    : <span className="avatar account-avatar" aria-hidden="true">{initials}</span>
+  return <>
+    <button type="button" className="account-profile" aria-label="Profile and security" popoverTarget="workspace-account" title="Profile and security">
+      {avatar}<span className="account-details"><strong>{name}</strong><small>{access.role}</small></span>
+      <ChevronDown size={15} className="account-chevron" aria-hidden="true"/>
+    </button>
+    <div className="account-menu" popover="auto" id="workspace-account" ref={menu} role="group" aria-label="Account actions" onToggle={event => {
+      if (event.newState === 'open') setCopied('')
+    }}>
+      <div className="account-menu-title">{avatar}<div><strong>{name}</strong><p>{access.role}</p></div></div>
+      <div className="account-email">
+        <Mail size={16} aria-hidden="true"/><span>{access.email}</span>
+        <button type="button" className="icon-button" title="Copy email" aria-label="Copy email" onClick={async () => {
+          try { await navigator.clipboard.writeText(access.email); setCopied('Email copied.') }
+          catch { setCopied('Select the email address to copy it.') }
+        }}><Clipboard size={15} aria-hidden="true"/></button>
+      </div>
+      {copied && <p className="account-copy-status" role="status">{copied}</p>}
+      <div className="account-menu-items">
+        <button type="button" onClick={()=>choose(onPin)}><LockKeyhole size={16}/> Manage PIN</button>
+        {onPassword && <button type="button" onClick={()=>choose(onPassword)}><KeyRound size={16}/> Change password</button>}
+        <button type="button" onClick={()=>choose(onSettings)}><Settings size={16}/> Account settings</button>
+        {onInvoiceSettings && <button type="button" onClick={()=>choose(onInvoiceSettings)}><ReceiptText size={16}/> Invoice settings</button>}
+        {onLock && <button type="button" disabled={busy} onClick={()=>choose(onLock)}><ShieldCheck size={16}/> Lock portal</button>}
+        <button type="button" className="account-signout" disabled={busy} onClick={()=>choose(onSignOut)}><LogOut size={16}/> Sign out</button>
+      </div>
+    </div>
+  </>
+}
+
+export function Workspace({ access, signOut, lock, openProfile, openPassword, openSettings, busy, accountError }: {
+  access: Access; signOut: () => void; lock?: () => void; openProfile: () => void; openPassword?: () => void; openSettings: () => void; busy: boolean; accountError: string
 }) {
   const can = (permission: string) => access.permissions.includes(permission)
   const tabs = [
@@ -140,6 +215,16 @@ export function Workspace({ access, signOut, lock, openProfile, busy, accountErr
   const trade = tab && tab!=='dashboard' && tab!=='excel' && tab!=='settings' && tab!=='returns' && tab!=='supplier_returns' && tab!=='treasury' && tab!=='statements' && tab!=='stock_counts' && tab!=='profitability' && tab!=='aging' && tab!=='stock_ledger' && tab!=='sales_register' && tab!=='purchase_register' && tab!=='inventory_report' && tab!=='sales_velocity' && tab!=='customer_sales' && tab!=='vendor_purchasing' && tab!=='product_purchases' && tab!=='sales_trends' && tab!=='purchase_trends' && tab!=='product_sales' && tab!=='action_center' && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) && !isFulfilTab(tab) ? tab : undefined
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
+  const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches)
+  useEffect(() => {
+    const viewport = window.matchMedia('(min-width: 1024px)')
+    const update = (event: MediaQueryListEvent) => {
+      setDesktop(event.matches)
+      if (event.matches) setMobileOpen(false)
+    }
+    viewport.addEventListener('change',update)
+    return () => viewport.removeEventListener('change',update)
+  },[])
   const [initialSearch,setInitialSearch] = useState('')
   const [initialImport,setInitialImport] = useState<ImportKey>()
   const [initialHistorical,setInitialHistorical] = useState(false)
@@ -268,35 +353,18 @@ export function Workspace({ access, signOut, lock, openProfile, busy, accountErr
     {mobileOpen && <button className="scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)}/>}
     <aside id="workspace-navigation" className={'sidebar' + (mobileOpen ? ' open' : '')}>
       <Brand/>
-      {overviewTabs.length > 0 && <nav aria-label="Overview and data">
-        <div className="nav-heading">Workspace</div>
-        {overviewTabs.map(({ key,icon:Icon })=><button key={key} title={titles[key]} aria-label={titles[key]}
-          aria-current={tab===key?'page':undefined} className={tab===key?'selected':''} onClick={()=>select(key)}><Icon size={19}/><span>{titles[key]}</span></button>)}
-      </nav>}
-      {businessTabs.length > 0 && <nav aria-label="Operations">
-        <div className="nav-heading">Operations</div>
-        {businessTabs.map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
-          aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => select(key)}><Icon size={19}/><span>{titles[key]}</span></button>)}
-      </nav>}
-      {(workflowTabs.length > 0 || returnTabs.length > 0) && <nav aria-label="Sales and purchasing workflows">
-        <div className="nav-heading">Sales & purchasing</div>
-        {[...workflowTabs,...returnTabs].map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
-          aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => {if(key==='returns' || key==='supplier_returns')setReturnInvoice(undefined);select(key)}}><Icon size={19}/><span>{titles[key]}</span></button>)}
-      </nav>}
-      {(accountsTabs.length > 0 || treasuryTabs.length > 0) && <nav aria-label="Finance">
-        <div className="nav-heading">Finance</div>
-        {[...accountsTabs,...treasuryTabs].map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
-          aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => select(key)}><Icon size={19}/><span>{titles[key]}</span></button>)}
-      </nav>}
-      {(teamTabs.length > 0 || stockTabs.length>0) && <nav aria-label="Staff and logistics">
-        <div className="nav-heading">Staff & logistics</div>
-        {[...teamTabs,...stockTabs].map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
-          aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => select(key)}><Icon size={19}/><span>{titles[key]}</span></button>)}
-      </nav>}
-      {tabs.length > 0 && <nav aria-label="Access management">
-        <div className="nav-heading">Access management</div>
-        {tabs.map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'selected' : ''} onClick={() => select(key)}><Icon size={19}/><span>{titles[key]}</span></button>)}
-      </nav>}
+      {[
+        { label:'Workspace', icon:PanelsTopLeft, items:overviewTabs, defaultOpen:true },
+        { label:'Operations', icon:Boxes, items:businessTabs, defaultOpen:true },
+        { label:'Sales & purchasing', icon:ReceiptText, items:[...workflowTabs,...returnTabs] },
+        { label:'Finance', icon:Wallet, items:[...accountsTabs,...treasuryTabs] },
+        { label:'Staff & logistics', icon:Truck, items:[...teamTabs,...stockTabs] },
+        { label:'Access management', icon:ShieldCheck, items:tabs },
+      ].map(group => <SidebarGroup key={group.label} {...group} current={tab} rail={desktop && collapsed}
+        onExpand={()=>setCollapsed(false)} onSelect={key=>{
+          if (key==='returns' || key==='supplier_returns') setReturnInvoice(undefined)
+          select(key)
+        }}/>)}
       <div className="sidebar-footer"><ShieldCheck size={18} aria-hidden="true"/><span>Private Workspace
         <small>Build by Damcraft Studio</small>
       </span></div>
@@ -305,18 +373,17 @@ export function Workspace({ access, signOut, lock, openProfile, busy, accountErr
       <header className="topbar">
         <button className="icon-button desktop-toggle" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-controls="workspace-navigation" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}><Menu size={19}/></button>
         <button className="icon-button mobile-toggle" aria-label="Open navigation" aria-controls="workspace-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}><Menu size={19}/></button>
-        <span className="breadcrumb">{tab === 'dashboard' || tab === 'settings' || tab === 'excel' ? 'Workspace' : finance || tab==='treasury' || tab==='statements' || tab==='profitability' || tab==='aging' || tab==='sales_register' || tab==='purchase_register' || tab==='customer_sales' || tab==='vendor_purchasing' || tab==='product_purchases' || tab==='sales_trends' || tab==='purchase_trends' || tab==='product_sales' ? 'Finance' : fulfil || tab==='stock_ledger' || tab==='inventory_report' || tab==='sales_velocity' ? 'Staff & logistics' : trade || operations ? 'Operations' : tab && tab!=='action_center' ? 'Access management' : 'Workspace'}</span>
-        <div className="account">{tab && <button className="icon-button" title={'Refresh '+titles[tab]} aria-label={'Refresh '+titles[tab]}
-          disabled={busy || saving || Boolean(editor || confirmation || invite)} onClick={() => {
-            setPageRefresh(value=>value+1)
-            setRevision(value=>value+1)
-          }}><RefreshCw size={17}/></button>}{hasActionQueues && <ActionBell key={access.email} open={() => select('action_center')} active={tab==='action_center'}/>}
-          <button className="account-profile" aria-label="Profile and security" title="Profile and security" onClick={openProfile}>
-            <span className="avatar">{access.email.slice(0, 2).toUpperCase()}</span>
-            <span className="account-details">{access.email}<small>{access.role} · Profile</small></span>
-          </button>
-          {lock && <button className="icon-button" title="Lock portal" aria-label="Lock portal" disabled={busy} onClick={lock}><LockKeyhole size={18}/></button>}
-          <button className="icon-button" title="Sign out" aria-label="Sign out" disabled={busy} onClick={signOut}><LogOut size={18}/></button></div>
+        <span className="breadcrumb"><span>Workspace</span>{tab && <><ChevronRight size={14} aria-hidden="true"/><strong>{titles[tab]}</strong></>}</span>
+        <div className="account">
+          {tab && <button className="icon-button" title={'Refresh '+titles[tab]} aria-label={'Refresh '+titles[tab]}
+            disabled={busy || saving || Boolean(editor || confirmation || invite)} onClick={() => {
+              setPageRefresh(value=>value+1)
+              setRevision(value=>value+1)
+            }}><RefreshCw size={17}/></button>}
+          {hasActionQueues && <ActionBell key={access.email} open={() => select('action_center')} active={tab==='action_center'}/>}
+          <AccountMenu access={access} busy={busy} onPin={openProfile} onPassword={openPassword} onLock={lock}
+            onSettings={openSettings} onInvoiceSettings={can('settings.view') ? () => select('settings') : undefined} onSignOut={signOut}/>
+        </div>
       </header>
       <main className="content" key={pageRefresh}>
         <Suspense fallback={<div className="panel empty" role="status">Loading page…</div>}>

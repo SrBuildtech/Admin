@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { errorMessage, rpc } from './access'
 import { Modal } from './controls'
 
@@ -79,8 +79,8 @@ export function PinUnlock({ state, onUpdate, signOut, working }: {
   </>
 }
 
-export function PinSettings({ email, enabled, digits, nextDigits, extra, onUpdate, close }: {
-  email: string; enabled: boolean; digits: number; nextDigits: number; extra?: ReactNode; onUpdate: (next: PinState) => void; close: () => void
+export function PinSettings({ email, enabled, digits, nextDigits, onUpdate, close }: {
+  email: string; enabled: boolean; digits: number; nextDigits: number; onUpdate: (next: PinState) => void; close: () => void
 }) {
   const [mode,setMode] = useState<'change'|'remove'>('change')
   const [busy,setBusy] = useState(false)
@@ -136,6 +136,5 @@ export function PinSettings({ email, enabled, digits, nextDigits, extra, onUpdat
         <button className="primary" disabled={busy}>{busy?'Saving…':actual==='remove'?'Turn off PIN lock':'Save PIN'}</button>
       </div>
     </form>
-    {extra && <div className="modal-body account-password">{extra}</div>}
   </Modal>
 }

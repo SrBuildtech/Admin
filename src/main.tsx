@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { LockKeyhole, LogOut, ShieldCheck } from 'lucide-react'
 import { supabase, rpc, errorMessage, clearPortalTabToken, type Access } from './access'
 import { Workspace } from './workspace'
+import { Modal } from './controls'
+import { AccountSettings, accountPhoto } from './account-settings'
 import { announcePinChange, off, pinEvent, portalPin, PinSettings, PinUnlock, type PinState } from './portal-pin'
 import { PasswordAccess, PasswordSettings } from './password-access'
 import loginArtwork from './assets/login-building-1800.webp'
@@ -26,7 +28,7 @@ function App() {
   const [working, setWorking] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [pin,setPin] = useState<PinState>(off)
-  const [profile,setProfile] = useState(false)
+  const [profile,setProfile] = useState<'pin' | 'password' | 'settings' | null>(null)
   const [passwordLogin,setPasswordLogin] = useState(false)
   const [recovering,setRecovering] = useState(false)
   const [settingUp,setSettingUp] = useState(false)
@@ -65,7 +67,7 @@ function App() {
       if (event.key !== pinEvent) return
       accessEpoch.current++
       setAccess(null)
-      setProfile(false)
+      setProfile(null)
       setStatus('loading')
       recheck()
     }
@@ -104,7 +106,7 @@ function App() {
           subject.current = nextSubject
           setAccess(null)
           setError('')
-          setProfile(false)
+          setProfile(null)
           setPin(off)
           if (session) setStatus('loading')
         }
@@ -128,7 +130,7 @@ function App() {
             setPin(pinState)
             if (pinState.locked) {
               setAccess(null)
-              setProfile(false)
+              setProfile(null)
               setError('')
               setStatus('ready')
               return
@@ -145,8 +147,15 @@ function App() {
             }
             const membership = await rpc<Access | null>('erp_session')
             if (current && version === generation && epoch === accessEpoch.current) {
-              setAccess(membership)
-              if (accepted && membership && !pinState.enabled) setProfile(true)
+              const metadata = session.user.user_metadata ?? {}
+              const name = [metadata.display_name,membership?.display_name,metadata.full_name,metadata.name]
+                .find(value => typeof value === 'string' && value.trim())
+              setAccess(membership && {
+                ...membership,
+                display_name: name?.trim().slice(0,120),
+                avatar_url: accountPhoto(metadata.avatar_url) ?? accountPhoto(metadata.picture),
+              })
+              if (accepted && membership && !pinState.enabled) setProfile('pin')
               setError(membership ? '' : inviteError)
               setStatus('ready')
             }
@@ -194,7 +203,7 @@ function App() {
       setSignedIn(false)
       setAccess(null)
       setPin(off)
-      setProfile(false)
+      setProfile(null)
     } catch (err) { setError(errorMessage(err)) }
     finally { setWorking(false) }
   }
@@ -203,7 +212,7 @@ function App() {
     setPin(next)
     if (next.locked) {
       accessEpoch.current++
-      setProfile(false)
+      setProfile(null)
       setAccess(null)
     }
   }
@@ -213,7 +222,7 @@ function App() {
     accessEpoch.current++
     setWorking(true)
     setAccess(null)
-    setProfile(false)
+    setProfile(null)
     setPin({ ...pin, locked:true })
     try {
       updatePin(await portalPin('lock'))
@@ -228,9 +237,14 @@ function App() {
 
   if (access) return <>
     <Workspace access={access} signOut={signOut} lock={pin.enabled ? lock : undefined}
-      openProfile={() => setProfile(true)} busy={working} accountError={error}/>
-    {profile && <PinSettings email={access.email} enabled={pin.enabled} digits={pin.digits ?? 6}
-      nextDigits={pin.digits !== undefined || passwordLogin ? 4 : 6} extra={passwordLogin && <PasswordSettings/>} onUpdate={updatePin} close={() => setProfile(false)}/>}
+      openProfile={() => setProfile('pin')} openPassword={passwordLogin ? () => setProfile('password') : undefined}
+      openSettings={() => setProfile('settings')} busy={working} accountError={error}/>
+    {profile==='pin' && <PinSettings email={access.email} enabled={pin.enabled} digits={pin.digits ?? 6}
+      nextDigits={pin.digits !== undefined || passwordLogin ? 4 : 6} onUpdate={updatePin} close={() => setProfile(null)}/>}
+    {profile==='settings' && <AccountSettings access={access} close={() => setProfile(null)}/>}
+    {profile==='password' && <Modal title="Account password" close={() => setProfile(null)}>
+      <div className="modal-body"><PasswordSettings/></div>
+    </Modal>}
   </>
 
   if (status === 'loading') return <main className="portal-loading" role="status">
