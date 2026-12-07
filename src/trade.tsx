@@ -38,6 +38,7 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
   const [notice, setNotice] = useState('')
   const [editor, setEditor] = useState<Editor>()
   const [detailId, setDetailId] = useState<string>()
+  const [customerPreview, setCustomerPreview] = useState<Contact>()
   const [busy, setBusy] = useState(false)
   const request = useRef<{ key: string; input: string } | null>(null)
   const labels = copy[section]
@@ -142,19 +143,50 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
             <td>{item.contact_person || '—'}</td><td>{item.phone || '—'}</td><td>{item.email || '—'}</td>
             <td className="address-cell">{item.address || '—'}</td><td>{item.gstin || '—'}</td><td className="address-cell">{item.supplied_skus || '—'}</td>
           </> : <><td>{item.phone || '—'}</td><td>{item.gstin || '—'}</td><td className="address-cell">{item.address || '—'}</td></>}
-            <td>{can('edit') ? <button className="quiet" onClick={() => showEditor({ kind: 'record', row })}>Edit</button> : '—'}</td></tr>
+            <td><div className="row-actions">
+              {section === 'customers' && <button className="quiet" onClick={() => setCustomerPreview(item)}>View details</button>}
+              {can('edit') && <button className="quiet" onClick={() => showEditor({ kind: 'record', row })}>Edit</button>}
+              {section === 'vendors' && !can('edit') && '—'}
+            </div></td></tr>
         })}
       </Table>}
       {(page > 0 || (data?.rows.length ?? 0) > PAGE_SIZE) && <div className="pager"><span>Page {page + 1}</span>
         <button className="secondary" disabled={page === 0} onClick={() => { setData(null); setPage(value => value - 1) }}>Previous</button>
         <button className="secondary" disabled={(data?.rows.length ?? 0) <= PAGE_SIZE} onClick={() => { setData(null); setPage(value => value + 1) }}>Next</button></div>}
     </section>}
+    {section === 'customers' && customerPreview && <CustomerPreview customer={customerPreview}
+      close={() => setCustomerPreview(undefined)} edit={can('edit') ? () => {
+        showEditor({ kind:'record', row:customerPreview })
+        setCustomerPreview(undefined)
+      } : undefined}/>}
     {editor && (isDocument ?
       <DocumentEditor section={section} close={() => setEditor(undefined)} submit={submit} busy={busy}/> :
       <RecordEditor section={section} editor={editor} categories={categories} close={() => setEditor(undefined)} submit={submit} busy={busy}/>)}
     {canRead && detailId && (section === 'inventory' || isDocument) && <TradeDetail section={section} id={detailId} revision={revision}
       close={() => setDetailId(undefined)} canReceive={can('approve')} canOpenStock={can('edit') && hasInventoryCost} canPrint={can('print')} canCopy={can('export')} onReturn={onReturn} busy={busy} submit={submit}/>}
   </>
+}
+
+function CustomerPreview({ customer, close, edit }: { customer: Contact; close: () => void; edit?: () => void }) {
+  const initials = customer.name.trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase()
+  return <Modal title="Customer preview" close={close} wide>
+    <div className="modal-body customer-preview">
+      <header className="customer-profile">
+        <span className="avatar" aria-hidden="true">{initials}</span>
+        <div><h2>{customer.name}</h2>{customer.contact_person && <p>{customer.contact_person}</p>}</div>
+      </header>
+      <section className="customer-details" aria-labelledby="customer-details-title">
+        <h3 id="customer-details-title">Customer details</h3>
+        <dl className="details-list customer-fields">
+          <div><dt>Phone</dt><dd>{customer.phone ? <a href={'tel:'+customer.phone}>{customer.phone}</a> : '—'}</dd></div>
+          {customer.email && <div><dt>Email</dt><dd><a href={'mailto:'+customer.email}>{customer.email}</a></dd></div>}
+          <div><dt>GSTIN</dt><dd>{customer.gstin || '—'}</dd></div>
+          <div><dt>Billing address</dt><dd className="invoice-address">{customer.address || '—'}</dd></div>
+        </dl>
+      </section>
+    </div>
+    {edit && <div className="modal-footer"><button className="primary" onClick={edit}><Pencil size={16}/> Edit customer</button></div>}
+  </Modal>
 }
 
 function ProductActions({ product, onHistory, onEdit }: { product: Product; onHistory: () => void; onEdit?: () => void }) {
@@ -537,41 +569,74 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
     const invoice = data as Invoice
     const supplier=invoice.supplier_snapshot
     const words=amountInWords(invoiceMeta?.total_decimal ?? invoice.total.toFixed(2))
-    body = <><article className="invoice-print" ref={invoiceText}>
-      <div className="invoice-heading"><div>
-        {logo?.id === id && logo.url && <img className="invoice-logo" alt="" src={logo.url}/>}
-        <p>{supplier?.trading_name || supplier?.legal_name || 'SR Build Tech'}</p>
-        {supplier?.trading_name && supplier.trading_name !== supplier.legal_name && <p>{supplier.legal_name}</p>}
-        <h2>{supplier?.gstin && invoice.cgst+invoice.sgst+invoice.igst>0 ? 'Tax invoice' : 'Invoice'} {invoice.invoice_ref ?? documentNumber(section,invoice.number)}</h2>
-        {supplier?.address && <p className="invoice-address">{supplier.address}</p>}
-        {supplier?.gstin && <p>GSTIN {supplier.gstin}</p>}
-        {(supplier?.phone || supplier?.email) && <p>{[supplier.phone,supplier.email].filter(Boolean).join(' · ')}</p>}
-      </div><div><div>{new Date(invoice.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})}</div>{invoiceMeta?.due_on && <p>Due {invoiceMeta.due_on}</p>}</div></div>
-      <div className="invoice-parties"><div><p>Bill to</p><strong>{invoice.party}</strong>
-        {invoice.customer_snapshot.address && <p className="invoice-address">{invoice.customer_snapshot.address}</p>}{invoice.customer_snapshot.phone && <p>{invoice.customer_snapshot.phone}</p>}
-        {invoice.customer_snapshot.gstin && <p>GSTIN {invoice.customer_snapshot.gstin}</p>}</div>
-        <div><p>Supplier state</p><strong>{stateName(invoice.supplier_state)}</strong><p>Place of supply</p><strong>{stateName(invoice.supply_state)}</strong></div></div>
-      <Table headers={['Item','HSN / SAC','Qty','Rate','Discount','Taxable','GST','Line total']} empty={false}>
-        {invoice.lines.map(line => <tr key={line.id}><td>{line.product_name}</td><td>{line.hsn_sac || '—'}</td><td>{quantities.format(line.quantity)} {line.unit}</td><td>{money.format(line.rate)}</td>
+    body = <><article className="invoice-print invoice-document" ref={invoiceText}>
+      <header className="invoice-heading">
+        <div className="invoice-reference">
+          <p className="invoice-label">{supplier?.gstin && invoice.cgst+invoice.sgst+invoice.igst>0 ? 'Tax invoice' : 'Invoice'}</p>
+          <h2>{invoice.invoice_ref ?? documentNumber(section,invoice.number)}</h2>
+        </div>
+        <div className="invoice-issuer">
+          {logo?.id === id && logo.url && <img className="invoice-logo" alt="" src={logo.url}/>}
+          <strong>{supplier?.trading_name || supplier?.legal_name || 'SR Build Tech'}</strong>
+          {supplier?.trading_name && supplier.trading_name !== supplier.legal_name && <p>{supplier.legal_name}</p>}
+          {supplier?.address && <p className="invoice-address">{supplier.address}</p>}
+          {supplier?.gstin && <p>GSTIN {supplier.gstin}</p>}
+          {(supplier?.phone || supplier?.email) && <p>{[supplier.phone,supplier.email].filter(Boolean).join(' · ')}</p>}
+        </div>
+      </header>
+      <div className="invoice-parties">
+        <div className="invoice-info">
+          <p className="invoice-label">Bill to</p>
+          <strong>{invoice.party}</strong>
+          {invoice.customer_snapshot.address && <p className="invoice-address">{invoice.customer_snapshot.address}</p>}
+          {invoice.customer_snapshot.phone && <p>{invoice.customer_snapshot.phone}</p>}
+          {invoice.customer_snapshot.gstin && <p>GSTIN {invoice.customer_snapshot.gstin}</p>}
+        </div>
+        <dl className="invoice-info invoice-dates">
+          <div><dt className="invoice-label">Issue date</dt><dd>{new Date(invoice.created_at).toLocaleString('en-IN',{
+            dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata',
+          })}</dd></div>
+          {invoiceMeta?.due_on && <div><dt className="invoice-label">Due date</dt><dd>{new Date(invoiceMeta.due_on).toLocaleDateString('en-IN',{
+            dateStyle:'medium',timeZone:'UTC',
+          })}</dd></div>}
+          {supplier?.payment_days != null && <div><dt className="invoice-label">Payment terms</dt><dd>
+            {supplier.payment_days === 0 ? 'Due on receipt' : 'Net '+supplier.payment_days+' days'}</dd></div>}
+          <div><dt className="invoice-label">Supplier state</dt><dd>{stateName(invoice.supplier_state)}</dd></div>
+          <div><dt className="invoice-label">Place of supply</dt><dd>{stateName(invoice.supply_state)}</dd></div>
+        </dl>
+      </div>
+      <Table headers={['Description','Qty','Unit rate','Discount','Taxable','GST','Amount']} empty={false}>
+        {invoice.lines.map(line => <tr key={line.id}>
+          <td><strong>{line.product_name}</strong>{line.hsn_sac && <small className="cell-meta">HSN / SAC {line.hsn_sac}</small>}</td>
+          <td>{quantities.format(line.quantity)} {line.unit}</td><td>{money.format(line.rate)}</td>
           <td>{money.format(line.discount)}</td><td>{money.format(line.taxable_amount)}</td><td>
             {invoice.supplier_state===invoice.supply_state ? <>
               <small className="cell-meta">CGST {line.gst_rate/2}% · {money.format(line.cgst)}</small>
               <small className="cell-meta">{localGstName(invoice.supplier_state)} {line.gst_rate/2}% · {money.format(line.sgst)}</small>
             </> : <small className="cell-meta">IGST {line.gst_rate}% · {money.format(line.igst)}</small>}</td>
-          <td>{money.format(line.taxable_amount+line.cgst+line.sgst+line.igst)}</td></tr>)}
+          <td><strong>{money.format(line.taxable_amount+line.cgst+line.sgst+line.igst)}</strong></td>
+        </tr>)}
       </Table>
-      <Totals taxable={invoice.taxable_amount} charges={invoice.charges} discount={invoice.discount} roundOff={invoice.round_off}
-        cgst={invoice.cgst} sgst={invoice.sgst} igst={invoice.igst} total={invoice.total} split={invoice.supplier_state === invoice.supply_state} localTaxName={localGstName(invoice.supplier_state)} sale/>
-      {words && <div><p>Amount in words</p><strong>{words}</strong></div>}
-      {Boolean(invoiceMeta?.credited) && <p>Credit notes applied · {money.format(invoiceMeta!.credited!)}</p>}
-      {invoiceMeta?.paid!==undefined && invoiceMeta.balance!==undefined && <dl className="details-list invoice-settlement">
-        <div><dt>Payment status</dt><dd>{invoiceMeta.balance===0?'Paid':invoiceMeta.paid>0?'Partially paid':'Unpaid'}</dd></div>
-        <div><dt>Amount paid</dt><dd>{money.format(invoiceMeta.paid)}</dd></div><div><dt>Balance due</dt><dd>{money.format(invoiceMeta.balance)}</dd></div>
-      </dl>}
-      {(supplier?.terms || supplier?.return_policy) && <div className="invoice-terms">
-        {supplier.terms && <div><h3>Invoice terms</h3><p>{supplier.terms}</p></div>}
-        {supplier.return_policy && <div><h3>Return policy</h3><p>{supplier.return_policy}</p></div>}
-      </div>}
+      <div className="invoice-bottom">
+        <div className="invoice-notes">
+          {words && <div><p className="invoice-label">Amount in words</p><strong>{words}</strong></div>}
+          {supplier?.terms && <div><h3 className="invoice-label">Invoice terms</h3><p className="invoice-address">{supplier.terms}</p></div>}
+          {supplier?.return_policy && <div><h3 className="invoice-label">Return policy</h3><p className="invoice-address">{supplier.return_policy}</p></div>}
+        </div>
+        <div className="invoice-summary">
+          <Totals taxable={invoice.taxable_amount} charges={invoice.charges} discount={invoice.discount} roundOff={invoice.round_off}
+            cgst={invoice.cgst} sgst={invoice.sgst} igst={invoice.igst} total={invoice.total} split={invoice.supplier_state === invoice.supply_state} localTaxName={localGstName(invoice.supplier_state)} sale/>
+          {(Boolean(invoiceMeta?.credited) || (invoiceMeta?.paid!==undefined && invoiceMeta.balance!==undefined)) &&
+            <dl className="details-list invoice-settlement">
+              {Boolean(invoiceMeta?.credited) && <div><dt>Credit notes applied</dt><dd>{money.format(invoiceMeta!.credited!)}</dd></div>}
+              {invoiceMeta?.paid!==undefined && invoiceMeta.balance!==undefined && <>
+                <div><dt>Payment status</dt><dd>{invoiceMeta.balance===0?'Paid':invoiceMeta.paid>0?'Partially paid':'Unpaid'}</dd></div>
+                <div><dt>Amount paid</dt><dd>{money.format(invoiceMeta.paid)}</dd></div>
+                <div><dt>Balance due</dt><dd>{money.format(invoiceMeta.balance)}</dd></div>
+              </>}
+            </dl>}
+        </div>
+      </div>
       {supplier && <div className="invoice-signature">Authorised signature</div>}
     </article>{clipboardMessage && <p className="no-print" role="status">{clipboardMessage}</p>}{logoError && <p className="notice error no-print" role="alert">{logoError}</p>}</>
     footer = <>{footer}{onReturn && <button type="button" className="secondary" onClick={()=>onReturn(invoice)}><RotateCcw size={17}/> Create return</button>}{canCopy && <button type="button" className="secondary" onClick={async()=>{

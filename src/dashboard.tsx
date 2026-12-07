@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, Bell, Boxes, ChartColumnIncreasing, FileText, Wallet } from 'lucide-react'
+import { ArrowUpRight, Bell, Boxes, ChartColumnIncreasing, Download, FileText, Wallet } from 'lucide-react'
 import { DateRangePicker } from './date-range-picker'
 import { writeWorkbook } from './workbook'
 import { rpc, errorMessage } from './access'
-import { money, quantities } from './trade-model'
+import { documentNumber, money, quantities, type DocumentRow } from './trade-model'
+import { Table } from './controls'
 import { PeriodChart, StockDonut } from './report-charts'
 
 const alerts = {
@@ -23,6 +24,7 @@ type Metrics = { sales_total?:number; invoices?:number; operating_result?:number
   sales_trend?:{period:string;total:number;invoices:number}[] }
 const indianDate = () => new Intl.DateTimeFormat('en-CA',{ timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit' }).format(new Date())
 const dayLabel = new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',timeZone:'UTC'})
+const invoiceDate = new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeZone:'Asia/Kolkata'})
 const monthLabel = new Intl.DateTimeFormat('en-IN',{month:'short',year:'numeric',timeZone:'UTC'})
 
 function trendPoints(trend: NonNullable<Metrics['sales_trend']>, from: string, to: string, measure: 'total' | 'invoices') {
@@ -40,9 +42,10 @@ function trendPoints(trend: NonNullable<Metrics['sales_trend']>, from: string, t
   return points
 }
 
-export function Dashboard({ navigate, openActions, canExport }: {
+export function Dashboard({ navigate, openActions, viewInvoices, canExport }: {
   navigate: (destination: AlertDestination, kind: Alert['kind']) => void
   openActions?: () => void
+  viewInvoices?: () => void
   canExport: boolean
 }) {
   const today=indianDate()
@@ -73,17 +76,18 @@ export function Dashboard({ navigate, openActions, canExport }: {
   const out=data?.alerts.find(item=>item.kind==='sold_out')?.count ?? 0
   const showStock=Boolean(data?.products)
   return <>
-    <div className="page-heading"><div><h1>Dashboard</h1><p>Sales trends and current items that need attention.</p></div>
-      {canExport && data && <button className="secondary" onClick={() => {
-        const columns = [{key:'metric',label:'Metric'},{key:'value',label:'Value'},{key:'period',label:'Period (IST)'}]
-        const interval = range.from+' to '+range.to
-        const rows = [...cards.filter(card=>card.value!==undefined).map(card=>({metric:card.label,value:card.value!,period:interval})),
-          ...pending.map(item=>({metric:alerts[item.kind][0],value:item.count,period:interval})),
-          ...trend.map(item=>({metric:'Daily invoiced sales',value:item.total,period:item.period}))]
-        void writeWorkbook('sr-build-tech-dashboard',columns,rows,'Dashboard '+interval).catch(err=>setError(errorMessage(err)))
-      }}>Download Excel</button>}</div>
-    <div className="panel finance-filter">
-      <DateRangePicker from={range.from} to={range.to} onChange={value=>{setError('');setData(undefined);setRange(value)}}/>
+    <div className="page-heading dashboard-heading"><div><h1>Dashboard</h1><p>Sales trends and current items that need attention.</p></div>
+      <div className="dashboard-tools">
+        <DateRangePicker from={range.from} to={range.to} onChange={value=>{setError('');setData(undefined);setRange(value)}}/>
+        {canExport && data && <button className="primary" onClick={() => {
+          const columns = [{key:'metric',label:'Metric'},{key:'value',label:'Value'},{key:'period',label:'Period (IST)'}]
+          const interval = range.from+' to '+range.to
+          const rows = [...cards.filter(card=>card.value!==undefined).map(card=>({metric:card.label,value:card.value!,period:interval})),
+            ...pending.map(item=>({metric:alerts[item.kind][0],value:item.count,period:interval})),
+            ...trend.map(item=>({metric:'Daily invoiced sales',value:item.total,period:item.period}))]
+          void writeWorkbook('sr-build-tech-dashboard',columns,rows,'Dashboard '+interval).catch(err=>setError(errorMessage(err)))
+        }}><Download size={16}/> Download Excel</button>}
+      </div>
     </div>
     {error && <div className="notice error" role="alert">{error}<button className="secondary" onClick={()=>setRange({...range})}>Retry</button></div>}
     {!data && !error && <div className="panel empty" role="status">Loading dashboard…</div>}
@@ -101,7 +105,13 @@ export function Dashboard({ navigate, openActions, canExport }: {
             series={measure==='total'?'Sales including GST':'Posted invoices'} unit={measure==='total'?'money':'count'}/> :
             <div className="empty">No sales in this date range.</div>}
         </section>}
-        <div className="dashboard-side"><section className="panel">
+        {showStock && <section className="panel dashboard-stock"><div className="panel-head"><h2>Current stock status</h2></div>
+          <StockDonut total={data.products!} low={low} out={out}/>
+        </section>}
+      </div>
+      <div className="dashboard-columns dashboard-activity">
+        {viewInvoices && <RecentInvoices viewAll={viewInvoices}/>}
+        <section className="panel">
           <div className="panel-head"><h2><Bell size={18}/> Needs attention</h2>
             {openActions && <button className="secondary" onClick={openActions}>Review all</button>}
           </div>
@@ -110,10 +120,33 @@ export function Dashboard({ navigate, openActions, canExport }: {
               <span className="badge amber">{item.count}</span><ArrowUpRight size={16} aria-hidden="true"/></button></li>)}</ul> :
             <div className="empty">{data.alerts.length?'You’re up to date.':'No alerts are available for your role.'}</div>}
         </section>
-        {showStock && <section className="panel"><div className="panel-head"><h2>Current stock status</h2></div>
-          <StockDonut total={data.products!} low={low} out={out}/>
-        </section>}</div>
       </div>
     </>}
   </>
+}
+
+
+function RecentInvoices({ viewAll }: { viewAll: () => void }) {
+  const [rows,setRows] = useState<DocumentRow[]>()
+  const [error,setError] = useState('')
+  useEffect(() => {
+    let active = true
+    rpc<{ rows:DocumentRow[] }>('erp_trade_directory',{ section:'sales', page_number:0, search_term:'' })
+      .then(data => { if (active) setRows(data.rows.slice(0,5)) })
+      .catch(err => { if (active) setError(errorMessage(err)) })
+    return () => { active = false }
+  },[])
+
+  return <section className="panel dashboard-recent">
+    <div className="panel-head"><h2>Recent invoices</h2>
+      <button className="secondary" onClick={viewAll}>View invoices <ArrowUpRight size={15} aria-hidden="true"/></button></div>
+    {error && <p className="empty" role="status">{error}</p>}
+    {!rows && !error && <p className="empty" role="status">Loading invoices…</p>}
+    {rows && <Table headers={['Invoice','Customer','Issued','Total']} empty={!rows.length && 'No invoices posted yet.'}>
+      {rows.map(row => <tr key={row.id}>
+        <td><strong>{row.invoice_ref ?? documentNumber('sales',row.number)}</strong></td><td>{row.party}</td>
+        <td>{invoiceDate.format(new Date(row.created_at))}</td><td>{row.total===undefined ? '—' : money.format(row.total)}</td>
+      </tr>)}
+    </Table>}
+  </section>
 }
