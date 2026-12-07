@@ -5,7 +5,7 @@ import { errorMessage, permissionGroups, rpc, sendInvitationEmail, type Access, 
 import { SearchableSelect, Modal, Table } from './controls'
 import { TradeWorkspace, type TradeLaunch } from './trade'
 import { WorkspaceSearch, type SearchCommand } from './workspace-search'
-import type { DocumentRow, Product, TradeTab } from './trade-model'
+import type { Contact, DocumentRow, Product, TradeTab } from './trade-model'
 import { FinanceWorkspace, type FinanceTab } from './finance'
 import { OperationsWorkspace, type OperationsTab } from './operations'
 import { Fulfilment, type FulfilTab } from './fulfilment'
@@ -107,11 +107,11 @@ function isAccessTab(tab: Tab | undefined): tab is AccessTab {
 }
 const date = (value: string) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-type NavigationItem = { key: Tab; icon: typeof Menu }
+type NavigationItem = { key: Tab; icon: typeof Menu; label?: string }
 
-function SidebarGroup({ label, icon: GroupIcon, items, current, rail, onExpand, onSelect, defaultOpen = false }: {
+function SidebarGroup({ label, icon: GroupIcon, items, current, rail, onExpand, onSelect, children, defaultOpen = false }: {
   label: string; icon: typeof Menu; items: NavigationItem[]; current?: Tab; rail: boolean;
-  onExpand: () => void; onSelect: (tab: Tab) => void; defaultOpen?: boolean
+  onExpand: () => void; onSelect: (tab: Tab) => void; children?: ReactNode; defaultOpen?: boolean
 }) {
   const active = items.some(item => item.key === current)
   const [expanded,setExpanded] = useState(defaultOpen || active)
@@ -127,17 +127,49 @@ function SidebarGroup({ label, icon: GroupIcon, items, current, rail, onExpand, 
       <GroupIcon size={16} aria-hidden="true"/><span>{label}</span><ChevronRight size={14} className="nav-chevron" aria-hidden="true"/>
     </button>
     <div className="nav-links" id={itemList} hidden={rail || !expanded}>
-      {items.map(({ key, icon: Icon }) => <button key={key} title={titles[key]} aria-label={titles[key]}
+      {items.map(({ key, icon: Icon, label }) => <button key={key} title={label ?? titles[key]} aria-label={label ?? titles[key]}
         aria-current={current===key?'page':undefined} className={current===key?'selected':''} onClick={()=>onSelect(key)}>
-        <Icon size={17} aria-hidden="true"/><span>{titles[key]}</span>
+        <Icon size={17} aria-hidden="true"/><span>{label ?? titles[key]}</span>
       </button>)}
+      {!rail && expanded && children}
     </div>
   </nav>
 }
 
-function AccountMenu({ access, busy, onPin, onPassword, onSettings, onInvoiceSettings, onLock, onSignOut }: {
+const CUSTOMER_PAGE_SIZE = 25
+
+function SidebarCustomers({ open }: { open: (customer: Contact) => void }) {
+  const [page,setPage] = useState(0)
+  const [retry,setRetry] = useState(0)
+  const [data,setData] = useState<{ page:number; rows:Contact[]; more:boolean }>()
+  const [failed,setFailed] = useState(false)
+  const loading = !failed && data?.page !== page
+
+  useEffect(() => {
+    let active = true
+    rpc<{ rows:Contact[] }>('erp_trade_directory',{ section:'customers',page_number:page,search_term:'' }).then(({ rows }) => {
+      if (active) setData(previous=>{
+        const contacts = [...(page ? previous?.rows ?? [] : []),...rows.slice(0,CUSTOMER_PAGE_SIZE)]
+        return { page,rows:Array.from(new Map(contacts.map(contact=>[contact.id,contact])).values()),more:rows.length>CUSTOMER_PAGE_SIZE }
+      })
+    }).catch(()=>{ if (active) setFailed(true) })
+    return () => { active = false }
+  },[page,retry])
+
+  return <div className="sidebar-customer-list">
+    {data?.rows.map(customer=><button type="button" key={customer.id} title={customer.name} onClick={()=>open(customer)}>
+      <ContactRound size={15} aria-hidden="true"/><span>{customer.name}</span>
+    </button>)}
+    {loading && <p role="status">Loading customers…</p>}
+    {failed && <button type="button" onClick={()=>{setFailed(false);setRetry(value=>value+1)}}>Retry customer list</button>}
+    {!loading && !failed && data?.rows.length===0 && <p>No customers yet.</p>}
+    {!loading && !failed && data?.more && <button type="button" onClick={()=>setPage(value=>value+1)}>Show more customers</button>}
+  </div>
+}
+
+function AccountMenu({ access, busy, onPin, onPassword, onSettings, onInvoiceSettings, onActionCenter, onLock, onSignOut }: {
   access: Access; busy: boolean; onPin: () => void; onPassword?: () => void;
-  onSettings: () => void; onInvoiceSettings?: () => void; onLock?: () => void; onSignOut: () => void
+  onSettings: () => void; onInvoiceSettings?: () => void; onActionCenter?: () => void; onLock?: () => void; onSignOut: () => void
 }) {
   const menu=useRef<HTMLDivElement>(null)
   const [imageFailed,setImageFailed]=useState(false)
@@ -174,6 +206,7 @@ function AccountMenu({ access, busy, onPin, onPassword, onSettings, onInvoiceSet
         <button type="button" onClick={()=>choose(onPin)}><LockKeyhole size={16}/> Manage PIN</button>
         {onPassword && <button type="button" onClick={()=>choose(onPassword)}><KeyRound size={16}/> Change password</button>}
         <button type="button" onClick={()=>choose(onSettings)}><Settings size={16}/> Account settings</button>
+        {onActionCenter && <button type="button" onClick={()=>choose(onActionCenter)}><Bell size={16}/> Action center</button>}
         {onInvoiceSettings && <button type="button" onClick={()=>choose(onInvoiceSettings)}><ReceiptText size={16}/> Invoice settings</button>}
         {onLock && <button type="button" disabled={busy} onClick={()=>choose(onLock)}><ShieldCheck size={16}/> Lock portal</button>}
         <button type="button" className="account-signout" disabled={busy} onClick={()=>choose(onSignOut)}><LogOut size={16}/> Sign out</button>
@@ -200,9 +233,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
   const hasActionQueues = actionQueues(access).length > 0
   const overviewTabs = [
     { key:'dashboard' as const, icon:Gauge, allowed:can('dashboard.view') },
-    { key:'action_center' as const, icon:Bell, allowed:hasActionQueues },
     { key:'excel' as const, icon:FileSpreadsheet, allowed:can('excel.view') },
-    { key:'settings' as const, icon:Settings2, allowed:can('settings.view') },
   ].filter(item=>item.allowed)
   const returnTabs = [
     ...(can('sales.view')?[{key:'returns' as const,icon:RotateCcw}]:[]),
@@ -222,13 +253,20 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
   const stockTabs=can('inventory.view')?[{key:'stock_counts' as const,icon:ScanLine},{key:'stock_ledger' as const,icon:ListTree},{key:'inventory_report' as const,icon:PackageSearch},{key:'sales_velocity' as const,icon:ChartSpline}]:[]
   const navigationGroups = [
     { label:'Workspace', icon:PanelsTopLeft, items:overviewTabs, defaultOpen:true },
-    { label:'Operations', icon:Boxes, items:businessTabs, defaultOpen:true },
+    { label:'Customers', icon:UsersRound, items:businessTabs.filter(item=>item.key==='customers').map(item=>({
+      ...item,label:can('customers.view') ? 'All customers' : 'Customers page',
+    })) },
+    { label:'Operations', icon:Boxes, items:businessTabs.filter(item=>item.key!=='customers'), defaultOpen:true },
     { label:'Sales & purchasing', icon:ReceiptText, items:[...workflowTabs,...returnTabs] },
     { label:'Finance', icon:Wallet, items:[...accountsTabs,...treasuryTabs] },
     { label:'Staff & logistics', icon:Truck, items:[...teamTabs,...stockTabs] },
     { label:'Access management', icon:ShieldCheck, items:tabs },
   ]
-  const allTabs = navigationGroups.flatMap<NavigationItem>(group=>group.items)
+  const allTabs = [
+    ...navigationGroups.flatMap<NavigationItem>(group=>group.items),
+    ...(hasActionQueues ? [{ key:'action_center' as const,icon:Bell }] : []),
+    ...(can('settings.view') ? [{ key:'settings' as const,icon:Settings2 }] : []),
+  ]
   const [returnInvoice,setReturnInvoice]=useState<DocumentRow>()
   const [reorderProduct,setReorderProduct] = useState<Product>()
   const tabStorageKey = 'srb-workspace-tab:' + access.email
@@ -243,6 +281,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
   })
   const [pageRefresh, setPageRefresh] = useState(0)
   const [tradeLaunch,setTradeLaunch] = useState<TradeLaunch>()
+  const [customerListRevision,setCustomerListRevision] = useState(0)
   const [searchOpen,setSearchOpen] = useState(false)
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
@@ -432,7 +471,10 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
       <SidebarBrand rail={desktop && collapsed} toggle={()=>setCollapsed(value=>!value)}/>
       <QuickCreate actions={quickActions}/>
       {navigationGroups.map(group => <SidebarGroup key={group.label} {...group} current={tab} rail={desktop && collapsed}
-        onExpand={()=>setCollapsed(false)} onSelect={openPage}/>)}
+        onExpand={()=>setCollapsed(false)} onSelect={openPage}>
+        {group.label==='Customers' && can('customers.view') && <SidebarCustomers key={customerListRevision}
+          open={record=>openTrade('customers',{kind:'contact',record})}/>}
+      </SidebarGroup>)}
       <div className="sidebar-footer"><ShieldCheck size={18} aria-hidden="true"/><span>Private Workspace
         <small>Build by Damcraft Studio</small>
       </span></div>
@@ -457,7 +499,8 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
             }}><RefreshCw size={17}/></button>}
           {hasActionQueues && <ActionBell key={access.email} open={() => select('action_center')} active={tab==='action_center'}/>}
           <AccountMenu access={access} busy={busy} onPin={openProfile} onPassword={openPassword} onLock={lock}
-            onSettings={openSettings} onInvoiceSettings={can('settings.view') ? () => select('settings') : undefined} onSignOut={signOut}/>
+            onSettings={openSettings} onInvoiceSettings={can('settings.view') ? () => select('settings') : undefined}
+            onActionCenter={hasActionQueues ? () => select('action_center') : undefined} onSignOut={signOut}/>
         </div>
       </header>
       <main className="content" key={pageRefresh}>
@@ -477,6 +520,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
           importAction={finance==='payments' ? balance=>importAction(balance==='payables'?'opening_payables':'opening_receivables') : undefined}/> : trade ? <>
           {accountError && <div className="notice error" role="alert">{accountError}</div>}
           <TradeWorkspace key={trade} section={trade} access={access} initialSearch={initialSearch} initialHistorical={initialHistorical} initialLaunch={tradeLaunch}
+            onCustomersChanged={()=>setCustomerListRevision(value=>value+1)}
             importAction={trade==='sales' ? undefined : importAction(trade==='purchases'?'purchase_history':trade)}
             onReturn={trade==='purchases'
               ? ['purchases.view','purchases.approve','purchases.view_purchase_prices','inventory.edit'].every(can)

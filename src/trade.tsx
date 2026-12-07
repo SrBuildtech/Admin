@@ -28,7 +28,7 @@ export type TradeLaunch = { kind:'new-product' | 'new-category' | 'new-customer'
   | { kind:'document'; id:string } | { kind:'contact'; record:Contact }
 const PAGE_SIZE = 25
 
-export function TradeWorkspace({ section, access, onReorder, onReturn, initialSearch = '', initialHistorical = false, initialLaunch, importAction }: { section: TradeTab; access: Access; initialSearch?: string; initialHistorical?: boolean; initialLaunch?: TradeLaunch; importAction?: ReactNode; onReorder?: (product: Product) => void; onReturn?:(invoice:DocumentRow)=>void }) {
+export function TradeWorkspace({ section, access, onReorder, onReturn, initialSearch = '', initialHistorical = false, initialLaunch, importAction, onCustomersChanged }: { section: TradeTab; access: Access; initialSearch?: string; initialHistorical?: boolean; initialLaunch?: TradeLaunch; importAction?: ReactNode; onCustomersChanged?: () => void; onReorder?: (product: Product) => void; onReturn?:(invoice:DocumentRow)=>void }) {
   const can = (action: string) => access.permissions.includes(section + '.' + action)
   const canRead = can('view')
   const [data, setData] = useState<Directory | null>(null)
@@ -76,6 +76,7 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
       request.current = null
       setEditor(undefined)
       setRevision(value => value + 1)
+      if (section === 'customers') onCustomersChanged?.()
       setNotice({
         'invoice.post': 'Invoice posted and stock deducted.',
         'purchase.create': 'Purchase order saved. Receive the goods when they arrive.',

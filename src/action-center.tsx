@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowUpRight, Bell, RefreshCw } from 'lucide-react'
 import { type Access, errorMessage, rpc } from './access'
 import { SearchableSelect, Table } from './controls'
@@ -32,7 +32,11 @@ export function actionQueues(access: Access) {
 }
 
 export function ActionBell({ open, active }: { open: () => void; active: boolean }) {
-  const [count, setCount] = useState<number>()
+  const panel = useRef<HTMLDivElement>(null)
+  const [data,setData] = useState<Queue>()
+  const [failed,setFailed] = useState(false)
+  const [revision,setRevision] = useState(0)
+  const count = data?.count
   useEffect(() => {
     let current = true
     let loading = false
@@ -41,9 +45,9 @@ export function ActionBell({ open, active }: { open: () => void; active: boolean
       loading = true
       try {
         const result = await rpc<Queue>('erp_action_center', { queue_kind: 'all', page_number: 0, search_term: '' })
-        if (current) setCount(result.count)
+        if (current) { setData(result); setFailed(false) }
       } catch {
-        if (current) setCount(undefined)
+        if (current) { setData(undefined); setFailed(true) }
       } finally { loading = false }
     }
     void refresh()
@@ -54,12 +58,30 @@ export function ActionBell({ open, active }: { open: () => void; active: boolean
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [active])
+  }, [active,revision])
 
-  const label = count === undefined ? 'Open action center' : `Open action center, ${count} pending ${count === 1 ? 'item' : 'items'}`
-  return <button type="button" className="icon-button action-bell" onClick={open} aria-label={label} title={label}>
-    <Bell size={19}/>{Boolean(count) && <span aria-hidden="true">{count! > 99 ? '99+' : count}</span>}
-  </button>
+  const label = count === undefined ? 'Notifications' : `Notifications, ${count} pending ${count === 1 ? 'item' : 'items'}`
+  return <>
+    <button type="button" className="icon-button action-bell" popoverTarget="workspace-notifications"
+      aria-haspopup="dialog" aria-label={label} title="Notifications">
+      <Bell size={19} aria-hidden="true"/>{Boolean(count) && <span aria-hidden="true">{count! > 99 ? '99+' : count}</span>}
+    </button>
+    <div className="notification-menu" popover="auto" ref={panel} id="workspace-notifications" role="dialog"
+      aria-labelledby="notification-title" onToggle={event=>{ if (event.newState==='open') setRevision(value=>value+1) }}>
+      <header className="notification-header"><h2 id="notification-title">Notifications</h2>
+        {count !== undefined && <span className="badge">{count} pending</span>}</header>
+      {failed ? <p className="notification-status" role="status">Notifications could not be loaded.</p>
+        : !data ? <p className="notification-status" role="status">Loading notifications…</p>
+        : data.rows.length ? <ul className="notification-list">{data.rows.slice(0,5).map(row=><li key={row.kind+':'+row.id}>
+          <strong>{row.title}</strong><p>{queues[row.kind].label}{row.reference ? ' · '+row.reference : ''}</p>
+        </li>)}</ul>
+        : <p className="notification-status">You’re up to date.</p>}
+      <footer className="notification-footer"><button type="button" className="primary" onClick={()=>{
+        panel.current?.hidePopover()
+        open()
+      }}>View details <ArrowUpRight size={16} aria-hidden="true"/></button></footer>
+    </div>
+  </>
 }
 
 export function ActionCenter({ access, open }: {
