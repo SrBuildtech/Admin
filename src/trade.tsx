@@ -24,9 +24,11 @@ type Row = Product | Contact | DocumentRow
 type Directory = { rows: Row[]; categories?: Category[] }
 type Editor = { kind: 'category' | 'record'; row?: Row }
 type Submit = (operation: string, payload: object) => Promise<void>
+export type TradeLaunch = { kind:'new-product' | 'new-category' | 'new-customer' }
+  | { kind:'document'; id:string } | { kind:'contact'; record:Contact }
 const PAGE_SIZE = 25
 
-export function TradeWorkspace({ section, access, onReorder, onReturn, initialSearch = '', initialHistorical = false, importAction }: { section: TradeTab; access: Access; initialSearch?: string; initialHistorical?: boolean; importAction?: ReactNode; onReorder?: (product: Product) => void; onReturn?:(invoice:DocumentRow)=>void }) {
+export function TradeWorkspace({ section, access, onReorder, onReturn, initialSearch = '', initialHistorical = false, initialLaunch, importAction }: { section: TradeTab; access: Access; initialSearch?: string; initialHistorical?: boolean; initialLaunch?: TradeLaunch; importAction?: ReactNode; onReorder?: (product: Product) => void; onReturn?:(invoice:DocumentRow)=>void }) {
   const can = (action: string) => access.permissions.includes(section + '.' + action)
   const canRead = can('view')
   const [data, setData] = useState<Directory | null>(null)
@@ -36,9 +38,14 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
   const [revision, setRevision] = useState(0)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [editor, setEditor] = useState<Editor>()
-  const [detailId, setDetailId] = useState<string>()
-  const [customerPreview, setCustomerPreview] = useState<Contact>()
+  const [editor, setEditor] = useState<Editor | undefined>(() => {
+    if (!can('create')) return
+    if (section === 'inventory' && initialLaunch?.kind === 'new-category') return { kind:'category' }
+    if (section === 'inventory' && initialLaunch?.kind === 'new-product' ||
+      section === 'customers' && initialLaunch?.kind === 'new-customer') return { kind:'record' }
+  })
+  const [detailId, setDetailId] = useState(canRead && initialLaunch?.kind === 'document' ? initialLaunch.id : undefined)
+  const [contactPreview, setContactPreview] = useState(canRead && initialLaunch?.kind === 'contact' ? initialLaunch.record : undefined)
   const [busy, setBusy] = useState(false)
   const request = useRef<{ key: string; input: string } | null>(null)
   const labels = copy[section]
@@ -144,7 +151,7 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
             <td className="address-cell">{item.address || '—'}</td><td>{item.gstin || '—'}</td><td className="address-cell">{item.supplied_skus || '—'}</td>
           </> : <><td>{item.phone || '—'}</td><td>{item.gstin || '—'}</td><td className="address-cell">{item.address || '—'}</td></>}
             <td><div className="row-actions">
-              {section === 'customers' && <button className="quiet" onClick={() => setCustomerPreview(item)}>View details</button>}
+              {section === 'customers' && <button className="quiet" onClick={() => setContactPreview(item)}>View details</button>}
               {can('edit') && <button className="quiet" onClick={() => showEditor({ kind: 'record', row })}>Edit</button>}
               {section === 'vendors' && !can('edit') && '—'}
             </div></td></tr>
@@ -154,10 +161,11 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
         <button className="secondary" disabled={page === 0} onClick={() => { setData(null); setPage(value => value - 1) }}>Previous</button>
         <button className="secondary" disabled={(data?.rows.length ?? 0) <= PAGE_SIZE} onClick={() => { setData(null); setPage(value => value + 1) }}>Next</button></div>}
     </section>}
-    {section === 'customers' && customerPreview && <CustomerPreview customer={customerPreview}
-      close={() => setCustomerPreview(undefined)} edit={can('edit') ? () => {
-        showEditor({ kind:'record', row:customerPreview })
-        setCustomerPreview(undefined)
+    {canRead && contactPreview && (section === 'customers' || section === 'vendors') &&
+      <ContactPreview contact={contactPreview} kind={section === 'customers' ? 'Customer' : 'Vendor'}
+      close={() => setContactPreview(undefined)} edit={can('edit') ? () => {
+        showEditor({ kind:'record', row:contactPreview })
+        setContactPreview(undefined)
       } : undefined}/>}
     {editor && (isDocument ?
       <DocumentEditor section={section} close={() => setEditor(undefined)} submit={submit} busy={busy}/> :
@@ -167,25 +175,26 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
   </>
 }
 
-function CustomerPreview({ customer, close, edit }: { customer: Contact; close: () => void; edit?: () => void }) {
-  const initials = customer.name.trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase()
-  return <Modal title="Customer preview" close={close} wide>
+function ContactPreview({ contact, kind, close, edit }: { contact: Contact; kind: 'Customer' | 'Vendor'; close: () => void; edit?: () => void }) {
+  const initials = contact.name.trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase()
+  return <Modal title={kind+' preview'} close={close} wide>
     <div className="modal-body customer-preview">
       <header className="customer-profile">
         <span className="avatar" aria-hidden="true">{initials}</span>
-        <div><h2>{customer.name}</h2>{customer.contact_person && <p>{customer.contact_person}</p>}</div>
+        <div><h2>{contact.name}</h2>{contact.contact_person && <p>{contact.contact_person}</p>}</div>
       </header>
       <section className="customer-details" aria-labelledby="customer-details-title">
-        <h3 id="customer-details-title">Customer details</h3>
+        <h3 id="customer-details-title">{kind} details</h3>
         <dl className="details-list customer-fields">
-          <div><dt>Phone</dt><dd>{customer.phone ? <a href={'tel:'+customer.phone}>{customer.phone}</a> : '—'}</dd></div>
-          {customer.email && <div><dt>Email</dt><dd><a href={'mailto:'+customer.email}>{customer.email}</a></dd></div>}
-          <div><dt>GSTIN</dt><dd>{customer.gstin || '—'}</dd></div>
-          <div><dt>Billing address</dt><dd className="invoice-address">{customer.address || '—'}</dd></div>
+          <div><dt>Phone</dt><dd>{contact.phone ? <a href={'tel:'+contact.phone}>{contact.phone}</a> : '—'}</dd></div>
+          {contact.email && <div><dt>Email</dt><dd><a href={'mailto:'+contact.email}>{contact.email}</a></dd></div>}
+          <div><dt>GSTIN</dt><dd>{contact.gstin || '—'}</dd></div>
+          {kind === 'Vendor' && contact.supplied_skus && <div><dt>Supplied SKUs</dt><dd>{contact.supplied_skus}</dd></div>}
+          <div><dt>Billing address</dt><dd className="invoice-address">{contact.address || '—'}</dd></div>
         </dl>
       </section>
     </div>
-    {edit && <div className="modal-footer"><button className="primary" onClick={edit}><Pencil size={16}/> Edit customer</button></div>}
+    {edit && <div className="modal-footer"><button className="primary" onClick={edit}><Pencil size={16}/> Edit {kind.toLowerCase()}</button></div>}
   </Modal>
 }
 
