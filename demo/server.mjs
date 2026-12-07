@@ -27,8 +27,8 @@ const workbooks={
   ]).toBuffer(),
   'sample-inventory-import.xlsx':await writeWorkbook([
     ['SKU','Product name','Unit','Selling price','GST rate (%)'],
-    ['DEMO-MIX-01','Sample Ready-Mix Mortar','Bag',330,18],
-    ['DEMO-PAVER-01','Sample Interlocking Paver','Piece',35,18],
+    ['DEMO-MIX-01','Ready-Mix Mortar','Bag',330,18],
+    ['DEMO-PAVER-01','Interlocking Paver','Piece',35,18],
   ]).toBuffer(),
 }
 const sessions=new Map()
@@ -94,7 +94,7 @@ const server=createServer(async(req,res)=>{
         'if(!sessionStorage.getItem("srbt-demo-session") || new URLSearchParams(location.search).has("demo-sign-in")){'+
         'localStorage.setItem(key,JSON.stringify('+JSON.stringify(fresh)+'));sessionStorage.setItem("srbt-demo-session","1");'+
         'if(location.search)history.replaceState(null,"",location.pathname);}}</script>'
-      const banner='<div style="padding:8px 16px;text-align:center;background:#242424;color:#fff">Sample workspace · Practice data only'+
+      const banner='<div style="padding:8px 16px;text-align:center;background:#242424;color:#fff">Workspace · Practice data only'+
         ' · <a style="color:inherit" href="/demo/sample-lookup.xlsx">Lookup workbook</a> · '+
         '<a style="color:inherit" href="/demo/sample-inventory-import.xlsx">Import workbook</a></div>'
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'})

@@ -18,15 +18,14 @@ const tables = [
   'erp_treasury.transfers', 'erp_treasury.reconciliations',
 ]
 const batch = 'sr-build-tech-sample-2026-12'
-const prefix = 'Sample · '
 const literal = value => '$sample_data$' + JSON.stringify(value) + '$sample_data$'
 
 function sampleDeliveryReceipt() {
   const document = new jsPDF({compress:true})
   document.setFontSize(20)
-  document.text('Sample delivery receipt',20,25)
+  document.text('Delivery receipt',20,25)
   document.setFontSize(12)
-  document.text(['SR Build Tech sample records','Received by: Demo site supervisor',
+  document.text(['SR Build Tech records','Received by: Demo site supervisor',
     'Training example. No actual delivery.'],20,45)
   return '\\x'+Buffer.from(document.output('arraybuffer')).toString('hex')
 }
@@ -42,10 +41,7 @@ async function generate() {
     }
     const balances = (await db.query('select to_jsonb(r) as row from erp_fulfil.balances r')).rows.map(({row})=>row)
     const skus = new Set(fixture['erp_trade.products'].map(row=>row.sku))
-    const labels = new Map()
-    for (const table of ['erp_trade.categories','erp_trade.products','erp_trade.parties','erp_fulfil.staff','erp_fulfil.warehouses','erp_treasury.accounts']) {
-      for (const row of fixture[table]) labels.set(row.name, prefix+row.name)
-    }
+    const labels = new Map([['Main Shop','Main Shop · Demo']])
     const replaceLabels = value => {
       if (typeof value === 'string') return skus.has(value) ? 'DEMO-'+value : labels.get(value) ?? value
       if (Array.isArray(value)) return value.map(replaceLabels)

@@ -71,14 +71,14 @@ export async function createDemoDatabase({ empty = false } = {}) {
     const finance=(body)=>command('finance','finance.post',{booked_on:today,method:'cash',...body})
     await rpc('erp_change_access',['role.save',JSON.stringify({name:'Yard coordinator',permissions:['dashboard.view','inventory.view','delivery.view','delivery.edit']})])
     const role=(await rpc('erp_access_directory')).roles.find(item=>item.name==='Yard coordinator')
-    await rpc('erp_change_access',['invitation.create',JSON.stringify({email:'new-staff@srbuildtech.example.test',display_name:'Sample New Starter',role_id:role.id})])
+    await rpc('erp_change_access',['invitation.create',JSON.stringify({email:'new-staff@srbuildtech.example.test',display_name:'New Starter',role_id:role.id})])
 
     const main=(await rpc('erp_fulfil_read',['warehouse'])).find(row=>row.main).id
-    const yard=(await fulfil('warehouse.create',{name:'East Dispatch Yard',address:'Sample address · Industrial Park East'})).id
-    const branch=(await fulfil('warehouse.create',{name:'West Storage Yard',address:'Sample address · Industrial Park West'})).id
-    await rpc('erp_billing_save',[JSON.stringify({legal_name:'SR Build Tech Demo',address:'Sample address · Pune, Maharashtra',state_code:'27',
+    const yard=(await fulfil('warehouse.create',{name:'East Dispatch Yard',address:'Address · Industrial Park East'})).id
+    const branch=(await fulfil('warehouse.create',{name:'West Storage Yard',address:'Address · Industrial Park West'})).id
+    await rpc('erp_billing_save',[JSON.stringify({legal_name:'SR Build Tech Demo',address:'Address · Pune, Maharashtra',state_code:'27',
       gstin:'27ABCDE1234F1Z0',phone:'0000000000',email:'billing@srbuildtech.example.test',terms:'Payment within 15 days.',
-      return_policy:'Sample terms. Quote the demo invoice number on returns.',payment_days:'15'}),null])
+      return_policy:'Terms. Quote the demo invoice number on returns.',payment_days:'15'}),null])
     const settings=await rpc('erp_business_settings')
     await rpc('erp_business_settings_save',[JSON.stringify({trading_name:'SR Build Tech Demo',warehouse_id:main,
       next_invoice_number:'1000',invoice_prefix:'DEMO-',reorder_threshold:'10',logo_base64:sampleMark,logo_type:'image/png'}),settings.revision])
@@ -111,14 +111,14 @@ export async function createDemoDatabase({ empty = false } = {}) {
     const customerNames=['Aarav Siteworks','Bluebrick Projects','Cedar Civil Works','Delta Infrastructure Demo','Evergreen Habitat','Foothill Renovations']
     const customers=[]
     for(const [index,name] of customerNames.entries())customers.push((await trade('customer.create',{
-      name,phone:String(2000000100+index),address:'Sample project address · Site '+(index+1),
+      name,phone:String(2000000100+index),address:'Project address · Site '+(index+1),
       gstin:index===5?'':(index===3?'24':'27')+'ZZZZZ'+(1001+index)+'Z1Z0',
     })).id)
     const vendorNames=['Atlas Cement Supply','Beacon Steel Traders','Crescent Aggregates','Everline Building Products']
     const vendors=[]
     for(const [index,name] of vendorNames.entries())vendors.push((await trade('vendor.create',{
       name,phone:String(2000000200+index),contact_person:['Neel Anand','Ira Joshi','Kabir Jain','Lina Sen'][index],
-      email:'sales'+(index+1)+'@supplier.example.test',address:'Sample industrial plot '+(index+1),
+      email:'sales'+(index+1)+'@supplier.example.test',address:'Industrial plot '+(index+1),
       gstin:(index===1?'29':'27')+'ZZZZZ'+(2001+index)+'Z1Z0',
       supplied_skus:materials.slice(index*3,index*3+3).map(row=>row[0]).join(', '),
     })).id)
@@ -171,7 +171,7 @@ export async function createDemoDatabase({ empty = false } = {}) {
     }
     const balance=await rpc('erp_stock_count_balance',[products['BRICK-FLY'].id,main])
     await rpc('erp_stock_count_post',[JSON.stringify({product_id:products['BRICK-FLY'].id,warehouse_id:main,
-      expected_quantity:String(balance.quantity),counted_quantity:String(balance.quantity-7),reason_kind:'damage',reason:'Seven sample bricks chipped during unloading'}),randomUUID()])
+      expected_quantity:String(balance.quantity),counted_quantity:String(balance.quantity-7),reason_kind:'damage',reason:'Seven bricks chipped during unloading'}),randomUUID()])
 
     const customerReturn={invoice_id:invoices[4].id,warehouse_id:main,reason:'Client returned surplus cement bags',
       lines:[{invoice_line_id:invoices[4].lines.find(row=>row.product_name==='OPC 53 Grade Cement').id,quantity:'2',restock:true}]}
@@ -184,14 +184,14 @@ export async function createDemoDatabase({ empty = false } = {}) {
 
     for(const [index,state] of ['Delivered','Dispatched','Preparing','Scheduled'].entries()){
       const delivery=(await fulfil('delivery.create',{invoice_line_id:invoices[index].lines[0].id,quantity:'5',
-        address:'Sample delivery address · Gate '+(index+1),scheduled_on:day(index-1),vehicle:'DEMO-TRUCK-'+(index+1),driver:'Demo driver '+(index+1),transport:'650',loading:'150'})).id
+        address:'Delivery address · Gate '+(index+1),scheduled_on:day(index-1),vehicle:'DEMO-TRUCK-'+(index+1),driver:'Demo driver '+(index+1),transport:'650',loading:'150'})).id
       if(index<3)await fulfil('delivery.update',{id:delivery,status:'Preparing'})
       if(index<2)await fulfil('delivery.update',{id:delivery,status:'Dispatched'})
       if(index===0){
-        await fulfil('delivery.update',{id:delivery,status:state,delivered:'5',proof:'Synthetic proof · Sample site supervisor signed'})
+        await fulfil('delivery.update',{id:delivery,status:state,delivered:'5',proof:'Synthetic proof · site supervisor signed'})
         const receipt=new jsPDF()
         receipt.setFontSize(21)
-        receipt.text('Sample delivery receipt',20,25)
+        receipt.text('Delivery receipt',20,25)
         receipt.setFontSize(12)
         receipt.text(['SR Build Tech Demo','Invoice: '+invoices[index].invoice_ref,'Date: '+day(index-1),
           'Delivered: 5 '+invoices[index].lines[0].unit,'Received by: Demo site supervisor','Training example. No actual delivery.'],20,45)
@@ -222,12 +222,12 @@ export async function createDemoDatabase({ empty = false } = {}) {
 
     for(const [index,employee] of sampleUsers.slice(1).entries()){
       const {id}=await fulfil('staff.create',{name:employee.name,code:'DEMO-E'+(101+index),designation:employee.designation,joined_on:day(-75-index*30),
-        email:employee.email,phone:String(2000000300+index),address:'Sample residential address',emergency_contact:'Demo emergency contact'})
+        email:employee.email,phone:String(2000000300+index),address:'Residential address',emergency_contact:'Demo emergency contact'})
       if(index<3)await fulfil('staff.link',{id,portal_user:employee.id})
       for(const [offset,status] of [[0,index===3?'On leave':'Present'],[-1,index===0?'Half day':'Present'],[-2,'Present']]){
         await fulfil('attendance.save',{staff_id:id,work_date:day(offset),status})
       }
-      const leave=(await fulfil('leave.create',{staff_id:id,starts_on:day(index+3),ends_on:day(index+4),reason:'Sample annual leave request'})).id
+      const leave=(await fulfil('leave.create',{staff_id:id,starts_on:day(index+3),ends_on:day(index+4),reason:'Annual leave request'})).id
       if(index<2)await fulfil('leave.decide',{id:leave,status:index===0?'Approved':'Declined'})
       await rpc('erp_salary_with_expense',[randomUUID(),JSON.stringify({staff_id:id,kind:'Salary',amount:String(26000+index*3500),
         booked_on:day(-1),reference:'DEMO-PAY-'+(101+index),expense_method:'bank_transfer'})])
