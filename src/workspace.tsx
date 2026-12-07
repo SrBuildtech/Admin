@@ -127,11 +127,11 @@ function SidebarGroup({ label, icon: GroupIcon, items, current, rail, onExpand, 
       <GroupIcon size={16} aria-hidden="true"/><span>{label}</span><ChevronRight size={14} className="nav-chevron" aria-hidden="true"/>
     </button>
     <div className="nav-links" id={itemList} hidden={rail || !expanded}>
+      {!rail && expanded && children}
       {items.map(({ key, icon: Icon, label }) => <button key={key} title={label ?? titles[key]} aria-label={label ?? titles[key]}
         aria-current={current===key?'page':undefined} className={current===key?'selected':''} onClick={()=>onSelect(key)}>
         <Icon size={17} aria-hidden="true"/><span>{label ?? titles[key]}</span>
       </button>)}
-      {!rail && expanded && children}
     </div>
   </nav>
 }
@@ -254,7 +254,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
   const navigationGroups = [
     { label:'Workspace', icon:PanelsTopLeft, items:overviewTabs, defaultOpen:true },
     { label:'Customers', icon:UsersRound, items:businessTabs.filter(item=>item.key==='customers').map(item=>({
-      ...item,label:can('customers.view') ? 'All customers' : 'Customers page',
+      ...item,icon:can('customers.view') ? ChevronRight : item.icon,label:can('customers.view') ? 'View All' : 'Customers page',
     })) },
     { label:'Operations', icon:Boxes, items:businessTabs.filter(item=>item.key!=='customers'), defaultOpen:true },
     { label:'Sales & purchasing', icon:ReceiptText, items:[...workflowTabs,...returnTabs] },
