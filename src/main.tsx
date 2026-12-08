@@ -252,8 +252,10 @@ function App() {
   </main>
 
   const invited = sessionStorage.getItem(inviteKey)
-  const callbackError = new URLSearchParams(window.location.search).get('error_description')
-  const googleButton = <button className={passwordLogin ? "secondary google" : "primary google"} onClick={signIn} disabled={working}>
+  const entryParams = new URLSearchParams(window.location.search)
+  const callbackError = entryParams.get('error_description')
+  const usePasswordEntry = passwordLogin && (Boolean(invited) || entryParams.get('sign-in') === 'email')
+  const googleButton = <button className={usePasswordEntry ? "secondary google" : "primary google"} onClick={signIn} disabled={working}>
     {working ? 'Opening Google…' : 'Continue with Google'}
   </button>
   if (recovering || settingUp) return <EntryLayout label={recovering ? 'Reset password' : 'Accept invitation'}>
@@ -281,7 +283,7 @@ function App() {
 
   if (!signedIn && supabase) return <EntryLayout label="Sign in">
     {(error || callbackError) && <div className="notice error" role="alert">{error || callbackError}</div>}
-    {passwordLogin ? <PasswordAccess key={invited ?? 'login'} invitation={invited ?? undefined} fallback={googleButton} onVerifyInvite={email => {
+    {usePasswordEntry ? <PasswordAccess key={invited ?? 'login'} invitation={invited ?? undefined} fallback={googleButton} onVerifyInvite={email => {
       if (email && invited) sessionStorage.setItem(setupKey,invited+':'+email)
       else sessionStorage.removeItem(setupKey)
     }}/> : <>

@@ -40,7 +40,7 @@ Set `RESEND_API_KEY` and `INVITATION_FROM` in the Vercel production environment 
 3. In **Authentication → Email Templates**, include `{{ .Token }}` in **Confirm signup**, **Magic link**, **Reset password**, and **Reauthentication**. Label it as the code to enter in the portal. Enable **Secure password change** for verification when changing passwords from an older session.
 4. Apply `20261205000100_invited_passwords_and_four_digit_pin.sql` in the Supabase SQL Editor. This turns on staff email/password sign-in and four-digit PINs. Existing Google accounts can set a password from **Profile and security** and retain their existing memberships. Google sign-in remains available.
 
-For a new member, the invitation opens the email verification screen. After verifying the inbox, the member sets a password and is prompted to create a PIN. Supabase can issue an Auth account separately from the portal, but the portal only grants access to an active membership and redeems invitations against the matching verified email. To recover a password, use **Forgot password?**, verify the emailed code, and set a new password.
+For a new member, the invitation opens the email verification screen. After verifying the inbox, the member sets a password and is prompted to create a PIN. Supabase can issue an Auth account separately from the portal, but the portal only grants access to an active membership and redeems invitations against the matching verified email. The main login shows **Continue with Google**. Members who use a portal password can open [email sign-in](https://srbuildtech.com/admin?sign-in=email). To recover a password from that page, use **Forgot password?**, verify the emailed code, and set a new password.
 
 ### Workspace adjustments
 

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText, PackageSearch, ChartSpline, ContactRound, Building, PackageCheck, ChartNoAxesCombined, Bell, RefreshCw, ChevronDown, ChevronRight, KeyRound, Settings, PanelsTopLeft, PanelLeftClose, PanelLeftOpen, FolderPlus, UserRound } from 'lucide-react'
 import { errorMessage, permissionGroups, rpc, sendInvitationEmail, type Access, type Assignment, type Directory, type Member, type Role } from './access'
 
@@ -270,14 +270,16 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
   const [returnInvoice,setReturnInvoice]=useState<DocumentRow>()
   const [reorderProduct,setReorderProduct] = useState<Product>()
   const tabStorageKey = 'srb-workspace-tab:' + access.email
-  const [selected, setSelected] = useState<Tab>(() => {
+  const allowedPages = allTabs.map(item=>item.key).join(',')
+  const defaultPage = (can('dashboard.view') ? 'dashboard' : undefined) ?? tabs[0]?.key ?? businessTabs[0]?.key ??
+    accountsTabs[0]?.key ?? workflowTabs[0]?.key ?? teamTabs[0]?.key ?? allTabs[0]?.key
+  const [selected, setSelected] = useState<Tab | undefined>(() => {
+    const requested = new URLSearchParams(window.location.search).get('page')
+    if (requested) return allTabs.find(item=>item.key===requested)?.key ?? defaultPage
     try {
       const saved = sessionStorage.getItem(tabStorageKey)
-      const allowed = allTabs.find(item => item.key === saved)
-      if (allowed) return allowed.key
-    } catch { /* The default page is available without browser storage. */ }
-    return (can('dashboard.view') ? 'dashboard' : undefined) ?? tabs[0]?.key ?? businessTabs[0]?.key ??
-      accountsTabs[0]?.key ?? workflowTabs[0]?.key ?? teamTabs[0]?.key ?? 'members'
+      return allTabs.find(item=>item.key===saved)?.key ?? defaultPage
+    } catch { return defaultPage }
   })
   const [pageRefresh, setPageRefresh] = useState(0)
   const [tradeLaunch,setTradeLaunch] = useState<TradeLaunch>()
@@ -394,8 +396,10 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
   const currentPage = Math.min(page, Math.max(0, Math.ceil(rows / 12) - 1))
   const paged = <T,>(list: T[]) => list.slice(currentPage * 12, currentPage * 12 + 12)
 
-  function select(next: Tab) {
-    try { sessionStorage.setItem(tabStorageKey,next) } catch { /* Navigation still works this session. */ }
+  const restorePage = useCallback((next: Tab | undefined) => {
+    if (next) {
+      try { sessionStorage.setItem(tabStorageKey,next) } catch { /* Navigation still works this session. */ }
+    }
     setSelected(next)
     setInitialSearch('')
     setTradeLaunch(undefined)
@@ -405,6 +409,45 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     setQuery('')
     setPage(0)
     setNotice('')
+  },[tabStorageKey])
+
+  useEffect(() => {
+    function restoreHistory() {
+      const requested = new URLSearchParams(window.location.search).get('page')
+      const allowed = allowedPages.split(',').find(key=>key===requested) as Tab | undefined
+      restorePage(allowed ?? defaultPage)
+      setPageRefresh(value=>value+1)
+      setReturnInvoice(undefined)
+      setReorderProduct(undefined)
+      setPaymentSection('receivables')
+      setSearchOpen(false)
+      setEditor(null)
+      setConfirmation(null)
+      setInvite(null)
+    }
+    window.addEventListener('popstate',restoreHistory)
+    return () => window.removeEventListener('popstate',restoreHistory)
+  },[allowedPages,defaultPage,restorePage])
+
+  useEffect(() => {
+    if (!tab) return
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('page') !== tab || url.searchParams.has('sign-in')) {
+      url.searchParams.set('page',tab)
+      url.searchParams.delete('sign-in')
+      history.replaceState(history.state,'',url)
+    }
+  },[tab])
+
+  function select(next: Tab) {
+    if (!allTabs.some(item=>item.key===next)) return
+    if (next !== tab) {
+      const url = new URL(window.location.href)
+      url.searchParams.set('page',next)
+      url.searchParams.delete('sign-in')
+      history.pushState(null,'',url)
+    }
+    restorePage(next)
   }
 
   function openTrade(section: TradeTab, launch: TradeLaunch) {
@@ -465,6 +508,9 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     }
   }
 
+  const currentGroup = navigationGroups.find(group=>group.items.some(item=>item.key===tab))
+  const sectionName = currentGroup?.label !== 'Workspace' ? currentGroup?.label : undefined
+
   return <div className={collapsed ? 'shell collapsed' : 'shell'}>
     {mobileOpen && <button className="scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)}/>}
     <aside id="workspace-navigation" className={'sidebar' + (mobileOpen ? ' open' : '')}>
@@ -482,7 +528,6 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     <div className="workspace">
       <header className="topbar">
         <button className="icon-button mobile-toggle" aria-label="Open navigation" aria-controls="workspace-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}><Menu size={19}/></button>
-        <span className="breadcrumb"><span>Workspace</span>{tab && <><ChevronRight size={14} aria-hidden="true"/><strong>{titles[tab]}</strong></>}</span>
         <button className="workspace-search-trigger" type="button" onClick={()=>{
           setMobileOpen(false)
           setSearchOpen(true)
@@ -504,6 +549,17 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
         </div>
       </header>
       <main className="content" key={pageRefresh}>
+        {tab && <nav className="breadcrumb" aria-label="Breadcrumb">
+          <ol>
+            <li>{can('dashboard.view') && tab!=='dashboard' ? <a href="?page=dashboard" onClick={event=>{
+              if (event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+              event.preventDefault()
+              select('dashboard')
+            }}>Workspace</a> : <span>Workspace</span>}</li>
+            {sectionName && <li><ChevronRight size={14} aria-hidden="true"/><span>{sectionName}</span></li>}
+            <li><ChevronRight size={14} aria-hidden="true"/><strong aria-current="page">{tab==='customers' ? 'Customer directory' : titles[tab]}</strong></li>
+          </ol>
+        </nav>}
         <Suspense fallback={<div className="panel empty" role="status">Loading page…</div>}>
         {tab==='action_center' ? <ActionCenter access={access} open={(destination,search,balance)=>{
           select(destination)
