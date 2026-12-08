@@ -76,7 +76,7 @@ export function Dashboard({ navigate, openActions, viewInvoices, canExport }: {
   const out=data?.alerts.find(item=>item.kind==='sold_out')?.count ?? 0
   const showStock=Boolean(data?.products)
   return <>
-    <div className="page-heading dashboard-heading"><div><h1>Dashboard</h1><p>Sales trends and current items that need attention.</p></div>
+    <div className="page-heading"><div><h1>Dashboard</h1><p>Sales trends and current items that need attention.</p></div>
       <div className="dashboard-tools">
         <DateRangePicker from={range.from} to={range.to} onChange={value=>{setError('');setData(undefined);setRange(value)}}/>
         {canExport && data && <button className="primary" onClick={() => {

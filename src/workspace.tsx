@@ -1,5 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText, PackageSearch, ChartSpline, ContactRound, Building, PackageCheck, ChartNoAxesCombined, Bell, RefreshCw, ChevronDown, ChevronRight, KeyRound, Settings, PanelsTopLeft, PanelLeftClose, PanelLeftOpen, FolderPlus, UserRound } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText, PackageSearch, ChartSpline, ContactRound, Building, PackageCheck, ChartNoAxesCombined, Bell, RefreshCw, ChevronDown, ChevronRight, KeyRound, Settings, PanelsTopLeft, PanelLeftClose, PanelLeftOpen, FolderPlus, UserRound, X } from 'lucide-react'
 import { errorMessage, permissionGroups, rpc, sendInvitationEmail, type Access, type Assignment, type Directory, type Member, type Role } from './access'
 
 import { SearchableSelect, Modal, Table } from './controls'
@@ -302,6 +302,20 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
   const [paymentSection,setPaymentSection] = useState<'receivables'|'payables'>('receivables')
   const trade = tab && tab!=='dashboard' && tab!=='excel' && tab!=='settings' && tab!=='returns' && tab!=='supplier_returns' && tab!=='treasury' && tab!=='statements' && tab!=='stock_counts' && tab!=='profitability' && tab!=='aging' && tab!=='stock_ledger' && tab!=='sales_register' && tab!=='purchase_register' && tab!=='inventory_report' && tab!=='sales_velocity' && tab!=='customer_sales' && tab!=='vendor_purchasing' && tab!=='product_purchases' && tab!=='sales_trends' && tab!=='purchase_trends' && tab!=='product_sales' && tab!=='action_center' && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) && !isFulfilTab(tab) ? tab : undefined
   const [mobileOpen, setMobileOpen] = useState(false)
+  const openNavigation = useRef<HTMLButtonElement>(null)
+  const closeNavigation = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!mobileOpen) return
+    closeNavigation.current?.focus({preventScroll:true})
+    function escape(event: KeyboardEvent) {
+      if (event.key==='Escape' && !document.querySelector(':popover-open, dialog[open]')) setMobileOpen(false)
+    }
+    document.addEventListener('keydown',escape)
+    return () => {
+      document.removeEventListener('keydown',escape)
+      if (!document.querySelector('dialog[open]')) openNavigation.current?.focus({preventScroll:true})
+    }
+  },[mobileOpen])
   const [collapsed, setCollapsed] = useState(false)
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches)
   useEffect(() => {
@@ -509,12 +523,24 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
   }
 
   const currentGroup = navigationGroups.find(group=>group.items.some(item=>item.key===tab))
-  const sectionName = currentGroup?.label !== 'Workspace' ? currentGroup?.label : undefined
+  const sectionPage = currentGroup?.label !== 'Workspace' ? currentGroup?.items[0]?.key : undefined
+
+  function breadcrumbLink(label: string, page: Tab) {
+    function navigate(event: MouseEvent<HTMLAnchorElement>) {
+      if (event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      openPage(page)
+    }
+    return <a href={'?page='+page} onClick={navigate}>{label}</a>
+  }
 
   return <div className={collapsed ? 'shell collapsed' : 'shell'}>
-    {mobileOpen && <button className="scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)}/>}
+    {mobileOpen && <button className="scrim" aria-hidden="true" tabIndex={-1} onClick={() => setMobileOpen(false)}/>}
     <aside id="workspace-navigation" className={'sidebar' + (mobileOpen ? ' open' : '')}>
-      <SidebarBrand rail={desktop && collapsed} toggle={()=>setCollapsed(value=>!value)}/>
+      <div className="sidebar-top">
+        <SidebarBrand rail={desktop && collapsed} toggle={()=>setCollapsed(value=>!value)}/>
+        {mobileOpen && <button ref={closeNavigation} type="button" className="icon-button" aria-label="Close navigation" onClick={()=>setMobileOpen(false)}><X size={19}/></button>}
+      </div>
       <QuickCreate actions={quickActions}/>
       {navigationGroups.map(group => <SidebarGroup key={group.label} {...group} current={tab} rail={desktop && collapsed}
         onExpand={()=>setCollapsed(false)} onSelect={openPage}>
@@ -525,42 +551,40 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
         <small>Build by Damcraft Studio</small>
       </span></div>
     </aside>
-    <div className="workspace">
-      <header className="topbar">
-        <button className="icon-button mobile-toggle" aria-label="Open navigation" aria-controls="workspace-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}><Menu size={19}/></button>
-        <button className="workspace-search-trigger" type="button" onClick={()=>{
-          setMobileOpen(false)
-          setSearchOpen(true)
-        }} aria-label="Search workspace" aria-haspopup="dialog">
-          <Search size={17} aria-hidden="true"/><span>Search workspace</span>
-          <kbd aria-hidden="true">{/Mac|iPad|iPhone/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
-        </button>
-        <div className="account">
-          {tab && <button className="icon-button" title={'Refresh '+titles[tab]} aria-label={'Refresh '+titles[tab]}
-            disabled={busy || saving || Boolean(editor || confirmation || invite)} onClick={() => {
-              setTradeLaunch(undefined)
-              setPageRefresh(value=>value+1)
-              setRevision(value=>value+1)
-            }}><RefreshCw size={17}/></button>}
-          {hasActionQueues && <ActionBell key={access.email} open={() => select('action_center')} active={tab==='action_center'}/>}
-          <AccountMenu access={access} busy={busy} onPin={openProfile} onPassword={openPassword} onLock={lock}
-            onSettings={openSettings} onInvoiceSettings={can('settings.view') ? () => select('settings') : undefined}
-            onActionCenter={hasActionQueues ? () => select('action_center') : undefined} onSignOut={signOut}/>
+    <div className="workspace" inert={mobileOpen}>
+      <main className="content">
+        <div className="breadcrumb-row">
+          <button ref={openNavigation} type="button" className="icon-button mobile-toggle" aria-label="Open navigation" aria-controls="workspace-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Menu size={19}/></button>
+          {tab && <nav className="breadcrumb" aria-label="Breadcrumb">
+            <ol>
+              <li>{defaultPage ? breadcrumbLink('Workspace',defaultPage) : <span>Workspace</span>}</li>
+              {sectionPage && currentGroup && <li><ChevronRight size={14} aria-hidden="true"/>{breadcrumbLink(currentGroup.label,sectionPage)}</li>}
+              <li><ChevronRight size={14} aria-hidden="true"/><strong aria-current="page">{tab==='customers' ? 'Customer directory' : titles[tab]}</strong></li>
+            </ol>
+          </nav>}
         </div>
-      </header>
-      <main className="content" key={pageRefresh}>
-        {tab && <nav className="breadcrumb" aria-label="Breadcrumb">
-          <ol>
-            <li>{can('dashboard.view') && tab!=='dashboard' ? <a href="?page=dashboard" onClick={event=>{
-              if (event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-              event.preventDefault()
-              select('dashboard')
-            }}>Workspace</a> : <span>Workspace</span>}</li>
-            {sectionName && <li><ChevronRight size={14} aria-hidden="true"/><span>{sectionName}</span></li>}
-            <li><ChevronRight size={14} aria-hidden="true"/><strong aria-current="page">{tab==='customers' ? 'Customer directory' : titles[tab]}</strong></li>
-          </ol>
-        </nav>}
-        <Suspense fallback={<div className="panel empty" role="status">Loading page…</div>}>
+        <div className="workspace-tools" role="group" aria-label="Workspace tools">
+          <button className="workspace-search-trigger" type="button" onClick={()=>{
+            setMobileOpen(false)
+            setSearchOpen(true)
+          }} aria-label="Search workspace" aria-haspopup="dialog">
+            <Search size={17} aria-hidden="true"/><span>Search workspace</span>
+            <kbd aria-hidden="true">{/Mac|iPad|iPhone/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
+          </button>
+          <div className="account">
+            {tab && <button className="icon-button" title={'Refresh '+titles[tab]} aria-label={'Refresh '+titles[tab]}
+              disabled={busy || saving || Boolean(editor || confirmation || invite)} onClick={() => {
+                setTradeLaunch(undefined)
+                setPageRefresh(value=>value+1)
+                setRevision(value=>value+1)
+              }}><RefreshCw size={17}/></button>}
+            {hasActionQueues && <ActionBell key={access.email} open={() => select('action_center')} active={tab==='action_center'}/>}
+            <AccountMenu access={access} busy={busy} onPin={openProfile} onPassword={openPassword} onLock={lock}
+              onSettings={openSettings} onInvoiceSettings={can('settings.view') ? () => select('settings') : undefined}
+              onActionCenter={hasActionQueues ? () => select('action_center') : undefined} onSignOut={signOut}/>
+          </div>
+        </div>
+        <Suspense key={pageRefresh} fallback={<div className="panel empty" role="status">Loading page…</div>}>
         {tab==='action_center' ? <ActionCenter access={access} open={(destination,search,balance)=>{
           select(destination)
           setInitialSearch(search)
