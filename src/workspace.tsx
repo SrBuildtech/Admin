@@ -553,35 +553,37 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     </aside>
     <div className="workspace" inert={mobileOpen}>
       <main className="content">
-        <div className="breadcrumb-row">
-          <button ref={openNavigation} type="button" className="icon-button mobile-toggle" aria-label="Open navigation" aria-controls="workspace-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Menu size={19}/></button>
-          {tab && <nav className="breadcrumb" aria-label="Breadcrumb">
-            <ol>
-              <li>{defaultPage ? breadcrumbLink('Workspace',defaultPage) : <span>Workspace</span>}</li>
-              {sectionPage && currentGroup && <li><ChevronRight size={14} aria-hidden="true"/>{breadcrumbLink(currentGroup.label,sectionPage)}</li>}
-              <li><ChevronRight size={14} aria-hidden="true"/><strong aria-current="page">{tab==='customers' ? 'Customer directory' : titles[tab]}</strong></li>
-            </ol>
-          </nav>}
-        </div>
-        <div className="workspace-tools" role="group" aria-label="Workspace tools">
-          <button className="workspace-search-trigger" type="button" onClick={()=>{
-            setMobileOpen(false)
-            setSearchOpen(true)
-          }} aria-label="Search workspace" aria-haspopup="dialog">
-            <Search size={17} aria-hidden="true"/><span>Search workspace</span>
-            <kbd aria-hidden="true">{/Mac|iPad|iPhone/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
-          </button>
-          <div className="account">
-            {tab && <button className="icon-button" title={'Refresh '+titles[tab]} aria-label={'Refresh '+titles[tab]}
-              disabled={busy || saving || Boolean(editor || confirmation || invite)} onClick={() => {
-                setTradeLaunch(undefined)
-                setPageRefresh(value=>value+1)
-                setRevision(value=>value+1)
-              }}><RefreshCw size={17}/></button>}
-            {hasActionQueues && <ActionBell key={access.email} open={() => select('action_center')} active={tab==='action_center'}/>}
-            <AccountMenu access={access} busy={busy} onPin={openProfile} onPassword={openPassword} onLock={lock}
-              onSettings={openSettings} onInvoiceSettings={can('settings.view') ? () => select('settings') : undefined}
-              onActionCenter={hasActionQueues ? () => select('action_center') : undefined} onSignOut={signOut}/>
+        <div className="workspace-header">
+          <div className="breadcrumb-row">
+            <button ref={openNavigation} type="button" className="icon-button mobile-toggle" aria-label="Open navigation" aria-controls="workspace-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Menu size={19}/></button>
+            {tab && <nav className="breadcrumb" aria-label="Breadcrumb">
+              <ol>
+                <li>{defaultPage ? breadcrumbLink('Workspace',defaultPage) : <span>Workspace</span>}</li>
+                {sectionPage && currentGroup && <li><ChevronRight size={14} aria-hidden="true"/>{breadcrumbLink(currentGroup.label,sectionPage)}</li>}
+                <li><ChevronRight size={14} aria-hidden="true"/><strong aria-current="page">{tab==='customers' ? 'Customer directory' : titles[tab]}</strong></li>
+              </ol>
+            </nav>}
+          </div>
+          <div className="workspace-tools" role="group" aria-label="Workspace tools">
+            <button className="workspace-search-trigger" type="button" onClick={()=>{
+              setMobileOpen(false)
+              setSearchOpen(true)
+            }} aria-label="Search workspace" aria-haspopup="dialog">
+              <Search size={17} aria-hidden="true"/><span>Search workspace</span>
+              <kbd aria-hidden="true">{/Mac|iPad|iPhone/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
+            </button>
+            <div className="account">
+              {tab && <button className="icon-button" title={'Refresh '+titles[tab]} aria-label={'Refresh '+titles[tab]}
+                disabled={busy || saving || Boolean(editor || confirmation || invite)} onClick={() => {
+                  setTradeLaunch(undefined)
+                  setPageRefresh(value=>value+1)
+                  setRevision(value=>value+1)
+                }}><RefreshCw size={17}/></button>}
+              {hasActionQueues && <ActionBell key={access.email} open={() => select('action_center')} active={tab==='action_center'}/>}
+              <AccountMenu access={access} busy={busy} onPin={openProfile} onPassword={openPassword} onLock={lock}
+                onSettings={openSettings} onInvoiceSettings={can('settings.view') ? () => select('settings') : undefined}
+                onActionCenter={hasActionQueues ? () => select('action_center') : undefined} onSignOut={signOut}/>
+            </div>
           </div>
         </div>
         <Suspense key={pageRefresh} fallback={<div className="panel empty" role="status">Loading page…</div>}>
