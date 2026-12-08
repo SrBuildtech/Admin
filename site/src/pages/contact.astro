@@ -1,0 +1,28 @@
+---
+import Base from '../layouts/Base.astro'
+import PageIntro from '../components/PageIntro.astro'
+import { company, enquiry } from '../content'
+---
+<Base title="Contact & Showroom Visits | Gorakhpur"
+  description="Email SR Build Tech about civil engineering consultancy, layouts, site visits, interiors, or an in-person showroom visit in Gorakhpur.">
+  <PageIntro label="Contact" title="Let’s talk about your build."
+    description="Tell us what you’re planning, or get in touch before a showroom visit in Gorakhpur." />
+  <section class="shell page-body" aria-label="Contact details">
+    <div class="contact-details">
+      <div><span class="eyebrow">Email</span><a href={`mailto:${company.email}`}>{company.email}</a></div>
+      <div><span class="eyebrow">Location</span><p>{company.location}, India</p></div>
+    </div>
+    <div class="contact-grid">
+      <article id="project" class="detail">
+        <h2>Discuss your project</h2>
+        <p>For consultancy, 2D or 3D layouts, site visits, or interiors, share your locality, plot dimensions if you know them, and your current stage.</p>
+        <a class="button" href={enquiry('Project consultation')}>Email a project enquiry <span aria-hidden="true">→</span></a>
+      </article>
+      <article id="showroom" class="detail">
+        <h2>Visit the showroom</h2>
+        <p>Email us for directions and opening hours, or to ask about a particular item. Share the specification and approximate quantity if you have them. Purchases are made in person.</p>
+        <a class="button secondary" href={enquiry('Showroom visit')}>Ask about visiting <span aria-hidden="true">→</span></a>
+      </article>
+    </div>
+  </section>
+</Base>

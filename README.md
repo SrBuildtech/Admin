@@ -1,5 +1,7 @@
 # SR Build Tech Business Portal
 
+The public brochure site lives at the domain root. See the [public website guide](site/README.md) for local development, content updates, and media replacement.
+
 The portal supports Google and invited email/password authentication, access management, inventory, purchase receiving, and sales invoicing. React and Vite render the portal. Supabase Auth establishes identity. PostgreSQL owns membership, permission checks, invitation acceptance and audit history.
 
 ## Local setup

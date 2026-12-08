@@ -1,0 +1,28 @@
+---
+import Base from '../layouts/Base.astro'
+import PageIntro from '../components/PageIntro.astro'
+import Photo from '../components/Photo.astro'
+import { gallery, galleryVideo } from '../content'
+---
+<Base title="Design, Site & Showroom Gallery"
+  description="Browse sample home exteriors, site consultations, interiors, and showroom visuals for SR Build Tech.">
+  <PageIntro label="Gallery" title="Ideas for your next build."
+    description="Explore illustrative homes, interiors, site visits, and material displays as you plan your project." />
+  <div class="shell page-body">
+    <div class="gallery-grid">
+      {gallery.map(item => <article class="gallery-item"><Photo {...item} /><h2>{item.title}</h2></article>)}
+    </div>
+    <section class="video-section">
+      <h2>{galleryVideo.title}</h2>
+      <figure class="photo">
+        <video controls playsinline preload="none" width="1440" height="810" poster={galleryVideo.poster} aria-label={galleryVideo.title}>
+          <source src={galleryVideo.src} type="video/mp4" />
+          <track kind="captions" label="English" srclang="en" src={galleryVideo.captions} />
+          <a href={galleryVideo.src}>Download sample video</a>
+        </video>
+        <figcaption>{galleryVideo.caption}</figcaption>
+      </figure>
+      <details class="transcript"><summary>Video description</summary><p>A family home with a shaded balcony, followed by engineers reviewing plans, a furnished living room, and shelves of building materials in a showroom. The montage has no narration.</p></details>
+    </section>
+  </div>
+</Base>

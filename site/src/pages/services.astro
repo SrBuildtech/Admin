@@ -1,0 +1,24 @@
+---
+import Base from '../layouts/Base.astro'
+import PageIntro from '../components/PageIntro.astro'
+import Photo from '../components/Photo.astro'
+import { enquiry, gallery, services } from '../content'
+---
+<Base title="Civil Engineering & Design Services in Gorakhpur"
+  description="Explore civil engineering consultancy, 2D and 3D architectural layouts, site visits and interior design from SR Build Tech.">
+  <PageIntro label="Services" title="Support at every stage of your build."
+    description="Tell us what stage you’re at. We can help you plan the work, visualise the design, review progress on site, or choose finishes." />
+  <div class="shell page-body split detail-split">
+    <div class="detail-stack">
+      {services.map((service) => (
+        <section id={service.slug} class="detail">
+          <h2>{service.title}</h2>
+          <p>{service.details}</p>
+          <p class="prep"><strong>What to share</strong> {service.preparation}</p>
+          <a class="text-link" href={enquiry(service.title)}>Enquire about {service.short.toLowerCase()} <span aria-hidden="true">→</span></a>
+        </section>
+      ))}
+    </div>
+    <Photo {...gallery[1]} />
+  </div>
+</Base>

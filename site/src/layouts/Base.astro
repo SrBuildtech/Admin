@@ -1,0 +1,100 @@
+---
+import Brand from '../components/Brand.astro'
+import { company, navigation } from '../content'
+import '@fontsource/dm-sans/latin-400.css'
+import '@fontsource/dm-sans/latin-500.css'
+import '@fontsource/dm-sans/latin-600.css'
+import '@fontsource/dm-sans/latin-700.css'
+import '@fontsource/instrument-serif/latin-400.css'
+import '@fontsource/instrument-serif/latin-400-italic.css'
+import '../styles/site.css'
+interface Props {
+  title: string
+  description: string
+  noindex?: boolean
+}
+const { title, description, noindex = false } = Astro.props
+const path = Astro.url.pathname.replace(/\/$/, '') || '/'
+const canonical = new URL(path, Astro.site)
+const pageTitle = path === '/' ? title : `${title} | ${company.name}`
+const business = {
+  '@context': 'https://schema.org',
+  '@type': 'LocalBusiness',
+  name: company.name,
+  url: 'https://srbuildtech.com',
+  email: company.email,
+  address: { '@type': 'PostalAddress', addressLocality: 'Gorakhpur', addressRegion: 'Uttar Pradesh', addressCountry: 'IN' },
+}
+---
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f8f5ee" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical.href} />}
+    <link rel="icon" href="/brand.png" type="image/png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical.href} />
+    <meta property="og:image" content={new URL('/media/home.webp', Astro.site).href} />
+    {path === '/' && <script type="application/ld+json" set:html={JSON.stringify(business)} />}
+  </head>
+  <body>
+    <a href="#main" class="skip-link">Skip to content</a>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <Brand />
+        <button class="menu-toggle" aria-expanded="false" aria-controls="public-nav" hidden>Menu <span aria-hidden="true">☰</span></button>
+        <nav id="public-nav" aria-label="Main navigation">
+          {navigation.map(item => <a href={item.path} aria-current={path === item.path ? 'page' : undefined}>{item.label}</a>)}
+        </nav>
+        <a class="button nav-cta" href="/contact#project">Discuss your project <span aria-hidden="true">→</span></a>
+      </div>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="site-footer">
+      <div class="shell">
+        <div class="footer-main">
+          <div>
+            <Brand />
+            <p>Civil engineering, design, and building materials in Gorakhpur.</p>
+          </div>
+          <nav aria-label="Footer navigation">
+            {navigation.map(item => <a href={item.path}>{item.label}</a>)}
+          </nav>
+          <div class="footer-contact">
+            <strong>Get in touch</strong>
+            <a href={`mailto:${company.email}`}>{company.email}</a>
+            <span>{company.location}</span>
+          </div>
+        </div>
+        <div class="footer-base"><span>© {new Date().getFullYear()} SR Build Tech</span><span>Materials available for in-person purchase</span></div>
+      </div>
+    </footer>
+    <script>
+      const toggle = document.querySelector<HTMLButtonElement>('.menu-toggle')
+      const nav = document.querySelector<HTMLElement>('#public-nav')
+      const mobile = window.matchMedia('(max-width: 860px)')
+      if (toggle && nav) {
+        function updateMenu(open: boolean) {
+          toggle!.hidden = !mobile.matches
+          toggle!.setAttribute('aria-expanded', String(mobile.matches && open))
+          nav!.hidden = mobile.matches && !open
+        }
+        updateMenu(false)
+        toggle.addEventListener('click', () => updateMenu(toggle.getAttribute('aria-expanded') !== 'true'))
+        mobile.addEventListener('change', () => updateMenu(false))
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+            updateMenu(false)
+            toggle.focus()
+          }
+        })
+      }
+    </script>
+  </body>
+</html>

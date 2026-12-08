@@ -1,0 +1,24 @@
+---
+import Base from '../layouts/Base.astro'
+import PageIntro from '../components/PageIntro.astro'
+import Photo from '../components/Photo.astro'
+import ContactBand from '../components/ContactBand.astro'
+import { gallery, materials } from '../content'
+---
+<Base title="Building Materials Showroom in Gorakhpur"
+  description="Explore cement, sand, aggregates, plumbing, fixtures, paint and electrical hardware available for in-person purchase at SR Build Tech in Gorakhpur.">
+  <PageIntro label="Materials showroom" title="Building materials in Gorakhpur."
+    description="Plan your visit around what you need for the structure, utilities, and finishes. Materials are available for purchase in person at our showroom." />
+  <div class="shell page-body split detail-split">
+    <div class="detail-stack">
+      {materials.map(item => (
+        <section id={item.slug} class="detail">
+          <h2>{item.name}</h2>
+          <p>{item.description}</p>
+        </section>
+      ))}
+    </div>
+    <Photo {...gallery[3]} />
+  </div>
+  <ContactBand title="Looking for a particular item?" details="Email us the item, specification, and approximate quantity before your visit." label="Plan a showroom visit" href="/contact#showroom" />
+</Base>

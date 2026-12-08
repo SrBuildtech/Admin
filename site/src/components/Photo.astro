@@ -1,0 +1,18 @@
+---
+interface Props {
+  src: string
+  alt: string
+  caption: string
+  priority?: boolean
+  class?: string
+}
+const { src, alt, caption, priority = false, class: className } = Astro.props
+const small = src.replace('.webp', '-small.webp')
+---
+<figure class:list={['photo', className]}>
+  <img src={src} srcset={`${small} 640w, ${src} 1440w`}
+    sizes={priority ? '(min-width: 1000px) 55vw, 100vw' : '(min-width: 760px) 50vw, 100vw'}
+    alt={alt} width="1440" height="960" loading={priority ? 'eager' : 'lazy'}
+    decoding="async" fetchpriority={priority ? 'high' : 'auto'} />
+  <figcaption>{caption}</figcaption>
+</figure>

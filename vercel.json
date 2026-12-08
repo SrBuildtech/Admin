@@ -3,23 +3,21 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "trailingSlash": false,
-  "redirects": [
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "srbuildtech.com"
-        }
-      ],
-      "destination": "/admin",
-      "permanent": false
-    }
-  ],
   "rewrites": [
     {
       "source": "/admin",
-      "destination": "/index.html"
+      "destination": "/admin/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/admin",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
     }
   ]
 }

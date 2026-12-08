@@ -1,0 +1,22 @@
+---
+import Base from '../layouts/Base.astro'
+import PageIntro from '../components/PageIntro.astro'
+import Photo from '../components/Photo.astro'
+import ContactBand from '../components/ContactBand.astro'
+import { gallery } from '../content'
+---
+<Base title="About SR Build Tech"
+  description="Learn about SR Build Tech, a Gorakhpur-based civil engineering consultancy, design practice and building materials showroom.">
+  <PageIntro label="About us" title="Engineering and materials, together."
+    description="SR Build Tech is a civil engineering consultancy and building materials showroom serving homeowners and builders in Gorakhpur, Uttar Pradesh." />
+  <section class="shell page-body split about-body">
+    <Photo {...gallery[0]} />
+    <div>
+      <h2>One local place to take your project forward.</h2>
+      <p>Building a home involves a chain of decisions, from how rooms fit on your plot to which fittings work with the layout. We bring consultancy, 2D and 3D layouts, site visits, interior design, and material selection together so you can discuss those decisions in one place.</p>
+      <p>Come to us with an idea, an existing plan, or a materials list. We’ll start with what you need at your current stage.</p>
+      <a class="text-link" href="/services">Explore our services <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+  <ContactBand title="Start with your project." details="Share your locality, project stage, and what you’d like help with." label="Discuss your project" href="/contact#project" />
+</Base>

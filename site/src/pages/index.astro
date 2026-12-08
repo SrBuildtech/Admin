@@ -1,0 +1,66 @@
+---
+import Base from '../layouts/Base.astro'
+import Photo from '../components/Photo.astro'
+import ContactBand from '../components/ContactBand.astro'
+import { gallery, materials, services } from '../content'
+---
+<Base title="SR Build Tech | Civil Engineering & Building Materials in Gorakhpur"
+  description="Plan, build and finish with SR Build Tech in Gorakhpur. Civil engineering consultancy, 2D and 3D layouts, site visits, interiors and building materials.">
+  <section class="shell home-hero">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="location-dot"></span> Gorakhpur, Uttar Pradesh</p>
+      <h1>From concept<br />to <em>completion.</em></h1>
+      <p class="lead">Civil engineering, design, and building materials in one place for homeowners and builders in Gorakhpur.</p>
+      <div class="actions">
+        <a class="button" href="/contact#project">Discuss your project <span aria-hidden="true">→</span></a>
+        <a class="button secondary" href="/contact#showroom">Visit the showroom <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+    <Photo {...gallery[0]} priority class="hero-photo" />
+  </section>
+
+  <section class="journey" aria-label="From planning to finishing">
+    <div class="shell journey-grid">
+      <div><span>01</span><div><strong>Plan</strong><small>Engineering advice & layouts</small></div></div>
+      <div><span>02</span><div><strong>Build</strong><small>Site visits & building materials</small></div></div>
+      <div><span>03</span><div><strong>Finish</strong><small>Interiors, fixtures & finishes</small></div></div>
+    </div>
+  </section>
+
+  <section class="shell section" aria-labelledby="services-title">
+    <div class="section-head">
+      <div><p class="eyebrow">Services</p><h2 id="services-title">Expertise for each stage.</h2></div>
+      <a class="text-link" href="/services">Explore services <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="service-grid">
+      {services.map((service, index) => (
+        <article class="service-card">
+          <span class="item-number" aria-hidden="true">0{index + 1}</span>
+          <h3><a href={`/services#${service.slug}`}>{service.short} <span aria-hidden="true">→</span></a></h3>
+          <p>{service.summary}</p>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section class="material-band" aria-labelledby="materials-title">
+    <div class="shell section split">
+      <Photo {...gallery[3]} />
+      <div>
+        <p class="eyebrow">Materials showroom</p>
+        <h2 id="materials-title">Materials for the build, and the finish.</h2>
+        <p class="lead">Browse the categories before you visit. See materials, compare options, and purchase in person at our Gorakhpur showroom.</p>
+        <ul class="link-list">{materials.map(item => <li><a href={`/products#${item.slug}`}>{item.name}<span aria-hidden="true">→</span></a></li>)}</ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="shell section" aria-labelledby="gallery-title">
+    <div class="section-head">
+      <div><p class="eyebrow">Gallery</p><h2 id="gallery-title">From the site to the spaces you live in.</h2></div>
+      <a class="text-link" href="/gallery">View gallery <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="gallery-grid"><Photo {...gallery[1]} /><Photo {...gallery[2]} /></div>
+  </section>
+  <ContactBand title="What are you building?" details="Tell us where you’re building and what help you need." label="Discuss your project" href="/contact#project" />
+</Base>

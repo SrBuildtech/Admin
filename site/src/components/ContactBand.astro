@@ -1,0 +1,10 @@
+---
+interface Props { title: string; details: string; label?: string; href?: string }
+const { title, details, label = 'Get in touch', href = '/contact' } = Astro.props
+---
+<section class="contact-band">
+  <div class="shell contact-inner">
+    <div><h2>{title}</h2><p>{details}</p></div>
+    <a class="button" href={href}>{label} <span aria-hidden="true">→</span></a>
+  </div>
+</section>
