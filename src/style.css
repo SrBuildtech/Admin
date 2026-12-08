@@ -181,11 +181,11 @@ input:not([type=checkbox]), select { width: 100%; min-width: 0; min-height: 42px
 }
 /* The page heading and workspace tools share the content grid. */
 .breadcrumb-row {
-  display: flex; align-items: center; gap: var(--space-8); grid-row: 1; margin-bottom: var(--space-12);
+  display: flex; align-items: center; gap: var(--space-8); grid-row: 1; margin-bottom: var(--space-4);
 }
 .workspace-tools {
   display: flex; align-items: center; justify-content: flex-end; gap: var(--space-8);
-  grid-row: 3; padding-block: var(--space-8); margin-bottom: var(--space-8);
+  grid-row: 3; padding-block-start: var(--space-4); margin-bottom: var(--space-8);
 }
 .account { display: flex; flex: none; gap: var(--space-8); align-items: center; min-width: 0; }
 .account-profile { display: flex; align-items: center; gap: var(--space-8); min-width: 0; min-height: 44px; padding: var(--space-4);
@@ -208,7 +208,7 @@ input:not([type=checkbox]), select { width: 100%; min-width: 0; min-height: 42px
   --filter-span: 4;
   display: grid; grid-template-columns: repeat(var(--layout-columns), minmax(0, 1fr));
   column-gap: var(--layout-gutter); max-width: 1450px; min-width: 0;
-  margin-inline: auto; padding: var(--layout-margin);
+  margin-inline: auto; padding: var(--space-4) var(--layout-margin) var(--layout-margin);
 }
 .content > * { grid-column: 1 / -1; min-width: 0; }
 .content > .page-heading { display: contents; }
@@ -222,17 +222,20 @@ input:not([type=checkbox]), select { width: 100%; min-width: 0; min-height: 42px
 @media (width >= 1024px) {
   @container workspace (min-width: 960px) {
     .content { --layout-columns: 12; --layout-gutter: var(--space-24); --layout-margin: var(--space-24); --report-span: 3; --filter-span: 3; }
+    .content:has(> .page-heading) > .breadcrumb-row { grid-column: 1 / 7; }
     .content:has(> .page-heading) > .workspace-tools {
-      grid-column: 7 / -1; grid-row: 2; align-self: end; padding-block: 0; margin-bottom: var(--space-16);
+      --workspace-menu-top: 3.5rem;
+      grid-column: 7 / -1; grid-row: 1 / 3; align-self: start; padding: 0; margin: 0;
     }
-    .content > .page-heading > :first-child { grid-column: 1 / 7; margin-bottom: var(--space-16); }
+    .content > .page-heading > :first-child { grid-column: 1 / 7; margin-bottom: var(--space-12); }
     .dashboard-columns > :first-child:not(:only-child) { grid-column: span 7; }
     .dashboard-columns > :nth-child(2) { grid-column: span 5; }
     .dashboard-stock { align-self: stretch; display: grid; grid-template-rows: auto 1fr; }
   }
 }
 .page-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: var(--space-12); margin-bottom: var(--space-24); }
-.page-heading p { margin-top: var(--space-8); font-size: var(--subheading-size); }
+.page-heading h1 { line-height: 1.1; }
+.page-heading p { margin-top: var(--space-4); font-size: var(--subheading-size); line-height: 1.25; }
 .page-heading > div:first-child { min-width: 0; }
 .page-heading .row-actions { flex-wrap: wrap; }
 .stats {
@@ -640,7 +643,7 @@ textarea { width: 100%; font: inherit; resize: vertical; background: transparent
 .sidebar .nav-links button { min-height: 37px; font-weight: 400; font-size: .91rem; }
 .sidebar nav button.selected { box-shadow: 0 0 0 1px var(--line) inset; }
 .sidebar nav button.selected::before { inset-inline-start: 0; width: 2px; border-radius: 0 2px 2px 0; }
-.breadcrumb { min-width: 0; color: var(--muted); font-size: .91rem; }
+.breadcrumb { min-width: 0; color: var(--muted); font-size: .91rem; line-height: 1.2; }
 .breadcrumb ol { display: flex; flex-wrap: wrap; gap: var(--space-4); padding: 0; margin: 0; list-style: none; }
 .breadcrumb li { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
 .breadcrumb li svg { flex: none; }
@@ -661,7 +664,7 @@ textarea { width: 100%; font: inherit; resize: vertical; background: transparent
 .account-details strong { font-weight: 650; }
 .account-chevron { flex: none; color: var(--muted); }
 .account-menu {
-  position: fixed; inset: 9rem var(--space-12) auto auto; margin: 0;
+  position: fixed; inset: var(--workspace-menu-top, 9rem) var(--space-12) auto auto; margin: 0;
   width: min(22rem, calc(100vw - 1.6rem)); max-height: min(26rem, 56dvh); overflow-y: auto; overscroll-behavior: contain;
   padding: var(--space-8); background: var(--paper); color: var(--ink);
   border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: 0 12px 36px rgb(24 25 28 / .16);
@@ -771,7 +774,7 @@ textarea { width: 100%; font: inherit; resize: vertical; background: transparent
 .sidebar-customer-list button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 .notification-menu {
-  position: fixed; inset: 9rem var(--space-12) auto auto; margin: 0;
+  position: fixed; inset: var(--workspace-menu-top, 9rem) var(--space-12) auto auto; margin: 0;
   width: min(23rem,calc(100vw - 1.6rem)); max-height: min(26rem, 56dvh); overflow-y: auto; overscroll-behavior: contain;
   color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-panel);
   box-shadow: 0 12px 36px rgb(24 25 28 / .16);
