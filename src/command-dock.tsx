@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode, type Ref } from 'react'
-import { LayoutDashboard, Users, BarChart3, Settings, Orbit, Plus, Search, PanelLeft, PanelLeftClose, X } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { LayoutDashboard, Users, BarChart3, Settings, Orbit, Plus, Search, PanelLeft, PanelLeftClose, X, ChevronDown, Boxes, UsersRound, BadgeCheck, FileText, Phone, Sparkles } from 'lucide-react'
 import { rpc } from './access'
 import type { Contact } from './trade-model'
 
@@ -28,20 +28,49 @@ export function CommandDock({ actions, active, profile, inert }: {
 }
 
 const customerPageSize = 25
+const customerFilters = [
+  { id: 'all', label: 'All', icon: Sparkles, matches: () => true },
+  { id: 'gstin', label: 'With GSTIN', icon: BadgeCheck, matches: (customer: Contact) => Boolean(customer.gstin?.trim()) },
+  { id: 'no-gstin', label: 'No GSTIN', icon: FileText, matches: (customer: Contact) => !customer.gstin?.trim() },
+  { id: 'phone', label: 'Has phone', icon: Phone, matches: (customer: Contact) => Boolean(customer.phone?.trim()) },
+] as const
 
-export function CustomerRail({ collapsed, mobileOpen, selectedId, readable, onToggle, onClose, onSelect, onNew, onDirectory, closeRef }: {
+const customerTones = ['blue','violet','teal','amber','rose','indigo'] as const
+function customerTone(id: string) {
+  let hash = 0
+  for (const character of id) hash = Math.imul(hash,31)+character.charCodeAt(0)
+  return customerTones[(hash>>>0)%customerTones.length]
+}
+
+const directoryOptions = [
+  { id: 'customers', label: 'Customers', icon: Users },
+  { id: 'inventory', label: 'Inventory', icon: Boxes },
+  { id: 'members', label: 'Members', icon: UsersRound },
+] as const
+type DirectoryPage = typeof directoryOptions[number]['id']
+
+export function CustomerRail({ collapsed, mobileOpen, selectedId, readable, onToggle, onClose, onSelect, onNew, directories, activeDirectory, closeRef }: {
   collapsed: boolean; mobileOpen: boolean; selectedId?: string; readable: boolean;
   onToggle: () => void; onClose: () => void; onSelect: (customer: Contact) => void;
-  onNew?: () => void; onDirectory: () => void; closeRef: Ref<HTMLButtonElement>
+  onNew?: () => void; closeRef: Ref<HTMLButtonElement>;
+  directories: Partial<Record<DirectoryPage, () => void>> & { customers: () => void }; activeDirectory?: DirectoryPage
 }) {
+  const directoryMenu = useRef<HTMLElement>(null)
+  const list = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
   const [retry, setRetry] = useState(0)
   const [failed, setFailed] = useState(false)
+  const [filter, setFilter] = useState<typeof customerFilters[number]['id']>('all')
+  const [scanToPage, setScanToPage] = useState(0)
   const [data, setData] = useState<{ term: string; page: number; rows: Contact[]; more: boolean }>()
   const term = query.trim()
-  const rows = data?.term===term ? data.rows : []
+  const currentData = data?.term===term ? data : undefined
+  const predicate = customerFilters.find(option=>option.id===filter)!.matches
+  const rows = currentData?.rows.filter(predicate) ?? []
   const loading = readable && !failed && (data?.term!==term || data.page!==page)
+  const scanning = filter!=='all' && !loading && !failed && !rows.length && Boolean(currentData?.more) && page<scanToPage
+  const hasDirectoryMenu = Boolean(directories.inventory || directories.members)
 
   useEffect(() => {
     if (!readable) return
@@ -61,11 +90,34 @@ export function CustomerRail({ collapsed, mobileOpen, selectedId, readable, onTo
     return () => { active=false; clearTimeout(timer) }
   },[term,page,readable,retry])
 
+  useEffect(() => {
+    if (scanning) setPage(page+1)
+  },[page,scanning])
+
+  function loadMore() {
+    setScanToPage(page+4)
+    setPage(page+1)
+  }
+
   return <aside className={'customer-rail'+(collapsed?' is-collapsed':'')+(mobileOpen?' is-open':'')}
     id="workspace-customers" aria-label="Customer list">
     <header className="customer-rail-head">
       <div className="customer-rail-heading">
-        <h2>Customers</h2>
+        <h2>{hasDirectoryMenu ? <button className="customer-directory-toggle" type="button" popoverTarget="customer-directory-menu"
+          aria-label="Customers dropdown">Customers <ChevronDown size={13} aria-hidden="true"/></button> : 'Customers'}</h2>
+        {hasDirectoryMenu && <nav id="customer-directory-menu" className="customer-directory-menu" popover="auto"
+          ref={directoryMenu} aria-label="Directories">
+          {directoryOptions.map(({id,label,icon:Icon})=>{
+            const open = directories[id]
+            if (!open) return null
+            return <a key={id} href={'?page='+id} aria-current={activeDirectory===id ? 'page' : undefined} onClick={event=>{
+              if (event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+              event.preventDefault()
+              directoryMenu.current?.hidePopover()
+              open()
+            }}><Icon size={15} aria-hidden="true"/>{label}</a>
+          })}
+        </nav>}
         {onNew && <button className="customer-new" type="button" aria-label="Add customer" onClick={onNew}>
           <Plus size={14} aria-hidden="true"/><span>New</span></button>}
         <button className="customer-toggle" type="button" title={collapsed?'Expand customers':'Collapse customers'}
@@ -78,12 +130,20 @@ export function CustomerRail({ collapsed, mobileOpen, selectedId, readable, onTo
       {readable && <label className="customer-search">
         <Search size={14} aria-hidden="true"/>
         <input aria-label="Search customer list" value={query} maxLength={100} placeholder="Search customers…"
-          onChange={event=>{setQuery(event.target.value);setPage(0);setFailed(false)}}/>
+          onChange={event=>{setQuery(event.target.value);setPage(0);setScanToPage(4);setFailed(false)}}/>
       </label>}
+      {readable && <div className="customer-filters" role="group" aria-label="Filter customers">
+        {customerFilters.map(({id,label,icon:Icon})=><button key={id} type="button" aria-pressed={filter===id} onClick={()=>{
+          setFilter(id)
+          setScanToPage(page+4)
+          list.current?.scrollTo(0,0)
+        }}><Icon size={12} aria-hidden="true"/>{label}</button>)}
+      </div>}
     </header>
-    <div id="customer-list" className="customer-rail-list" aria-busy={loading}>
+    <div id="customer-list" className="customer-rail-list" ref={list} aria-busy={loading || scanning}>
       {rows.map(customer => <button className="customer-entry" type="button" key={customer.id}
         title={customer.name} aria-label={customer.name} aria-current={selectedId===customer.id ? 'true' : undefined}
+        data-customer-tone={customerTone(customer.id)}
         onClick={()=>onSelect(customer)}>
         <span className="customer-initial" aria-hidden="true">{customer.name.trim().charAt(0).toUpperCase()}</span>
         <span className="customer-entry-details">
@@ -91,14 +151,14 @@ export function CustomerRail({ collapsed, mobileOpen, selectedId, readable, onTo
           {(customer.phone || customer.gstin) && <small><span>{customer.phone}</span><span>{customer.gstin}</span></small>}
         </span>
       </button>)}
-      {loading && <p role="status">Loading customers…</p>}
+      {(loading || scanning) && <p role="status">Loading customers…</p>}
       {failed && <button type="button" className="customer-list-action" onClick={()=>{setFailed(false);setRetry(value=>value+1)}}>Retry</button>}
-      {readable && !loading && !failed && !rows.length && <p>{term ? 'No matches.' : 'No customers yet.'}</p>}
-      {!loading && !failed && data?.more && <button type="button" className="customer-list-action" onClick={()=>setPage(value=>value+1)}>Load more</button>}
+      {readable && !loading && !scanning && !failed && !rows.length && <p>{currentData?.more ? 'No matches in the loaded customers.' : term || filter!=='all' ? 'No matches.' : 'No customers yet.'}</p>}
+      {!loading && !scanning && !failed && currentData?.more && <button type="button" className="customer-list-action" onClick={loadMore}>Load more</button>}
     </div>
     <footer className="customer-rail-footer">
-      <button type="button" className="customer-list-action" onClick={onDirectory}>View directory</button>
-      <span>{rows.length}{data?.more ? '+' : ''}</span>
+      <button type="button" className="customer-list-action" onClick={directories.customers}>View directory</button>
+      <span>{rows.length}{currentData?.more ? '+' : ''}</span>
     </footer>
   </aside>
 }

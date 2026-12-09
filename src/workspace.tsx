@@ -493,7 +493,13 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     {canOpenCustomers && <CustomerRail key={customerListRevision} readable={can('customers.view')}
       collapsed={desktop && collapsed} mobileOpen={mobileOpen} selectedId={selectedCustomer?.id} closeRef={closeNavigation}
       onToggle={()=>setCollapsed(value=>!value)} onClose={()=>setMobileOpen(false)}
-      onDirectory={()=>{openPage('customers');setPageRefresh(value=>value+1)}} onSelect={record=>openTrade('customers',{kind:'contact',record})}
+      onSelect={record=>openTrade('customers',{kind:'contact',record})}
+      activeDirectory={tab==='inventory'||tab==='members'||tab==='customers' ? tab : undefined}
+      directories={{
+        customers:()=>{openPage('customers');setPageRefresh(value=>value+1)},
+        inventory:businessTabs.some(item=>item.key==='inventory') ? ()=>openPage('inventory') : undefined,
+        members:can('access.manage_users') ? ()=>openPage('members') : undefined,
+      }}
       onNew={quickActions.find(action=>action.id==='new-customer')?.run}/>}
     <div className="workspace command-stage" inert={mobileOpen}>
       <header className="command-topbar">
