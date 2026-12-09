@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import {
   Area, Bar, BarChart, CartesianGrid, ComposedChart, Pie, PieChart, ReferenceLine,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -13,22 +14,28 @@ const tooltipStyle = { background:'var(--paper)', border:'1px solid var(--line)'
 const display = (unit: Unit, value: number) => unit==='money' ? money.format(value) : quantities.format(value)
 const axisValue = (unit: Unit, value: number) => (unit==='money'?'₹':'') + compact.format(value)
 
-export function PeriodChart({ rows, title, series, comparison, unit = 'money' }: {
-  rows: Point[]; title: string; series: string; comparison?: string; unit?: Unit
+export function PeriodChart({ rows, title, series, comparison, unit = 'money', variant }: {
+  rows: Point[]; title: string; series: string; comparison?: string; unit?: Unit; variant?: 'command'
 }) {
-  return <div className="metric-chart" role="group" aria-label={title}>
+  const gradient = useId()
+  const command = variant==='command'
+  return <div className={'metric-chart'+(command?' command-trend':'')} role="group" aria-label={title}>
     <div className="metric-chart-period">
       <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={60}>
         <ComposedChart data={rows} margin={{ top:12,right:17,bottom:4,left:4 }}>
-          <CartesianGrid stroke={colors.grid} vertical={false}/>
+          {command && <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="5%" stopColor={colors.primary} stopOpacity={0.15}/>
+            <stop offset="95%" stopColor={colors.primary} stopOpacity={0}/>
+          </linearGradient></defs>}
+          <CartesianGrid stroke={colors.grid} strokeDasharray={command?'3 3':undefined} vertical={false}/>
           <XAxis dataKey="label" tickFormatter={label=>rows.find(row=>row.label===label)?.tick ?? label}
-            minTickGap={28} tickLine={false} axisLine={false} tick={{fontSize:11,fill:'var(--muted)'}}/>
+            minTickGap={28} tickLine={false} axisLine={false} tick={{fontSize:command?10:11,fill:'var(--muted)'}}/>
           <YAxis width={57} domain={domain} tickCount={5} allowDecimals={unit==='money'} tickLine={false} axisLine={false}
-            tickFormatter={value=>axisValue(unit,value)} tick={{fontSize:11,fill:'var(--muted)'}}/>
-          <ReferenceLine y={0} stroke="var(--input-line)"/>
+            tickFormatter={value=>axisValue(unit,value)} tick={{fontSize:command?10:11,fill:'var(--muted)'}}/>
+          {!command && <ReferenceLine y={0} stroke="var(--input-line)"/>}
           <Tooltip contentStyle={tooltipStyle} formatter={value=>display(unit,Number(value))}/>
-          <Area name={series} dataKey="value" type="linear" stroke={colors.primary} fill={colors.primary} fillOpacity={.13}
-            strokeWidth={2.5} dot={rows.length<13?{r:2.5}:false} isAnimationActive={false}/>
+          <Area name={series} dataKey="value" type={command?"monotone":"linear"} stroke={colors.primary} fill={command?`url(#${gradient})`:colors.primary} fillOpacity={command?1:.13}
+            strokeWidth={command?1.5:2.5} dot={!command && rows.length<13?{r:2.5}:false} isAnimationActive={false}/>
           {comparison && <Area name={comparison} dataKey="comparison" stroke={colors.secondary} strokeWidth={2.5} fill="none"
             dot={rows.length<13?{r:2.5}:false} isAnimationActive={false}/>}
         </ComposedChart>

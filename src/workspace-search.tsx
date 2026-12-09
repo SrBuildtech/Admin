@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Search } from 'lucide-react'
+import { ArrowUpRight, Search, FileText, Building2, Package, Users, Shield } from 'lucide-react'
 import { rpc, type Directory } from './access'
 import { Modal } from './controls'
 import { documentNumber, type Contact, type DocumentRow, type Product, type TradeTab } from './trade-model'
 import type { TradeLaunch } from './trade'
 
-export type SearchCommand = { id: string; label: string; detail?: string; run: () => void }
+export type SearchCommand = { id: string; label: string; detail?: string; icon?: typeof Search; run: () => void }
 type ResultGroup = { label: string; items: SearchCommand[] }
 
 const sections = {
@@ -21,10 +21,10 @@ async function tradeMatches(section: TradeTab, term: string, open: OpenRecord): 
     const id = section+'-'+row.id
     if ('number' in row) {
       const label = row.invoice_ref || documentNumber(section === 'sales' ? 'sales' : 'purchases',row.number)
-      return { id,label, detail:row.party, run:()=>open(section,{kind:'document',id:row.id}) }
+      return { id,label, icon:FileText, detail:row.party, run:()=>open(section,{kind:'document',id:row.id}) }
     }
-    if ('sku' in row) return { id,label:row.name,detail:row.sku,run:()=>open(section,{kind:'document',id:row.id}) }
-    return { id,label:row.name,detail:row.phone || row.gstin,run:()=>open(section,{kind:'contact',record:row}) }
+    if ('sku' in row) return { id,label:row.name,icon:Package,detail:row.sku,run:()=>open(section,{kind:'document',id:row.id}) }
+    return { id,label:row.name,icon:Building2,detail:row.phone || row.gstin,run:()=>open(section,{kind:'contact',record:row}) }
   })
   return { label:sections[section], items }
 }
@@ -59,11 +59,11 @@ export function WorkspaceSearch({ pages, actions, permissions, close, openRecord
         requests.push(accessDirectory.current.then(directory => [
           { label:'Members',items:membersAllowed ? directory.members.filter(member =>
             [member.display_name,member.email].some(value=>value?.toLowerCase().includes(term))).slice(0,4).map(member=>({
-            id:'member-'+member.user_id,label:member.display_name || member.email,detail:member.display_name ? member.email : undefined,
+            id:'member-'+member.user_id,icon:Users,label:member.display_name || member.email,detail:member.display_name ? member.email : undefined,
             run:()=>openAccess('members',member.email),
           })) : [] },
           { label:'Roles',items:rolesAllowed ? directory.roles.filter(role=>role.name.toLowerCase().includes(term)).slice(0,4).map(role=>({
-            id:'role-'+role.id,label:role.name,run:()=>openAccess('roles',role.name),
+            id:'role-'+role.id,icon:Shield,label:role.name,run:()=>openAccess('roles',role.name),
           })) : [] },
         ]))
       }
@@ -79,7 +79,7 @@ export function WorkspaceSearch({ pages, actions, permissions, close, openRecord
   function matches(item: SearchCommand) { return item.label.toLowerCase().includes(term) }
   const groups = [
     { label:'Quick actions',items:actions.filter(matches) },
-    { label:'Pages',items:pages.filter(matches).slice(0,term ? 8 : 5) },
+    { label:'Pages',items:pages.filter(matches) },
     ...(found?.term === term ? found.groups : []),
   ].filter(group=>group.items.length)
   const options = groups.flatMap(group=>group.items)
@@ -105,11 +105,13 @@ export function WorkspaceSearch({ pages, actions, permissions, close, openRecord
       <div className="workspace-search-results" id="workspace-search-results" role="listbox" aria-label="Search results">
         {groups.map(group=><div className="workspace-search-group" role="group" aria-label={group.label} key={group.label}>
           <p aria-hidden="true">{group.label}</p>
-          {group.items.map(item=><button type="button" role="option" tabIndex={-1} id={'search-option-'+item.id}
+          {group.items.map(item=>{
+            const Icon = item.icon ?? FileText
+            return <button type="button" role="option" tabIndex={-1} id={'search-option-'+item.id}
             aria-selected={selected?.id === item.id} key={item.id} onMouseMove={()=>setHighlight(options.indexOf(item))}
             onClick={()=>choose(item)}>
-            <span>{item.label}{item.detail && <small>{item.detail}</small>}</span><ArrowUpRight size={16} aria-hidden="true"/>
-          </button>)}
+            <Icon size={16} className="command-result-icon" aria-hidden="true"/><span>{item.label}{item.detail && <small>{item.detail}</small>}</span><ArrowUpRight size={14} aria-hidden="true"/>
+          </button>})}
         </div>)}
       </div>
       {pending && <p role="status">Searching records…</p>}

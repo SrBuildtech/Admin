@@ -1,5 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
-import { Boxes, Building2, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Menu, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText, PackageSearch, ChartSpline, ContactRound, Building, PackageCheck, ChartNoAxesCombined, Bell, RefreshCw, ChevronDown, ChevronRight, KeyRound, Settings, PanelsTopLeft, PanelLeftClose, PanelLeftOpen, FolderPlus, UserRound, X } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Boxes, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText, PackageSearch, ChartSpline, ContactRound, Building, PackageCheck, ChartNoAxesCombined, Bell, RefreshCw, KeyRound, Settings, PanelLeft, FolderPlus, UserRound } from 'lucide-react'
 import { errorMessage, permissionGroups, rpc, sendInvitationEmail, type Access, type Assignment, type Directory, type Member, type Role } from './access'
 
 import { SearchableSelect, Modal, Table } from './controls'
@@ -9,45 +9,16 @@ import type { Contact, DocumentRow, Product, TradeTab } from './trade-model'
 import { FinanceWorkspace, type FinanceTab } from './finance'
 import { OperationsWorkspace, type OperationsTab } from './operations'
 import { Fulfilment, type FulfilTab } from './fulfilment'
-import { ActionBell, ActionCenter, actionQueues } from './action-center'
+import { ActionCenter, actionQueues } from './action-center'
 import { writeWorkbook } from './workbook'
 import { canImport, type ImportKey } from './import-workbook'
 import { BillingSettings } from './billing'
 import { ReturnsWorkspace } from './returns'
 import { Treasury } from './treasury'
+import { CommandDock, CustomerRail } from './command-dock'
 
 type Appearance = 'light' | 'dark'
 const appearanceKey = 'srb-workspace-appearance'
-
-function SidebarBrand({ rail, toggle }: { rail: boolean; toggle: () => void }) {
-  const label = rail ? 'Expand sidebar' : 'Collapse sidebar'
-  return <div className="brand sidebar-brand">
-    <span className="brand-icon brand-static"><Building2 size={21} aria-hidden="true"/></span>
-    <span className="brand-name">SR Build Tech<small>Business portal</small></span>
-    <button type="button" className={'icon-button desktop-toggle'+(rail ? ' rail-toggle' : '')}
-      aria-label={label} title={rail ? 'Expand SR Build Tech sidebar' : label}
-      aria-controls="workspace-navigation" aria-expanded={!rail} onClick={toggle}>
-      {rail ? <span className="brand-icon rail-brand-icon"><Building2 className="rail-logo" size={21} aria-hidden="true"/>
-        <PanelLeftOpen className="rail-expand" size={20} aria-hidden="true"/></span> : <PanelLeftClose size={17} aria-hidden="true"/>}
-    </button>
-  </div>
-}
-
-type QuickAction = SearchCommand & { icon: typeof Plus }
-function QuickCreate({ actions }: { actions: QuickAction[] }) {
-  const panel = useRef<HTMLDivElement>(null)
-  if (!actions.length) return null
-  return <>
-    <button className="primary quick-create-trigger" type="button" aria-label="Create new" title="Create new"
-      popoverTarget="workspace-quick-create"><Plus size={18} aria-hidden="true"/><span>Create new</span></button>
-    <div className="quick-create-menu" id="workspace-quick-create" ref={panel} popover="auto" role="group" aria-label="Create a record">
-      {actions.map(({ id,label,icon:Icon,run })=><button type="button" key={id} onClick={()=>{
-        panel.current?.hidePopover()
-        run()
-      }}><Icon size={17} aria-hidden="true"/>{label}</button>)}
-    </div>
-  </>
-}
 
 const Dashboard = lazy(() => import('./dashboard').then(module => ({ default: module.Dashboard })))
 const Exchange = lazy(() => import('./exchange').then(module => ({ default: module.Exchange })))
@@ -67,13 +38,13 @@ const StockCounts = lazy(() => import('./stock-counts').then(module => ({ defaul
 const Statements = lazy(() => import('./statements').then(module => ({ default: module.Statements })))
 
 type AccessTab = 'members' | 'roles' | 'audit'
-type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab | FulfilTab | 'dashboard' | 'excel' | 'settings' | 'returns' | 'supplier_returns' | 'treasury' | 'statements' | 'stock_counts' | 'profitability' | 'aging' | 'stock_ledger' | 'sales_register' | 'purchase_register' | 'inventory_report' | 'sales_velocity' | 'customer_sales' | 'vendor_purchasing' | 'product_purchases' | 'sales_trends' | 'purchase_trends' | 'product_sales' | 'action_center'
+type Tab = AccessTab | TradeTab | FinanceTab | OperationsTab | FulfilTab | 'dashboard' | 'excel' | 'settings' | 'workspace_settings' | 'returns' | 'supplier_returns' | 'treasury' | 'statements' | 'stock_counts' | 'profitability' | 'aging' | 'stock_ledger' | 'sales_register' | 'purchase_register' | 'inventory_report' | 'sales_velocity' | 'customer_sales' | 'vendor_purchasing' | 'product_purchases' | 'sales_trends' | 'purchase_trends' | 'product_sales' | 'action_center'
 type Editor = { type: 'invite' } | { type: 'member'; member: Member } | { type: 'role'; role?: Role }
 type Confirmation = { title: string; body: string; operation: string; id: string }
 type InvitationLink = { email: string; url: string; id?: string; issue: string }
 
 const titles = { members: 'Members', roles: 'Roles', audit: 'Activity', inventory: 'Inventory',
-  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates', staff: 'HR & staff', delivery: 'Delivery', warehouse: 'Warehouses', dashboard: 'Dashboard', excel: 'Import & export', settings: 'Invoice settings', returns: 'Returns & credits', supplier_returns: 'Supplier returns', treasury: 'Cash & bank', statements: 'Statements', stock_counts: 'Stock adjustments', profitability: 'Product profitability', aging: 'Aging reports', stock_ledger: 'Stock movement ledger', sales_register: 'Sales register', purchase_register: 'Purchase register', inventory_report: 'Inventory report', sales_velocity: 'Stock sales activity', customer_sales: 'Customer sales', vendor_purchasing: 'Vendor purchasing', product_purchases: 'Product purchases', sales_trends: 'Sales trends', purchase_trends: 'Purchase trends', product_sales: 'Product sales', action_center: 'Action center' }
+  customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates', staff: 'HR & staff', delivery: 'Delivery', warehouse: 'Warehouses', dashboard: 'Dashboard', excel: 'Import & export', settings: 'Invoice settings', workspace_settings: 'Settings', returns: 'Returns & credits', supplier_returns: 'Supplier returns', treasury: 'Cash & bank', statements: 'Statements', stock_counts: 'Stock adjustments', profitability: 'Product profitability', aging: 'Aging reports', stock_ledger: 'Stock movement ledger', sales_register: 'Sales register', purchase_register: 'Purchase register', inventory_report: 'Inventory report', sales_velocity: 'Stock sales activity', customer_sales: 'Customer sales', vendor_purchasing: 'Vendor purchasing', product_purchases: 'Product purchases', sales_trends: 'Sales trends', purchase_trends: 'Purchase trends', product_sales: 'Product sales', action_center: 'Action center' }
 const tradeTabs = [
   { key: 'inventory' as const, icon: Boxes },
   { key: 'sales' as const, icon: FileText },
@@ -110,66 +81,6 @@ function isAccessTab(tab: Tab | undefined): tab is AccessTab {
 }
 const date = (value: string) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-type NavigationItem = { key: Tab; icon: typeof Menu; label?: string }
-
-function SidebarGroup({ label, icon: GroupIcon, items, current, rail, onExpand, onSelect, children, defaultOpen = false }: {
-  label: string; icon: typeof Menu; items: NavigationItem[]; current?: Tab; rail: boolean;
-  onExpand: () => void; onSelect: (tab: Tab) => void; children?: ReactNode; defaultOpen?: boolean
-}) {
-  const active = items.some(item => item.key === current)
-  const [expanded,setExpanded] = useState(defaultOpen || active)
-  useEffect(() => { if (active) setExpanded(true) },[active,current])
-  if (!items.length) return null
-  const itemList = 'workspace-group-'+label.toLowerCase().replace(/[^a-z]+/g,'-')
-  return <nav aria-label={label} className="sidebar-group">
-    <button type="button" className={'nav-heading' + (active ? ' active-group' : '')} aria-expanded={!rail && expanded}
-      aria-controls={itemList} title={label} aria-label={label} onClick={() => {
-        if (rail) { setExpanded(true); onExpand() }
-        else setExpanded(value => !value)
-      }}>
-      <GroupIcon size={16} aria-hidden="true"/><span>{label}</span><ChevronRight size={14} className="nav-chevron" aria-hidden="true"/>
-    </button>
-    <div className="nav-links" id={itemList} hidden={rail || !expanded}>
-      {!rail && expanded && children}
-      {items.map(({ key, icon: Icon, label }) => <button key={key} title={label ?? titles[key]} aria-label={label ?? titles[key]}
-        aria-current={current===key?'page':undefined} className={current===key?'selected':''} onClick={()=>onSelect(key)}>
-        <Icon size={17} aria-hidden="true"/><span>{label ?? titles[key]}</span>
-      </button>)}
-    </div>
-  </nav>
-}
-
-const CUSTOMER_PAGE_SIZE = 25
-
-function SidebarCustomers({ open }: { open: (customer: Contact) => void }) {
-  const [page,setPage] = useState(0)
-  const [retry,setRetry] = useState(0)
-  const [data,setData] = useState<{ page:number; rows:Contact[]; more:boolean }>()
-  const [failed,setFailed] = useState(false)
-  const loading = !failed && data?.page !== page
-
-  useEffect(() => {
-    let active = true
-    rpc<{ rows:Contact[] }>('erp_trade_directory',{ section:'customers',page_number:page,search_term:'' }).then(({ rows }) => {
-      if (active) setData(previous=>{
-        const contacts = [...(page ? previous?.rows ?? [] : []),...rows.slice(0,CUSTOMER_PAGE_SIZE)]
-        return { page,rows:Array.from(new Map(contacts.map(contact=>[contact.id,contact])).values()),more:rows.length>CUSTOMER_PAGE_SIZE }
-      })
-    }).catch(()=>{ if (active) setFailed(true) })
-    return () => { active = false }
-  },[page,retry])
-
-  return <div className="sidebar-customer-list">
-    {data?.rows.map(customer=><button type="button" key={customer.id} title={customer.name} onClick={()=>open(customer)}>
-      <ContactRound size={15} aria-hidden="true"/><span>{customer.name}</span>
-    </button>)}
-    {loading && <p role="status">Loading customers…</p>}
-    {failed && <button type="button" onClick={()=>{setFailed(false);setRetry(value=>value+1)}}>Retry customer list</button>}
-    {!loading && !failed && data?.rows.length===0 && <p>No customers yet.</p>}
-    {!loading && !failed && data?.more && <button type="button" onClick={()=>setPage(value=>value+1)}>Show more customers</button>}
-  </div>
-}
-
 function AccountMenu({ access, busy, appearance, onAppearance, onPin, onPassword, onSettings, onInvoiceSettings, onActionCenter, onLock, onSignOut }: {
   access: Access; busy: boolean; onPin: () => void; onPassword?: () => void;
   appearance: Appearance; onAppearance: (value: Appearance) => void;
@@ -191,8 +102,7 @@ function AccountMenu({ access, busy, appearance, onAppearance, onPin, onPassword
     : <span className="avatar account-avatar" aria-hidden="true">{initials}</span>
   return <>
     <button type="button" className="account-profile" aria-label="Profile and security" popoverTarget="workspace-account" title="Profile and security">
-      {avatar}<span className="account-details"><strong>{name}</strong><small>{access.role}</small></span>
-      <ChevronDown size={15} className="account-chevron" aria-hidden="true"/>
+      {avatar}
     </button>
     <div className="account-menu" popover="auto" id="workspace-account" ref={menu} role="group" aria-label="Account actions" onToggle={event => {
       if (event.newState === 'open') setCopied('')
@@ -262,22 +172,15 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     ...(can('payments.view') ? [{key:'statements' as const,icon:BookOpen},{key:'aging' as const,icon:CalendarDays}] : []),
   ]
   const stockTabs=can('inventory.view')?[{key:'stock_counts' as const,icon:ScanLine},{key:'stock_ledger' as const,icon:ListTree},{key:'inventory_report' as const,icon:PackageSearch},{key:'sales_velocity' as const,icon:ChartSpline}]:[]
-  const navigationGroups = [
-    { label:'Workspace', icon:PanelsTopLeft, items:overviewTabs, defaultOpen:true },
-    { label:'Customers', icon:UsersRound, items:businessTabs.filter(item=>item.key==='customers').map(item=>({
-      ...item,icon:can('customers.view') ? ChevronRight : item.icon,label:can('customers.view') ? 'View All' : 'Customers page',
-    })) },
-    { label:'Operations', icon:Boxes, items:businessTabs.filter(item=>item.key!=='customers'), defaultOpen:true },
-    { label:'Sales & purchasing', icon:ReceiptText, items:[...workflowTabs,...returnTabs] },
-    { label:'Finance', icon:Wallet, items:[...accountsTabs,...treasuryTabs] },
-    { label:'Staff & logistics', icon:Truck, items:[...teamTabs,...stockTabs] },
-    { label:'Access management', icon:ShieldCheck, items:tabs },
-  ]
+  const analyticsTabs: Tab[] = [...treasuryTabs.map(item=>item.key),...stockTabs.filter(item=>item.key!=='stock_counts').map(item=>item.key)]
+  if (accountsTabs.some(item=>item.key==='reports')) analyticsTabs.push('reports')
   const allTabs = [
-    ...navigationGroups.flatMap<NavigationItem>(group=>group.items),
+    ...overviewTabs,...businessTabs,...workflowTabs,...returnTabs,...accountsTabs,...treasuryTabs,...teamTabs,...stockTabs,...tabs,
     ...(hasActionQueues ? [{ key:'action_center' as const,icon:Bell }] : []),
     ...(can('settings.view') ? [{ key:'settings' as const,icon:Settings2 }] : []),
+    {key:'workspace_settings' as const,icon:Settings},
   ]
+  const canOpenCustomers = businessTabs.some(item=>item.key==='customers')
   const [returnInvoice,setReturnInvoice]=useState<DocumentRow>()
   const [reorderProduct,setReorderProduct] = useState<Product>()
   const tabStorageKey = 'srb-workspace-tab:' + access.email
@@ -311,10 +214,20 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
   const operations = isOperationsTab(tab) ? tab : undefined
   const fulfil = isFulfilTab(tab) ? tab : undefined
   const [paymentSection,setPaymentSection] = useState<'receivables'|'payables'>('receivables')
-  const trade = tab && tab!=='dashboard' && tab!=='excel' && tab!=='settings' && tab!=='returns' && tab!=='supplier_returns' && tab!=='treasury' && tab!=='statements' && tab!=='stock_counts' && tab!=='profitability' && tab!=='aging' && tab!=='stock_ledger' && tab!=='sales_register' && tab!=='purchase_register' && tab!=='inventory_report' && tab!=='sales_velocity' && tab!=='customer_sales' && tab!=='vendor_purchasing' && tab!=='product_purchases' && tab!=='sales_trends' && tab!=='purchase_trends' && tab!=='product_sales' && tab!=='action_center' && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) && !isFulfilTab(tab) ? tab : undefined
+  const trade = tab && tab!=='dashboard' && tab!=='excel' && tab!=='settings' && tab!=='workspace_settings' && tab!=='returns' && tab!=='supplier_returns' && tab!=='treasury' && tab!=='statements' && tab!=='stock_counts' && tab!=='profitability' && tab!=='aging' && tab!=='stock_ledger' && tab!=='sales_register' && tab!=='purchase_register' && tab!=='inventory_report' && tab!=='sales_velocity' && tab!=='customer_sales' && tab!=='vendor_purchasing' && tab!=='product_purchases' && tab!=='sales_trends' && tab!=='purchase_trends' && tab!=='product_sales' && tab!=='action_center' && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) && !isFulfilTab(tab) ? tab : undefined
   const [mobileOpen, setMobileOpen] = useState(false)
   const openNavigation = useRef<HTMLButtonElement>(null)
   const closeNavigation = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (tab!=='customers' || tradeLaunch?.kind!=='contact' || mobileOpen) return
+    function back(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.key!=='Escape' || document.querySelector('dialog[open], :popover-open')) return
+      setTradeLaunch(undefined)
+      setPageRefresh(value=>value+1)
+    }
+    document.addEventListener('keydown',back)
+    return () => document.removeEventListener('keydown',back)
+  },[tab,tradeLaunch,mobileOpen])
   useEffect(() => {
     if (!mobileOpen) return
     closeNavigation.current?.focus({preventScroll:true})
@@ -336,9 +249,9 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     setAppearance(value)
     try { localStorage.setItem(appearanceKey,value) } catch { /* The selected theme still applies this session. */ }
   }
-  const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches)
+  const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 768px)').matches)
   useEffect(() => {
-    const viewport = window.matchMedia('(min-width: 1024px)')
+    const viewport = window.matchMedia('(min-width: 768px)')
     const update = (event: MediaQueryListEvent) => {
       setDesktop(event.matches)
       if (event.matches) setMobileOpen(false)
@@ -494,7 +407,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     setQuery(filter)
   }
 
-  const quickActions: QuickAction[] = [
+  const quickActions: SearchCommand[] = [
     ...(can('customers.create') ? [{ id:'new-customer',label:'Add customer',icon:UserRound,
       run:()=>openTrade('customers',{kind:'new-customer'}) }] : []),
     ...(can('inventory.create') ? [
@@ -541,87 +454,72 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     }
   }
 
-  const currentGroup = navigationGroups.find(group=>group.items.some(item=>item.key===tab))
-  const sectionPage = currentGroup?.label !== 'Workspace' ? currentGroup?.items[0]?.key : undefined
-
-  function breadcrumbLink(label: string, page: Tab) {
-    function navigate(event: MouseEvent<HTMLAnchorElement>) {
-      if (event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-      event.preventDefault()
-      openPage(page)
-    }
-    return <a href={'?page='+page} onClick={navigate}>{label}</a>
+  const selectedCustomer = trade==='customers' && tradeLaunch?.kind==='contact' ? tradeLaunch.record : undefined
+  const analyticsPage = tab && analyticsTabs.includes(tab)
+  const analyticsHome = analyticsTabs.find(page=>page==='sales_trends') ?? analyticsTabs[0]
+  const activateCustomers = () => {
+    openPage('customers')
+    setPageRefresh(value=>value+1)
+    if (!desktop) setMobileOpen(true)
+    else setCollapsed(false)
   }
 
-  return <div className={collapsed ? 'shell collapsed' : 'shell'} data-appearance={appearance}>
-    {mobileOpen && <button className="scrim" aria-hidden="true" tabIndex={-1} onClick={() => setMobileOpen(false)}/>}
-    <aside id="workspace-navigation" className={'sidebar' + (mobileOpen ? ' open' : '')}>
-      <div className="sidebar-top">
-        <SidebarBrand rail={desktop && collapsed} toggle={()=>setCollapsed(value=>!value)}/>
-        {mobileOpen && <button ref={closeNavigation} type="button" className="icon-button" aria-label="Close navigation" onClick={()=>setMobileOpen(false)}><X size={19}/></button>}
-      </div>
-      <QuickCreate actions={quickActions}/>
-      {navigationGroups.map(group => <SidebarGroup key={group.label} {...group} current={tab} rail={desktop && collapsed}
-        onExpand={()=>setCollapsed(false)} onSelect={openPage}>
-        {group.label==='Customers' && can('customers.view') && <SidebarCustomers key={customerListRevision}
-          open={record=>openTrade('customers',{kind:'contact',record})}/>}
-      </SidebarGroup>)}
-      <div className="sidebar-footer"><ShieldCheck size={18} aria-hidden="true"/><span>Private Workspace
-        <small>Build by Damcraft Studio</small>
-      </span></div>
-    </aside>
-    <div className="workspace" inert={mobileOpen}>
-      <main className="content">
-        <div className="workspace-header">
-          <div className="breadcrumb-row">
-            <button ref={openNavigation} type="button" className="icon-button mobile-toggle" aria-label="Open navigation" aria-controls="workspace-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Menu size={19}/></button>
-            {tab && <nav className="breadcrumb" aria-label="Breadcrumb">
-              <ol>
-                <li>{defaultPage ? breadcrumbLink('Workspace',defaultPage) : <span>Workspace</span>}</li>
-                {sectionPage && currentGroup && <li><ChevronRight size={14} aria-hidden="true"/>{breadcrumbLink(currentGroup.label,sectionPage)}</li>}
-                <li><ChevronRight size={14} aria-hidden="true"/><strong aria-current="page">{tab==='customers' ? 'Customer directory' : titles[tab]}</strong></li>
-              </ol>
-            </nav>}
-          </div>
-          <div className="workspace-tools" role="group" aria-label="Workspace tools">
-            <button className="workspace-search-trigger" type="button" onClick={()=>{
-              setMobileOpen(false)
-              setSearchOpen(true)
-            }} aria-label="Search workspace" aria-haspopup="dialog">
-              <Search size={17} aria-hidden="true"/><span>Search workspace</span>
-              <kbd aria-hidden="true">{/Mac|iPad|iPhone/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
-            </button>
-            <div className="account">
-              {tab && <button className="icon-button" title={'Refresh '+titles[tab]} aria-label={'Refresh '+titles[tab]}
-                disabled={busy || saving || Boolean(editor || confirmation || invite)} onClick={() => {
-                  setTradeLaunch(undefined)
-                  setPageRefresh(value=>value+1)
-                  setRevision(value=>value+1)
-                }}><RefreshCw size={17}/></button>}
-              {hasActionQueues && <ActionBell key={access.email} open={() => select('action_center')} active={tab==='action_center'}/>}
-              <AccountMenu access={access} busy={busy} appearance={appearance} onAppearance={changeAppearance}
-                onPin={openProfile} onPassword={openPassword} onLock={lock}
-                onSettings={openSettings} onInvoiceSettings={can('settings.view') ? () => select('settings') : undefined}
-                onActionCenter={hasActionQueues ? () => select('action_center') : undefined} onSignOut={signOut}/>
-            </div>
-          </div>
+  return <div className="shell command-center" data-appearance={appearance}>
+    <CommandDock inert={mobileOpen} active={analyticsPage?'analytics':tab==='workspace_settings'||tab==='settings'||isAccessTab(tab)?'settings':tab==='customers'||tab==='dashboard'?tab:undefined}
+      actions={{
+        dashboard: can('dashboard.view') ? () => openPage('dashboard') : undefined,
+        customers: canOpenCustomers ? activateCustomers : undefined,
+        analytics: analyticsHome ? () => openPage(analyticsHome) : undefined,
+        settings: () => openPage('workspace_settings'),
+      }}
+      profile={<AccountMenu access={access} busy={busy} appearance={appearance} onAppearance={changeAppearance}
+        onPin={openProfile} onPassword={openPassword} onLock={lock} onSettings={openSettings}
+        onInvoiceSettings={can('settings.view') ? () => select('settings') : undefined}
+        onActionCenter={hasActionQueues ? () => select('action_center') : undefined} onSignOut={signOut}/>}/>
+    {mobileOpen && <button className="customer-scrim" aria-hidden="true" tabIndex={-1} onClick={()=>setMobileOpen(false)}/>}
+    {canOpenCustomers && <CustomerRail key={customerListRevision} readable={can('customers.view')}
+      collapsed={desktop && collapsed} mobileOpen={mobileOpen} selectedId={selectedCustomer?.id} closeRef={closeNavigation}
+      onToggle={()=>setCollapsed(value=>!value)} onClose={()=>setMobileOpen(false)}
+      onDirectory={()=>{openPage('customers');setPageRefresh(value=>value+1)}} onSelect={record=>openTrade('customers',{kind:'contact',record})}
+      onNew={quickActions.find(action=>action.id==='new-customer')?.run}/>}
+    <div className="workspace command-stage" inert={mobileOpen}>
+      <header className="command-topbar">
+        <div className="command-title">
+          {canOpenCustomers && <button type="button" ref={openNavigation} className="command-mobile-customers"
+            aria-label="Open customer list" aria-controls="workspace-customers" aria-expanded={mobileOpen}
+            onClick={()=>setMobileOpen(true)}><PanelLeft size={17} aria-hidden="true"/></button>}
+          <h2>{selectedCustomer?.name ?? (analyticsPage ? 'Analytics' : tab==='dashboard' ? 'Portfolio Overview' : tab ? titles[tab] : 'SR Build Tech')}</h2>
         </div>
+        <button className="workspace-search-trigger" type="button" onClick={()=>setSearchOpen(true)}
+          aria-label="Search workspace" aria-haspopup="dialog">
+          <Search size={16} aria-hidden="true"/><span>Search</span>
+          <kbd aria-hidden="true">{/Mac|iPad|iPhone/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
+        </button>
+      </header>
+      <div className="command-scroll" key={tab}>
+      <main className="content">
         <Suspense key={pageRefresh} fallback={<div className="panel empty" role="status">Loading page…</div>}>
         {tab==='action_center' ? <ActionCenter access={access} open={(destination,search,balance)=>{
           select(destination)
           setInitialSearch(search)
           if(destination==='payments')setPaymentSection(balance)
         }}/> : tab==='product_sales' ? <ProductSales access={access}/> : tab==='sales_trends' || tab==='purchase_trends' ? <CalendarTrends key={tab} access={access} kind={tab==='sales_trends'?'sales':'purchase'}/> : tab==='product_purchases' ? <ProductPurchases access={access}/> : tab==='vendor_purchasing' ? <VendorPurchasing access={access}/> : tab==='customer_sales' ? <CustomerSales access={access}/> : tab==='sales_velocity' ? <SalesVelocity access={access}/> : tab==='inventory_report' ? <InventoryReport access={access}/> : tab==='sales_register' || tab==='purchase_register' ? <DocumentRegister key={tab} register={tab==='sales_register'?'sales':'purchase'} access={access}/> : tab==='stock_ledger' ? <StockLedger access={access}/> : tab==='aging' ? <Aging access={access}/> : tab==='profitability' ? <Profitability access={access}/> : tab==='stock_counts' ? <StockCounts access={access} initialSearch={initialSearch}/> : tab==='statements' ? <Statements access={access}/> : tab==='treasury' ? <Treasury access={access}/> : tab==='returns' || tab==='supplier_returns' ? <ReturnsWorkspace key={tab+(returnInvoice?.id ?? 'directory')}
-          supplier={tab==='supplier_returns'} initialDocument={returnInvoice} access={access}/> : tab==='dashboard' ? <Suspense fallback={<div className="panel empty" role="status">Loading dashboard…</div>}><Dashboard canExport={can('dashboard.export')} viewInvoices={can('sales.view') ? () => select('sales') : undefined} openActions={hasActionQueues ? () => select('action_center') : undefined} navigate={(destination,kind)=>{
+          supplier={tab==='supplier_returns'} initialDocument={returnInvoice} access={access}/> : tab==='dashboard' ? <Suspense fallback={<div className="panel empty" role="status">Loading dashboard…</div>}><Dashboard canExport={can('dashboard.export')} viewInvoices={can('sales.view') ? () => select('sales') : undefined}
+          viewInvoice={can('sales.view') ? id=>openTrade('sales',{kind:'document',id}) : undefined} openActions={hasActionQueues ? () => select('action_center') : undefined} navigate={(destination,kind)=>{
           if(destination==='payments')setPaymentSection(kind==='payables'?'payables':'receivables')
           select(destination)
         }}/></Suspense> : tab==='excel' ? <Suspense fallback={<div className="panel empty" role="status">Loading import and export…</div>}>
           <Exchange access={access} initialDataset={initialImport} viewRecords={viewImportedRecords}/>
-        </Suspense> : tab==='settings' ? <BillingSettings access={access}/> : fulfil ? <Fulfilment key={fulfil} tab={fulfil} access={access} initialSearch={initialSearch} importAction={fulfil==='staff' ? importAction('staff') : undefined}/> : operations ? <OperationsWorkspace key={operations} tab={operations} access={access}
+        </Suspense> : tab==='workspace_settings' ? <WorkspacePreferences access={access} appearance={appearance}
+          onAppearance={changeAppearance} onProfile={openSettings}
+          modules={[...(can('settings.view') ? [{ key:'settings' as const,icon:ReceiptText }] : []),...tabs]}
+          onOpen={openPage}/> : tab==='settings' ? <BillingSettings access={access}/> : fulfil ? <Fulfilment key={fulfil} tab={fulfil} access={access} initialSearch={initialSearch} importAction={fulfil==='staff' ? importAction('staff') : undefined}/> : operations ? <OperationsWorkspace key={operations} tab={operations} access={access}
           initialSearch={initialSearch} initialProduct={reorderProduct} clearInitial={() => setReorderProduct(undefined)}/> : finance ? <FinanceWorkspace key={finance} section={finance} access={access} initialBalance={paymentSection} initialSearch={initialSearch}
           importAction={finance==='payments' ? balance=>importAction(balance==='payables'?'opening_payables':'opening_receivables') : undefined}/> : trade ? <>
           {accountError && <div className="notice error" role="alert">{accountError}</div>}
-          <TradeWorkspace key={trade} section={trade} access={access} initialSearch={initialSearch} initialHistorical={initialHistorical} initialLaunch={tradeLaunch}
+          <TradeWorkspace onCustomerBack={()=>openPage('customers')}
+            onOpenCustomer={record=>openTrade('customers',{kind:'contact',record})}
+            onCustomerUpdated={record=>setTradeLaunch({kind:'contact',record})} key={trade} section={trade} access={access} initialSearch={initialSearch} initialHistorical={initialHistorical} initialLaunch={tradeLaunch}
             onCustomersChanged={()=>setCustomerListRevision(value=>value+1)}
             importAction={trade==='sales' ? undefined : importAction(trade==='purchases'?'purchase_history':trade)}
             onReturn={trade==='purchases'
@@ -693,13 +591,53 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
         </>}
         </Suspense>
       </main>
+      </div>
     </div>
-    {searchOpen && <WorkspaceSearch close={()=>setSearchOpen(false)} permissions={access.permissions} actions={quickActions}
-      pages={allTabs.map(({key})=>({ id:'page-'+key,label:titles[key],run:()=>openPage(key) }))}
+    {searchOpen && <WorkspaceSearch close={()=>setSearchOpen(false)} permissions={access.permissions} actions={[
+      ...quickActions,
+      ...(tab ? [{ id:'refresh-page',label:'Refresh '+titles[tab],icon:RefreshCw,run:()=>{
+        setTradeLaunch(undefined)
+        setPageRefresh(value=>value+1)
+        setRevision(value=>value+1)
+      }}] : []),
+      { id:'account-settings',label:'Account settings',icon:Settings,run:openSettings },
+    ]}
+      pages={allTabs.map(({key,icon})=>({ id:'page-'+key,label:titles[key],icon,run:()=>openPage(key) }))}
       openRecord={openTrade} openAccess={openAccess}/>}
     {editor && directory && <AccessEditor editor={editor} close={() => setEditor(null)} change={change} roles={roles} access={access} saving={saving}/>}
     {confirmation && <Confirm confirmation={confirmation} close={() => setConfirmation(null)} change={change} saving={saving}/>}
     {invite && <ShareInvite invite={invite} close={() => setInvite(null)}/>}
+  </div>
+}
+
+function WorkspacePreferences({ access, appearance, onAppearance, onProfile, modules, onOpen }: {
+  access: Access; appearance: Appearance; onAppearance: (value: Appearance) => void;
+  onProfile: () => void; modules: { key: Tab; icon: typeof Settings }[]; onOpen: (tab: Tab) => void
+}) {
+  return <div className="command-preferences">
+    <div><h1>Settings</h1><p>Manage your SR Build Tech workspace preferences.</p></div>
+    <section className="dashboard-card">
+      <div className="dashboard-card-head"><UserRound size={17} aria-hidden="true"/><h2>Profile</h2></div>
+      <div className="command-setting-row">
+        <div><strong>{access.display_name || access.email}</strong><p>{access.role}</p></div>
+        <button type="button" className="secondary" onClick={onProfile}>Edit profile</button>
+      </div>
+    </section>
+    <section className="dashboard-card">
+      <div className="dashboard-card-head"><Settings2 size={17} aria-hidden="true"/><h2>Appearance</h2></div>
+      <div className="command-setting-row">
+        <div><strong>Theme</strong><p>Choose your preferred colour scheme.</p></div>
+        <div className="segmented-control" role="group" aria-label="Appearance">
+          <button type="button" className="quiet" aria-pressed={appearance==='light'} onClick={()=>onAppearance('light')}>Light</button>
+          <button type="button" className="quiet" aria-pressed={appearance==='dark'} onClick={()=>onAppearance('dark')}>Dark</button>
+        </div>
+      </div>
+    </section>
+    {modules.length>0 && <section className="dashboard-card">
+      <div className="dashboard-card-head"><ShieldCheck size={17} aria-hidden="true"/><h2>Workspace</h2></div>
+      <div className="command-settings-links">{modules.map(({key,icon:Icon})=>
+        <button type="button" key={key} className="quiet" onClick={()=>onOpen(key)}><Icon size={16} aria-hidden="true"/>{titles[key]}</button>)}</div>
+    </section>}
   </div>
 }
 

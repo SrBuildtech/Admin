@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Boxes, ClipboardCopy, Ellipsis, History, Pencil, Plus, Printer, RotateCcw, Search, Trash2, Truck } from 'lucide-react'
+import { ArrowLeft, Building2, Boxes, ClipboardCopy, Ellipsis, History, Pencil, Plus, Printer, RotateCcw, Search, Trash2, Truck } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
 import {
   type Category, type Contact, type DocumentRow, type DraftLine, type Invoice,
@@ -28,7 +28,7 @@ export type TradeLaunch = { kind:'new-product' | 'new-category' | 'new-customer'
   | { kind:'document'; id:string } | { kind:'contact'; record:Contact }
 const PAGE_SIZE = 25
 
-export function TradeWorkspace({ section, access, onReorder, onReturn, initialSearch = '', initialHistorical = false, initialLaunch, importAction, onCustomersChanged }: { section: TradeTab; access: Access; initialSearch?: string; initialHistorical?: boolean; initialLaunch?: TradeLaunch; importAction?: ReactNode; onCustomersChanged?: () => void; onReorder?: (product: Product) => void; onReturn?:(invoice:DocumentRow)=>void }) {
+export function TradeWorkspace({ section, access, onReorder, onReturn, initialSearch = '', initialHistorical = false, initialLaunch, importAction, onCustomersChanged, onCustomerBack, onOpenCustomer, onCustomerUpdated }: { section: TradeTab; access: Access; initialSearch?: string; initialHistorical?: boolean; initialLaunch?: TradeLaunch; importAction?: ReactNode; onCustomersChanged?: () => void; onCustomerBack?: () => void; onOpenCustomer?: (record: Contact) => void; onCustomerUpdated?: (record: Contact) => void; onReorder?: (product: Product) => void; onReturn?:(invoice:DocumentRow)=>void }) {
   const can = (action: string) => access.permissions.includes(section + '.' + action)
   const canRead = can('view')
   const [data, setData] = useState<Directory | null>(null)
@@ -77,6 +77,13 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
       setEditor(undefined)
       setRevision(value => value + 1)
       if (section === 'customers') onCustomersChanged?.()
+      if (operation==='customer.edit' && contactPreview?.id===id) {
+        const fields = payload as Partial<Contact>
+        const updated = { ...contactPreview, name:fields.name?.trim() ?? contactPreview.name,
+          phone:fields.phone?.trim() ?? '', gstin:fields.gstin?.trim().toUpperCase() ?? '', address:fields.address?.trim() ?? '' }
+        setContactPreview(updated)
+        onCustomerUpdated?.(updated)
+      }
       setNotice({
         'invoice.post': 'Invoice posted and stock deducted.',
         'purchase.create': 'Purchase order saved. Receive the goods when they arrive.',
@@ -100,6 +107,28 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
     ? ['Document', section === 'sales' ? 'Customer' : 'Vendor', 'Date', 'Status', ...(section === 'sales' || hasPurchaseCost ? ['Total'] : []), 'Actions']
     : section==='vendors' ? ['Firm name','Contact person','Contact number','Email','Address','GSTIN','Supplied SKUs','Actions']
     : ['Name', 'Phone', 'GSTIN', 'Address', 'Actions']
+
+  const editorDialog = editor && (isDocument
+    ? <DocumentEditor section={section} close={() => setEditor(undefined)} submit={submit} busy={busy}/>
+    : <RecordEditor section={section} editor={editor} categories={categories} close={() => setEditor(undefined)} submit={submit} busy={busy}/>)
+
+  if (canRead && section==='customers' && contactPreview) return <>
+    <div className="command-contact-head">
+      <button type="button" className="icon-button" aria-label="Back to customers" onClick={()=>{
+        setContactPreview(undefined)
+        onCustomerBack?.()
+      }}><ArrowLeft size={16} aria-hidden="true"/></button>
+      <div><h1>{contactPreview.name}</h1><p><Building2 size={14} aria-hidden="true"/> Customer</p></div>
+      {can('edit') && <button className="secondary" type="button" onClick={()=>showEditor({kind:'record',row:contactPreview})}>
+        <Pencil size={16} aria-hidden="true"/> Edit customer</button>}
+    </div>
+    {notice && <div className="notice" role="status">{notice}</div>}
+    <section className="command-contact-card" aria-labelledby="customer-details-title">
+      <h2 id="customer-details-title">Customer details</h2>
+      <ContactFields contact={contactPreview}/>
+    </section>
+    {editorDialog}
+  </>
 
   return <>
     <div className="page-heading">
@@ -152,7 +181,7 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
             <td className="address-cell">{item.address || '—'}</td><td>{item.gstin || '—'}</td><td className="address-cell">{item.supplied_skus || '—'}</td>
           </> : <><td>{item.phone || '—'}</td><td>{item.gstin || '—'}</td><td className="address-cell">{item.address || '—'}</td></>}
             <td><div className="row-actions">
-              {section === 'customers' && <button className="quiet" onClick={() => setContactPreview(item)}>View details</button>}
+              {section === 'customers' && <button className="quiet" onClick={() => onOpenCustomer ? onOpenCustomer(item) : setContactPreview(item)}>View details</button>}
               {can('edit') && <button className="quiet" onClick={() => showEditor({ kind: 'record', row })}>Edit</button>}
               {section === 'vendors' && !can('edit') && '—'}
             </div></td></tr>
@@ -162,41 +191,20 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
         <button className="secondary" disabled={page === 0} onClick={() => { setData(null); setPage(value => value - 1) }}>Previous</button>
         <button className="secondary" disabled={(data?.rows.length ?? 0) <= PAGE_SIZE} onClick={() => { setData(null); setPage(value => value + 1) }}>Next</button></div>}
     </section>}
-    {canRead && contactPreview && (section === 'customers' || section === 'vendors') &&
-      <ContactPreview contact={contactPreview} kind={section === 'customers' ? 'Customer' : 'Vendor'}
-      close={() => setContactPreview(undefined)} edit={can('edit') ? () => {
-        showEditor({ kind:'record', row:contactPreview })
-        setContactPreview(undefined)
-      } : undefined}/>}
-    {editor && (isDocument ?
-      <DocumentEditor section={section} close={() => setEditor(undefined)} submit={submit} busy={busy}/> :
-      <RecordEditor section={section} editor={editor} categories={categories} close={() => setEditor(undefined)} submit={submit} busy={busy}/>)}
+    {editorDialog}
     {canRead && detailId && (section === 'inventory' || isDocument) && <TradeDetail section={section} id={detailId} revision={revision}
       close={() => setDetailId(undefined)} canReceive={can('approve')} canOpenStock={can('edit') && hasInventoryCost} canPrint={can('print')} canCopy={can('export')} onReturn={onReturn} busy={busy} submit={submit}/>}
   </>
 }
 
-function ContactPreview({ contact, kind, close, edit }: { contact: Contact; kind: 'Customer' | 'Vendor'; close: () => void; edit?: () => void }) {
-  const initials = contact.name.trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase()
-  return <Modal title={kind+' preview'} close={close} wide>
-    <div className="modal-body customer-preview">
-      <header className="customer-profile">
-        <span className="avatar" aria-hidden="true">{initials}</span>
-        <div><h2>{contact.name}</h2>{contact.contact_person && <p>{contact.contact_person}</p>}</div>
-      </header>
-      <section className="customer-details" aria-labelledby="customer-details-title">
-        <h3 id="customer-details-title">{kind} details</h3>
-        <dl className="details-list customer-fields">
-          <div><dt>Phone</dt><dd>{contact.phone ? <a href={'tel:'+contact.phone}>{contact.phone}</a> : '—'}</dd></div>
-          {contact.email && <div><dt>Email</dt><dd><a href={'mailto:'+contact.email}>{contact.email}</a></dd></div>}
-          <div><dt>GSTIN</dt><dd>{contact.gstin || '—'}</dd></div>
-          {kind === 'Vendor' && contact.supplied_skus && <div><dt>Supplied SKUs</dt><dd>{contact.supplied_skus}</dd></div>}
-          <div><dt>Billing address</dt><dd className="invoice-address">{contact.address || '—'}</dd></div>
-        </dl>
-      </section>
-    </div>
-    {edit && <div className="modal-footer"><button className="primary" onClick={edit}><Pencil size={16}/> Edit {kind.toLowerCase()}</button></div>}
-  </Modal>
+function ContactFields({ contact }: { contact: Contact }) {
+  return <dl className="details-list customer-fields">
+    {contact.contact_person && <div><dt>Contact person</dt><dd>{contact.contact_person}</dd></div>}
+    <div><dt>Phone</dt><dd>{contact.phone ? <a href={'tel:'+contact.phone}>{contact.phone}</a> : '—'}</dd></div>
+    {contact.email && <div><dt>Email</dt><dd><a href={'mailto:'+contact.email}>{contact.email}</a></dd></div>}
+    <div><dt>GSTIN</dt><dd>{contact.gstin || '—'}</dd></div>
+    <div><dt>Billing address</dt><dd className="invoice-address">{contact.address || '—'}</dd></div>
+  </dl>
 }
 
 function ProductActions({ product, onHistory, onEdit }: { product: Product; onHistory: () => void; onEdit?: () => void }) {
