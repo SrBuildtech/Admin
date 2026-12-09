@@ -1,5 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Boxes, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText, PackageSearch, ChartSpline, ContactRound, Building, PackageCheck, ChartNoAxesCombined, Bell, RefreshCw, KeyRound, Settings, PanelLeft, FolderPlus, UserRound } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { Boxes, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText, PackageSearch, ChartSpline, ContactRound, Building, PackageCheck, ChartNoAxesCombined, Bell, RefreshCw, ChevronRight, KeyRound, Settings, PanelLeft, FolderPlus, UserRound } from 'lucide-react'
 import { errorMessage, permissionGroups, rpc, sendInvitationEmail, type Access, type Assignment, type Directory, type Member, type Role } from './access'
 
 import { SearchableSelect, Modal, Table } from './controls'
@@ -218,6 +218,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
   const [mobileOpen, setMobileOpen] = useState(false)
   const openNavigation = useRef<HTMLButtonElement>(null)
   const closeNavigation = useRef<HTMLButtonElement>(null)
+  const commandScroll = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (tab!=='customers' || tradeLaunch?.kind!=='contact' || mobileOpen) return
     function back(event: KeyboardEvent) {
@@ -464,6 +465,18 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     else setCollapsed(false)
   }
 
+  const breadcrumbHome = can('dashboard.view') ? 'dashboard' : defaultPage
+  function breadcrumbLink(page: Tab, label: string) {
+    function follow(event: MouseEvent<HTMLAnchorElement>) {
+      if (event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      openPage(page)
+      if (page===tab && selectedCustomer) setPageRefresh(value=>value+1)
+      commandScroll.current?.scrollTo(0,0)
+    }
+    return <a href={'?page='+page} onClick={follow}>{label}</a>
+  }
+
   return <div className="shell command-center" data-appearance={appearance}>
     <CommandDock inert={mobileOpen} active={analyticsPage?'analytics':tab==='workspace_settings'||tab==='settings'||isAccessTab(tab)?'settings':tab==='customers'||tab==='dashboard'?tab:undefined}
       actions={{
@@ -488,7 +501,16 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
           {canOpenCustomers && <button type="button" ref={openNavigation} className="command-mobile-customers"
             aria-label="Open customer list" aria-controls="workspace-customers" aria-expanded={mobileOpen}
             onClick={()=>setMobileOpen(true)}><PanelLeft size={17} aria-hidden="true"/></button>}
-          <h2>{selectedCustomer?.name ?? (analyticsPage ? 'Analytics' : tab==='dashboard' ? 'Portfolio Overview' : tab ? titles[tab] : 'SR Build Tech')}</h2>
+          <nav className="command-breadcrumb" aria-label="Breadcrumb">
+            <ol>
+              {breadcrumbHome && <li>{breadcrumbLink(breadcrumbHome,breadcrumbHome==='dashboard'?'Portfolio Overview':'Workspace')}</li>}
+              {selectedCustomer && <li><ChevronRight size={13} aria-hidden="true"/>{breadcrumbLink('customers','Customers')}</li>}
+              <li className="command-breadcrumb-current">
+                {breadcrumbHome && <ChevronRight size={13} aria-hidden="true"/>}
+                <span aria-current="page">{selectedCustomer?.name ?? (tab ? titles[tab] : 'SR Build Tech')}</span>
+              </li>
+            </ol>
+          </nav>
         </div>
         <button className="workspace-search-trigger" type="button" onClick={()=>setSearchOpen(true)}
           aria-label="Search workspace" aria-haspopup="dialog">
@@ -496,7 +518,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
           <kbd aria-hidden="true">{/Mac|iPad|iPhone/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
         </button>
       </header>
-      <div className="command-scroll" key={tab}>
+      <div className="command-scroll" ref={commandScroll} key={tab}>
       <main className="content">
         <Suspense key={pageRefresh} fallback={<div className="panel empty" role="status">Loading page…</div>}>
         {tab==='action_center' ? <ActionCenter access={access} open={(destination,search,balance)=>{

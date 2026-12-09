@@ -140,7 +140,15 @@
   padding: 0 24px; gap: 10px;
 }
 .command-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.command-title h2 { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -.025em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.command-breadcrumb { min-width: 0; font-size: 14px; line-height: 20px; }
+.command-breadcrumb ol { display: flex; align-items: center; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.command-breadcrumb li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.command-breadcrumb li svg { flex: none; color: var(--muted); }
+.command-breadcrumb a { color: var(--muted); text-decoration: none; }
+.command-breadcrumb a:hover, .command-breadcrumb a:focus-visible { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.command-breadcrumb :is(a, [aria-current]) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.command-breadcrumb [aria-current] { font-weight: 500; }
+.command-breadcrumb-current { flex-shrink: 1.5; }
 .workspace-search-trigger {
   display: inline-flex; flex: none; align-items: center; gap: 8px; padding: 6px 12px;
   border: 1px solid var(--line); border-radius: 8px; color: var(--muted); background: var(--muted-surface); font-size: 14px;
@@ -229,6 +237,7 @@
   .dashboard-metric strong { font-size: 17px; line-height: 24px; }
 }
 @container workspace (max-width: 420px) {
+  .command-breadcrumb { font-size: 12px; }
   .workspace-search-trigger { padding: 7px; }
   .workspace-search-trigger :is(span,kbd) { display: none; }
 }
