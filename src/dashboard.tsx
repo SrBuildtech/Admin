@@ -94,32 +94,34 @@ export function Dashboard({ navigate, openActions, viewInvoices, canExport }: {
     {data && <>
       <div className="stats dashboard-stats">{cards.filter(card=>card.value!==undefined).map(({ label,value,icon:Icon,currency })=>
         <div className="stat" key={label}><div><p>{label}</p><strong>{currency?money.format(value!):quantities.format(value!)}</strong></div>
-          <span className="feature-icon"><Icon size={20}/></span></div>)}</div>
+          <span className="feature-icon" aria-hidden="true"><Icon size={16}/></span></div>)}</div>
       <div className="dashboard-columns">
-        {data.sales_trend && <section className="panel"><div className="panel-head"><h2>Sales trend</h2>
-          {trend.length>0 && <div className="row-actions" role="group" aria-label="Sales chart measure">
-            <button className="quiet" type="button" aria-pressed={measure==='total'} onClick={()=>setMeasure('total')}>Sales</button>
-            <button className="quiet" type="button" aria-pressed={measure==='invoices'} onClick={()=>setMeasure('invoices')}>Invoices</button>
-          </div>}</div>
-          {trend.length ? <PeriodChart rows={trendPoints(trend,range.from,range.to,measure)} title={measure==='total'?'Invoiced sales trend':'Posted invoice trend'}
-            series={measure==='total'?'Sales including GST':'Posted invoices'} unit={measure==='total'?'money':'count'}/> :
-            <div className="empty">No sales in this date range.</div>}
-        </section>}
-        {showStock && <section className="panel dashboard-stock"><div className="panel-head"><h2>Current stock status</h2></div>
-          <StockDonut total={data.products!} low={low} out={out}/>
-        </section>}
-      </div>
-      <div className="dashboard-columns dashboard-activity">
-        {viewInvoices && <RecentInvoices viewAll={viewInvoices}/>}
-        <section className="panel">
-          <div className="panel-head"><h2><Bell size={18}/> Needs attention</h2>
-            {openActions && <button className="secondary" onClick={openActions}>Review all</button>}
-          </div>
-          {pending.length ? <ul className="dashboard-alerts">{pending.map(item=><li key={item.kind}>
-            <button onClick={()=>navigate(alerts[item.kind][1],item.kind)}><span>{alerts[item.kind][0]}</span>
-              <span className="badge amber">{item.count}</span><ArrowUpRight size={16} aria-hidden="true"/></button></li>)}</ul> :
-            <div className="empty">{data.alerts.length?'You’re up to date.':'No alerts are available for your role.'}</div>}
-        </section>
+        <div className="dashboard-main">
+          {data.sales_trend && <section className="panel dashboard-sales"><div className="panel-head"><h2><ChartColumnIncreasing size={17} aria-hidden="true"/> Sales trend</h2>
+            {trend.length>0 && <div className="segmented-control" role="group" aria-label="Sales chart measure">
+              <button className="quiet" type="button" aria-pressed={measure==='total'} onClick={()=>setMeasure('total')}>Sales</button>
+              <button className="quiet" type="button" aria-pressed={measure==='invoices'} onClick={()=>setMeasure('invoices')}>Invoices</button>
+            </div>}</div>
+            {trend.length ? <PeriodChart rows={trendPoints(trend,range.from,range.to,measure)} title={measure==='total'?'Invoiced sales trend':'Posted invoice trend'}
+              series={measure==='total'?'Sales including GST':'Posted invoices'} unit={measure==='total'?'money':'count'}/> :
+              <div className="empty">No sales in this date range.</div>}
+          </section>}
+          {viewInvoices && <RecentInvoices viewAll={viewInvoices}/>}
+        </div>
+        <div className="dashboard-side">
+          <section className="panel">
+            <div className="panel-head"><h2><Bell size={17} aria-hidden="true"/> Needs attention</h2>
+              {openActions && <button className="secondary" onClick={openActions}>Review all</button>}
+            </div>
+            {pending.length ? <ul className="dashboard-alerts">{pending.map(item=><li key={item.kind}>
+              <button onClick={()=>navigate(alerts[item.kind][1],item.kind)}><span>{alerts[item.kind][0]}</span>
+                <span className="badge amber">{item.count}</span><ArrowUpRight size={16} aria-hidden="true"/></button></li>)}</ul> :
+              <div className="empty">{data.alerts.length?'You’re up to date.':'No alerts are available for your role.'}</div>}
+          </section>
+          {showStock && <section className="panel dashboard-stock"><div className="panel-head"><h2><Boxes size={17} aria-hidden="true"/> Current stock status</h2></div>
+            <StockDonut total={data.products!} low={low} out={out}/>
+          </section>}
+        </div>
       </div>
     </>}
   </>

@@ -16,6 +16,9 @@ import { BillingSettings } from './billing'
 import { ReturnsWorkspace } from './returns'
 import { Treasury } from './treasury'
 
+type Appearance = 'light' | 'dark'
+const appearanceKey = 'srb-workspace-appearance'
+
 function SidebarBrand({ rail, toggle }: { rail: boolean; toggle: () => void }) {
   const label = rail ? 'Expand sidebar' : 'Collapse sidebar'
   return <div className="brand sidebar-brand">
@@ -167,8 +170,9 @@ function SidebarCustomers({ open }: { open: (customer: Contact) => void }) {
   </div>
 }
 
-function AccountMenu({ access, busy, onPin, onPassword, onSettings, onInvoiceSettings, onActionCenter, onLock, onSignOut }: {
+function AccountMenu({ access, busy, appearance, onAppearance, onPin, onPassword, onSettings, onInvoiceSettings, onActionCenter, onLock, onSignOut }: {
   access: Access; busy: boolean; onPin: () => void; onPassword?: () => void;
+  appearance: Appearance; onAppearance: (value: Appearance) => void;
   onSettings: () => void; onInvoiceSettings?: () => void; onActionCenter?: () => void; onLock?: () => void; onSignOut: () => void
 }) {
   const menu=useRef<HTMLDivElement>(null)
@@ -202,6 +206,13 @@ function AccountMenu({ access, busy, onPin, onPassword, onSettings, onInvoiceSet
         }}><Clipboard size={15} aria-hidden="true"/></button>
       </div>
       {copied && <p className="account-copy-status" role="status">{copied}</p>}
+      <div className="account-appearance">
+        <span>Appearance</span>
+        <div className="segmented-control" role="group" aria-label="Appearance">
+          <button type="button" className="quiet" aria-pressed={appearance==='light'} onClick={()=>onAppearance('light')}>Light</button>
+          <button type="button" className="quiet" aria-pressed={appearance==='dark'} onClick={()=>onAppearance('dark')}>Dark</button>
+        </div>
+      </div>
       <div className="account-menu-items">
         <button type="button" onClick={()=>choose(onPin)}><LockKeyhole size={16}/> Manage PIN</button>
         {onPassword && <button type="button" onClick={()=>choose(onPassword)}><KeyRound size={16}/> Change password</button>}
@@ -317,6 +328,14 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     }
   },[mobileOpen])
   const [collapsed, setCollapsed] = useState(false)
+  const [appearance, setAppearance] = useState<Appearance>(() => {
+    try { return localStorage.getItem(appearanceKey)==='dark' ? 'dark' : 'light' }
+    catch { return 'light' }
+  })
+  function changeAppearance(value: Appearance) {
+    setAppearance(value)
+    try { localStorage.setItem(appearanceKey,value) } catch { /* The selected theme still applies this session. */ }
+  }
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches)
   useEffect(() => {
     const viewport = window.matchMedia('(min-width: 1024px)')
@@ -534,7 +553,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     return <a href={'?page='+page} onClick={navigate}>{label}</a>
   }
 
-  return <div className={collapsed ? 'shell collapsed' : 'shell'}>
+  return <div className={collapsed ? 'shell collapsed' : 'shell'} data-appearance={appearance}>
     {mobileOpen && <button className="scrim" aria-hidden="true" tabIndex={-1} onClick={() => setMobileOpen(false)}/>}
     <aside id="workspace-navigation" className={'sidebar' + (mobileOpen ? ' open' : '')}>
       <div className="sidebar-top">
@@ -580,7 +599,8 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
                   setRevision(value=>value+1)
                 }}><RefreshCw size={17}/></button>}
               {hasActionQueues && <ActionBell key={access.email} open={() => select('action_center')} active={tab==='action_center'}/>}
-              <AccountMenu access={access} busy={busy} onPin={openProfile} onPassword={openPassword} onLock={lock}
+              <AccountMenu access={access} busy={busy} appearance={appearance} onAppearance={changeAppearance}
+                onPin={openProfile} onPassword={openPassword} onLock={lock}
                 onSettings={openSettings} onInvoiceSettings={can('settings.view') ? () => select('settings') : undefined}
                 onActionCenter={hasActionQueues ? () => select('action_center') : undefined} onSignOut={signOut}/>
             </div>
