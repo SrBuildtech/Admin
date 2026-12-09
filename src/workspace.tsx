@@ -474,7 +474,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
       if (page===tab && selectedCustomer) setPageRefresh(value=>value+1)
       commandScroll.current?.scrollTo(0,0)
     }
-    return <a href={'?page='+page} onClick={follow}>{label}</a>
+    return <a href={'?page='+page} aria-current={page==='dashboard' && tab==='dashboard' ? 'page' : undefined} onClick={follow}>{label}</a>
   }
 
   return <div className="shell command-center" data-appearance={appearance}>
@@ -503,12 +503,12 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
             onClick={()=>setMobileOpen(true)}><PanelLeft size={17} aria-hidden="true"/></button>}
           <nav className="command-breadcrumb" aria-label="Breadcrumb">
             <ol>
-              {breadcrumbHome && <li>{breadcrumbLink(breadcrumbHome,breadcrumbHome==='dashboard'?'Portfolio Overview':'Workspace')}</li>}
+              {breadcrumbHome && <li>{breadcrumbLink(breadcrumbHome,breadcrumbHome==='dashboard'?'Dashboard':'Workspace')}</li>}
               {selectedCustomer && <li><ChevronRight size={13} aria-hidden="true"/>{breadcrumbLink('customers','Customers')}</li>}
-              <li className="command-breadcrumb-current">
+              {tab!=='dashboard' && <li className="command-breadcrumb-current">
                 {breadcrumbHome && <ChevronRight size={13} aria-hidden="true"/>}
                 <span aria-current="page">{selectedCustomer?.name ?? (tab ? titles[tab] : 'SR Build Tech')}</span>
-              </li>
+              </li>}
             </ol>
           </nav>
         </div>
