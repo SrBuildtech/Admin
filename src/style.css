@@ -104,7 +104,7 @@ p { margin: 0; color: var(--muted); line-height: var(--leading-body); }
 .toolbar-button {
   display: inline-flex; align-items: center; justify-content: flex-start; gap: 10px;
   inline-size: fit-content; min-inline-size: 0; max-inline-size: 100%; min-block-size: 40px;
-  padding: var(--space-8) var(--space-12); border: 1px solid #d4dfef; border-radius: var(--radius-small);
+  padding: var(--space-8) var(--space-12); border: 1px solid #d4dfef; border-radius: 8px;
   background: #eef2f7; color: #111827; font-size: 14px; font-weight: 400; white-space: nowrap;
 }
 .toolbar-button--accent { background: #fff; color: #174fff; }
