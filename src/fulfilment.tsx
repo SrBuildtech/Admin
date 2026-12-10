@@ -3,6 +3,7 @@ import { Download, Plus, Search } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
 import { DeliveryProofs } from './delivery-proofs'
 import { SearchableSelect, Modal, Table } from './controls'
+import { ToolbarButton } from './toolbar-button'
 import { useWarehouses, WarehouseSelect } from './fulfil-fields'
 import { formatDate, money, quantities } from './trade-model'
 import { readExportPages, workbookRecordCode, writeWorkbook, type Column } from './workbook'
@@ -168,8 +169,8 @@ export function Fulfilment({ tab,access,initialSearch = '',importAction }: { tab
     </div>}
     {readable && <section className="panel">
       <div className="panel-head"><h2>{parent ? parent.name + ' · ' + titles[section] : titles[section]}</h2><div className="row-actions fulfil-actions">
-        {canExportStaff && <button className="secondary" disabled={exporting || !rows} onClick={() => exportStaff(staffExport,parent)}>
-          <Download size={16}/>{exporting?'Preparing Excel…':'Download Excel'}</button>}
+        {canExportStaff && <ToolbarButton icon={Download} disabled={exporting || !rows} onClick={() => exportStaff(staffExport,parent)}>
+          {exporting?'Preparing Excel…':'Download Excel'}</ToolbarButton>}
         {section==='attendance' && can('hr.edit') && parent?.active && <button className="secondary" onClick={() => open('attendance.save','Record attendance',undefined,{staff_id:parent.id})}>Record attendance</button>}
         {section==='leaves' && can('hr.create') && parent?.active && <button className="secondary" onClick={() => open('leave.create','Request leave',undefined,{staff_id:parent.id})}>Add leave</button>}
         {section==='payroll' && can('hr.manage_payments') && parent?.active && <button className="secondary" onClick={() => open('payroll.create','Record salary or advance',undefined,{staff_id:parent.id})}>Record payment</button>}

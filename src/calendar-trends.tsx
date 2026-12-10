@@ -3,6 +3,7 @@ import { Download } from 'lucide-react'
 import { DateRangePicker } from './date-range-picker'
 import { type Access, errorMessage, rpc } from './access'
 import { Table } from './controls'
+import { ToolbarButton } from './toolbar-button'
 import { money } from './trade-model'
 import { PeriodChart } from './report-charts'
 import { type Column, type ExportRow, writeReportPdf, writeWorkbook } from './workbook'
@@ -131,7 +132,7 @@ export function CalendarTrends({ access, kind }: { access: Access; kind: TrendsK
         <div className="panel-head">
           <div><h2>{groups[filters.group_period]} {name}</h2><p>{filters.from_date} through {filters.to_date} (IST)</p></div>
           {canExport && <div className="row-actions">
-            <button className="secondary" disabled={exporting} onClick={() => download('xlsx')}><Download size={16}/> Excel</button>
+            <ToolbarButton icon={Download} disabled={exporting} onClick={() => download('xlsx')}>Excel</ToolbarButton>
             <button className="secondary" disabled={exporting} onClick={() => download('pdf')}>PDF</button>
           </div>}
         </div>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeft, Building2, Boxes, ClipboardCopy, Ellipsis, History, Pencil, Plus, Printer, RotateCcw, Search, Trash2, Truck } from 'lucide-react'
+import { Download, ArrowLeft, Building2, Boxes, ClipboardCopy, Ellipsis, History, Pencil, Plus, Printer, RotateCcw, Search, Trash2, Truck } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
 import {
   type Category, type Contact, type DocumentRow, type DraftLine, type Invoice,
@@ -7,6 +7,7 @@ import {
   formatDate, localGstName, money, previewTotals, quantities, stateName, states, unitDiscount,
 } from './trade-model'
 import { SearchableSelect, Modal, Table } from './controls'
+import { ToolbarButton } from './toolbar-button'
 import { PurchaseHistory } from './purchase-history'
 import { useSupplier, type InvoiceMeta } from './billing'
 import { amountInWords } from './amount-words'
@@ -665,7 +666,7 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
         setClipboardMessage('Invoice copied.')
       } catch {setClipboardMessage('Clipboard access is unavailable. Select the invoice text to copy it.')}
     }}><ClipboardCopy size={17}/> Copy invoice</button>}
-    {canCopy && <button type="button" className="secondary" onClick={() => {
+    {canCopy && <ToolbarButton icon={Download} onClick={() => {
       const columns = [['item','Item'],['hsn','HSN / SAC'],['quantity','Quantity'],['rate','Unit rate'],['discount','Discount'],
         ['taxable','Taxable amount'],['cgst','CGST'],['sgst',localGstName(invoice.supplier_state)],['igst','IGST'],['total','Total']]
         .map(([key,label])=>({key,label}))
@@ -676,7 +677,7 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
         ...rows,{item:'Invoice total',hsn:'',quantity:0,rate:0,discount:invoice.discount,
           taxable:invoice.taxable_amount+invoice.charges,cgst:invoice.cgst,sgst:invoice.sgst,igst:invoice.igst,total:invoice.total},
       ],'Invoice '+(invoice.invoice_ref ?? documentNumber(section,invoice.number))).catch(err=>setError(errorMessage(err)))
-    }}>Download Excel</button>}
+    }}>Download Excel</ToolbarButton>}
     {canPrint && <button type="button" className="primary" disabled={Boolean(logoId && logo?.id !== id && !logoError)}
       onClick={async () => {
         const image = invoiceText.current?.querySelector('img')

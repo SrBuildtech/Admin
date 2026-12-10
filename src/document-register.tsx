@@ -3,6 +3,7 @@ import { Download } from 'lucide-react'
 import { DateRangePicker } from './date-range-picker'
 import { type Access, errorMessage, rpc } from './access'
 import { Table } from './controls'
+import { ToolbarButton } from './toolbar-button'
 import { money } from './trade-model'
 import { type Column, type ExportRow, writeReportPdf, writeWorkbook } from './workbook'
 
@@ -141,7 +142,7 @@ export function DocumentRegister({ access, register }: { access: Access; registe
         <div className="panel-head">
           <div><h2>Posted {name} documents</h2><p>{filters.from_date} through {filters.to_date} · {report.count} documents</p></div>
           {canExport && <div className="row-actions">
-            <button className="secondary" disabled={exporting} onClick={() => download('xlsx')}><Download size={16}/> Excel</button>
+            <ToolbarButton icon={Download} disabled={exporting} onClick={() => download('xlsx')}>Excel</ToolbarButton>
             <button className="secondary" disabled={exporting} onClick={() => download('pdf')}>PDF</button>
           </div>}
         </div>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Download, Plus, Printer, Search } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
 import { SearchableSelect, Modal, Table } from './controls'
+import { ToolbarButton } from './toolbar-button'
 import { DocumentEditor } from './trade'
 import { type Column, type ExportRow, readExportPages, workbookRecordCode, writeReportPdf, writeWorkbook } from './workbook'
 import { WarehouseField } from './fulfil-fields'
@@ -139,10 +140,10 @@ export function OperationsWorkspace({ tab, access, initialProduct, clearInitial,
   return <>
     <div className="page-heading"><div><h1>{title}</h1><p>{description}</p></div>
       <div className="row-actions">
-      {canExportReorders && <button className="secondary" disabled={exporting} onClick={()=>exportReorders('xlsx')}>Export Excel</button>}
+      {canExportReorders && <ToolbarButton icon={Download} disabled={exporting} onClick={()=>exportReorders('xlsx')}>Export Excel</ToolbarButton>}
       {canExportReorders && can('reorders.print') && <button className="secondary" disabled={exporting} onClick={()=>exportReorders('pdf')}>Download PDF</button>}
-      {canExportRates && product && <button className="secondary" disabled={exporting || !rows} onClick={()=>exportRates(product)}>
-        <Download size={16}/>{exporting?'Preparing Excel…':'Download Excel'}</button>}
+      {canExportRates && product && <ToolbarButton icon={Download} disabled={exporting || !rows} onClick={()=>exportRates(product)}>
+        {exporting?'Preparing Excel…':'Download Excel'}</ToolbarButton>}
       {add && <button className="primary"  onClick={() => edit(add.editor)}><Plus size={18}/>{add.text}</button>}</div></div>
     {notice && <div className="notice" role="status">{notice}</div>}
     {error && <div className="notice error" role="alert">{error}<button className="secondary" onClick={() => setRevision(value => value + 1)}>Retry</button></div>}

@@ -2,6 +2,7 @@ import { useEffect,useState } from 'react'
 import { Download, Search } from 'lucide-react'
 import { errorMessage,rpc,type Access } from './access'
 import { Table } from './controls'
+import { ToolbarButton } from './toolbar-button'
 import { money } from './trade-model'
 import { type Column,type ExportRow,writeCsv,writeWorkbook } from './workbook'
 
@@ -79,7 +80,7 @@ export function Aging({access}: {access:Access}){
         <div className="row-actions">
           <label className="search"><Search size={16}/><input aria-label="Search balances" placeholder="Contact or reference"
             value={term} maxLength={100} onChange={event=>{reset();setTerm(event.target.value)}}/></label>
-          {canExport&&<><button className="secondary" disabled={busy||!report} onClick={()=>download('xlsx')}><Download size={16}/> Excel</button>
+          {canExport&&<><ToolbarButton icon={Download} disabled={busy||!report} onClick={()=>download('xlsx')}>Excel</ToolbarButton>
             <button className="secondary" disabled={busy||!report} onClick={()=>download('csv')}>CSV</button></>}
         </div>
       </div>

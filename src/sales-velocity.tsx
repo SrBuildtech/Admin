@@ -3,6 +3,7 @@ import { Download } from 'lucide-react'
 import { DateRangePicker } from './date-range-picker'
 import { type Access, errorMessage, rpc } from './access'
 import { SearchableSelect, Table } from './controls'
+import { ToolbarButton } from './toolbar-button'
 import { useWarehouses } from './fulfil-fields'
 import { quantities } from './trade-model'
 import { type Column, type ExportRow, writeReportPdf, writeWorkbook } from './workbook'
@@ -127,7 +128,7 @@ export function SalesVelocity({ access }: { access: Access }) {
             <p>{filters.from_date} through {filters.to_date} · Fast-moving from {filters.fast_days} selling {filters.fast_days === 1 ? 'day' : 'days'} (IST)</p>
           </div>
           {canExport && <div className="row-actions">
-            <button className="secondary" disabled={exporting} onClick={() => download('xlsx')}><Download size={16}/> Excel</button>
+            <ToolbarButton icon={Download} disabled={exporting} onClick={() => download('xlsx')}>Excel</ToolbarButton>
             <button className="secondary" disabled={exporting} onClick={() => download('pdf')}>PDF</button>
           </div>}
         </div>
