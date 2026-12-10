@@ -4,6 +4,7 @@ import { DateRangePicker } from './date-range-picker'
 import { writeWorkbook } from './workbook'
 import { rpc, errorMessage } from './access'
 import { documentNumber, money, quantities, type DocumentRow } from './trade-model'
+import { ToolbarButton } from './toolbar-button'
 import { PeriodChart, StockDonut } from './report-charts'
 
 const alerts = {
@@ -79,14 +80,14 @@ export function Dashboard({ navigate, openActions, viewInvoices, viewInvoice, ca
     <div className="page-heading dashboard-heading"><div><h1>Dashboard</h1><p>Sales trends and current items that need attention.</p></div>
       <div className="dashboard-tools">
         <DateRangePicker from={range.from} to={range.to} onChange={value=>{setError('');setData(undefined);setRange(value)}}/>
-        {canExport && data && <button className="primary" onClick={() => {
+        {canExport && data && <ToolbarButton icon={Download} onClick={() => {
           const columns = [{key:'metric',label:'Metric'},{key:'value',label:'Value'},{key:'period',label:'Period (IST)'}]
           const interval = range.from+' to '+range.to
           const rows = [...cards.filter(card=>card.value!==undefined).map(card=>({metric:card.label,value:card.value!,period:interval})),
             ...pending.map(item=>({metric:alerts[item.kind][0],value:item.count,period:interval})),
             ...trend.map(item=>({metric:'Daily invoiced sales',value:item.total,period:item.period}))]
           void writeWorkbook('sr-build-tech-dashboard',columns,rows,'Dashboard '+interval).catch(err=>setError(errorMessage(err)))
-        }}><Download size={16}/> Download Excel</button>}
+        }}>Download Excel</ToolbarButton>}
       </div>
     </div>
     {error && <div className="notice error" role="alert">{error}<button className="secondary" onClick={()=>setRange({...range})}>Retry</button></div>}
