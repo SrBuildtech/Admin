@@ -1,7 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
-import { ToolbarButton } from './toolbar-button'
 
 type Range = { from: string; to: string }
 const indiaDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' })
@@ -74,7 +73,7 @@ export function DateRangePicker({ from, to, onChange, submitOnApply = false, all
 
   return <div className="date-range-field">
     <span className="date-range-label">Date range</span>
-    <ToolbarButton icon={CalendarDays} variant="accent" className="date-range-trigger" popoverTarget={id} disabled={disabled}
+    <button type="button" className="secondary date-range-trigger" popoverTarget={id} disabled={disabled}
       aria-label={'Date range, ' + rangeText({ from, to })} onClick={() => {
         if (!panel.current?.matches(':popover-open')) {
           setDraft({ from, to })
@@ -82,8 +81,8 @@ export function DateRangePicker({ from, to, onChange, submitOnApply = false, all
           setMonth(monthStart(to || from || today))
         }
       }}>
-      {rangeText({ from, to })}
-    </ToolbarButton>
+      <CalendarDays size={17} aria-hidden="true"/><span>{rangeText({ from, to })}</span>
+    </button>
     <div popover="auto" id={id} ref={panel} className="date-range-popover" role="dialog" aria-label="Choose date range">
       <div className="date-range-body">
         <div className="date-range-presets" role="group" aria-label="Date presets">
