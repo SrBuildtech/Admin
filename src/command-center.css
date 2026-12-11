@@ -258,6 +258,8 @@ body:has(.command-center) :is(.workspace-search-trigger, .workspace-search-field
   box-sizing: border-box; min-width: 0; max-width: 100%; height: var(--admin-control-height); min-height: var(--admin-control-height); padding: 6px 12px;
   border: 1px solid var(--line); border-radius: 8px; background: var(--muted-surface); font-size: 14px;
 }
+body:has(.command-center) button.date-range-trigger,
+.command-center .date-range-label { font-size: var(--button-label-size); }
 .command-center :is(.workspace-search-trigger, .workspace-search-field, .customer-search, .search) {
   display: flex; align-items: center; gap: 8px; color: var(--muted);
 }
@@ -305,7 +307,6 @@ body:has(.command-center) :is(.workspace-search-trigger, .workspace-search-field
 .dashboard-heading { gap: 16px; margin-bottom: 24px; }
 .command-center .dashboard-heading p { margin-top: 2px; font-size: 13px; line-height: 19.5px; }
 .dashboard-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-inline-start: auto; }
-.dashboard-tools .date-range-label { font-size: 11px; }
 .dashboard-stats { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-bottom: 24px; }
 .dashboard-card { min-width: 0; padding: 20px; border: 0; border-radius: 6px; background: var(--paper); }
 .dashboard-metric > div { display: flex; align-items: start; justify-content: space-between; gap: 6px; margin-bottom: 16px; }
