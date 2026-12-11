@@ -237,8 +237,8 @@
 .command-breadcrumb :is(a, [aria-current]) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .command-breadcrumb [aria-current] { font-weight: 500; }
 .command-breadcrumb-current { flex-shrink: 1.5; }
-.command-center :is(.workspace-search-trigger, .workspace-search-field, .customer-search, .search,
-  input.search-input, input[type="search"], .picker > label > input) {
+body:has(.command-center) :is(.workspace-search-trigger, .workspace-search-field, .customer-search, .search,
+  input.search-input, input[type="search"], .picker > label > input, select:not([multiple]), button.date-range-trigger) {
   box-sizing: border-box; min-width: 0; max-width: 100%; height: 36px; min-height: 36px; padding: 6px 12px;
   border: 1px solid var(--line); border-radius: 8px; background: var(--muted-surface); font-size: 14px;
 }
