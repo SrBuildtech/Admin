@@ -142,7 +142,7 @@ export function DocumentRegister({ access, register }: { access: Access; registe
           <div><h2>Posted {name} documents</h2><p>{filters.from_date} through {filters.to_date} · {report.count} documents</p></div>
           {canExport && <div className="row-actions">
             <button className="secondary" disabled={exporting} onClick={() => download('xlsx')}><Download size={16}/> Excel</button>
-            <button className="secondary" disabled={exporting} onClick={() => download('pdf')}>PDF</button>
+            <button className="secondary" disabled={exporting} onClick={() => download('pdf')}><Download size={16}/> PDF</button>
           </div>}
         </div>
         {exportError && <div role="alert" className="notice error">{exportError}</div>}

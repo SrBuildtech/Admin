@@ -124,7 +124,7 @@ export function ProductSales({ access }: { access: Access }) {
           <div><h2>Sales by {filters.group_by}</h2><p>{filters.from_date} through {filters.to_date} (IST) · {report.count} {byProduct ? 'product lines' : 'categories'}</p></div>
           {canExport && <div className="row-actions">
             <button className="secondary" disabled={exporting} onClick={() => download('xlsx')}><Download size={16}/> Excel</button>
-            <button className="secondary" disabled={exporting} onClick={() => download('pdf')}>PDF</button>
+            <button className="secondary" disabled={exporting} onClick={() => download('pdf')}><Download size={16}/> PDF</button>
           </div>}
         </div>
         {exportError && <div role="alert" className="notice error">{exportError}</div>}

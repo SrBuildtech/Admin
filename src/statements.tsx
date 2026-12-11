@@ -100,8 +100,8 @@ export function Statements({access}: {access:Access}) {
         <div className="panel-head"><div><h2>{statement.name}</h2><p>{period.from} through {period.to}{statement.gstin&&' ·GSTIN '+statement.gstin}</p></div>
           <div className="row-actions">
             {canExport&&<><button className="secondary" disabled={downloading} onClick={()=>download('xlsx')}><Download size={16}/> Excel</button>
-              <button className="secondary" disabled={downloading} onClick={()=>download('csv')}>CSV</button></>}
-            {canPrint&&<button className="secondary" disabled={downloading} onClick={()=>download('pdf')}>PDF</button>}
+              <button className="secondary" disabled={downloading} onClick={()=>download('csv')}><Download size={16}/> CSV</button></>}
+            {canPrint&&<button className="secondary" disabled={downloading} onClick={()=>download('pdf')}><Download size={16}/> PDF</button>}
           </div></div>
         <p className="finance-hint">{statement.party_kind==='customer'?'Debit entries increase the amount owed by the customer.':'Credit entries increase the amount owed to the vendor.'}</p>
         {downloadError && <div role="alert" className="notice error">{downloadError}</div>}

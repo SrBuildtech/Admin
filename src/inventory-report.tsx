@@ -135,7 +135,7 @@ export function InventoryReport({ access }: { access: Access }) {
           <div><h2>{report.warehouse}</h2><p>Stock status uses the product’s threshold for the selected warehouse scope.</p></div>
           {canExport && <div className="row-actions">
             <button className="secondary" disabled={exporting} onClick={() => download('xlsx')}><Download size={16}/> Excel</button>
-            <button className="secondary" disabled={exporting} onClick={() => download('pdf')}>PDF</button>
+            <button className="secondary" disabled={exporting} onClick={() => download('pdf')}><Download size={16}/> PDF</button>
           </div>}
         </div>
         {exportError && <div role="alert" className="notice error">{exportError}</div>}

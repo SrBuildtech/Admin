@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeft, Building2, Boxes, ClipboardCopy, Ellipsis, History, Pencil, Plus, Printer, RotateCcw, Search, Trash2, Truck } from 'lucide-react'
+import { Download, ArrowLeft, Building2, Boxes, ClipboardCopy, Ellipsis, History, Pencil, Plus, Printer, RotateCcw, Search, Trash2, Truck } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
 import {
   type Category, type Contact, type DocumentRow, type DraftLine, type Invoice,
@@ -676,7 +676,7 @@ function TradeDetail({ section,id,revision,close,canReceive,canOpenStock,canPrin
         ...rows,{item:'Invoice total',hsn:'',quantity:0,rate:0,discount:invoice.discount,
           taxable:invoice.taxable_amount+invoice.charges,cgst:invoice.cgst,sgst:invoice.sgst,igst:invoice.igst,total:invoice.total},
       ],'Invoice '+(invoice.invoice_ref ?? documentNumber(section,invoice.number))).catch(err=>setError(errorMessage(err)))
-    }}>Download Excel</button>}
+    }}><Download size={16}/> Download Excel</button>}
     {canPrint && <button type="button" className="primary" disabled={Boolean(logoId && logo?.id !== id && !logoError)}
       onClick={async () => {
         const image = invoiceText.current?.querySelector('img')

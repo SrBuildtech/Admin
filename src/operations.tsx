@@ -139,8 +139,8 @@ export function OperationsWorkspace({ tab, access, initialProduct, clearInitial,
   return <>
     <div className="page-heading"><div><h1>{title}</h1><p>{description}</p></div>
       <div className="row-actions">
-      {canExportReorders && <button className="secondary" disabled={exporting} onClick={()=>exportReorders('xlsx')}>Export Excel</button>}
-      {canExportReorders && can('reorders.print') && <button className="secondary" disabled={exporting} onClick={()=>exportReorders('pdf')}>Download PDF</button>}
+      {canExportReorders && <button className="secondary" disabled={exporting} onClick={()=>exportReorders('xlsx')}><Download size={16}/> Export Excel</button>}
+      {canExportReorders && can('reorders.print') && <button className="secondary" disabled={exporting} onClick={()=>exportReorders('pdf')}><Download size={16}/> Download PDF</button>}
       {canExportRates && product && <button className="secondary" disabled={exporting || !rows} onClick={()=>exportRates(product)}>
         <Download size={16}/>{exporting?'Preparing Excel…':'Download Excel'}</button>}
       {add && <button className="primary"  onClick={() => edit(add.editor)}><Plus size={18}/>{add.text}</button>}</div></div>

@@ -80,7 +80,7 @@ export function Aging({access}: {access:Access}){
           <label className="search"><Search size={16}/><input aria-label="Search balances" placeholder="Contact or reference"
             value={term} maxLength={100} onChange={event=>{reset();setTerm(event.target.value)}}/></label>
           {canExport&&<><button className="secondary" disabled={busy||!report} onClick={()=>download('xlsx')}><Download size={16}/> Excel</button>
-            <button className="secondary" disabled={busy||!report} onClick={()=>download('csv')}>CSV</button></>}
+            <button className="secondary" disabled={busy||!report} onClick={()=>download('csv')}><Download size={16}/> CSV</button></>}
         </div>
       </div>
       <div className="finance-tabs aging-buckets" aria-label="Aging buckets">

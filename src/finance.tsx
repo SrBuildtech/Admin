@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Plus, ReceiptText, Search } from 'lucide-react'
+import { Download, Plus, ReceiptText, Search } from 'lucide-react'
 import { DateRangePicker } from './date-range-picker'
 import { type Access, errorMessage, rpc } from './access'
 import { SearchableSelect, Modal, Table } from './controls'
@@ -223,7 +223,7 @@ function FinanceReport({canExport}:{canExport:boolean}) {
         const rows=Object.entries(report).map(([key,value])=>({metric:labels[key] ?? key.replaceAll('_',' '),amount:value}))
         void writeWorkbook('sr-build-tech-financial-report',[{key:'metric',label:'Metric'},{key:'amount',label:'Amount (INR)'}],
           rows,'Financial report '+period.from+' to '+period.to).catch(err=>setError(errorMessage(err)))
-      }}>Download Excel</button>}</div>
+      }}><Download size={16}/> Download Excel</button>}</div>
     <div className="panel finance-filter">
       <DateRangePicker from={period.from} to={period.to} onChange={value=>{setError('');setReport(undefined);setPeriod(value)}}/>
     </div>
