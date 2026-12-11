@@ -6,7 +6,8 @@
   --dock-width: 60px;
   --font-mono: 'Geist Mono', monospace;
 }
-.command-center button:is(.primary, .secondary) {
+.command-center button:is(.primary, .secondary),
+.command-center td button:is(.quiet, .icon-button) {
   width: fit-content;
   max-width: 100%;
   height: 32px;
@@ -15,8 +16,19 @@
   gap: 8px;
   font-size: 11px;
   font-weight: 500;
+  white-space: nowrap;
 }
-.command-center button:is(.primary, .secondary) > svg { flex: none; }
+.command-center button:is(.primary, .secondary) > svg,
+.command-center td button:is(.quiet, .icon-button) > svg { flex: none; }
+.command-center td button:is(.quiet, .icon-button) {
+  min-width: 0;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
+  color: var(--accent);
+  background: var(--paper);
+}
+.command-center td button:is(.quiet, .icon-button).danger { color: var(--attention-ink); }
+.command-center td button:is(.quiet, .icon-button):hover:not(:disabled) { background: var(--soft); }
 .command-center .row-actions { flex-wrap: wrap; min-width: 0; }
 @media screen {
   body:has(.command-center) { display: flex; flex-direction: column; height: 100dvh; }
