@@ -162,8 +162,7 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
               <td>{quantities.format(item.stock)} {item.unit}</td><td><span className={'badge ' + (status === 'In stock' ? 'green' : status === 'Low stock' ? 'amber' : '')}>{status}</span></td>
               <td>{money.format(item.sale_rate)}</td>{hasInventoryCost && <td>{item.average_cost === undefined ? '—' : money.format(item.average_cost)}</td>}
               <td><strong>{item.max_discount}%</strong>
-                <small className="cell-meta">Discount {money.format(discount.amount)}</small>
-                <small className="cell-meta">After discount {money.format(discount.finalRate)}</small></td>
+                <small className="cell-meta">Discount {money.format(discount.amount)} · After discount {money.format(discount.finalRate)}</small></td>
               <td>{onReorder ? <button type="button" className="primary inventory-reorder" onClick={() => onReorder(item)}>Reorder</button> : '—'}</td>
               <td><ProductActions product={item} onHistory={() => setDetailId(item.id)}
                 onEdit={can('edit') ? () => showEditor({ kind: 'record', row }) : undefined}/></td></tr>
