@@ -136,7 +136,7 @@ export function ActionCenter({ access, open }: {
         <option value="all">All queues</option>
         {available.map(kind => <option key={kind} value={kind}>{queues[kind].label}</option>)}
       </SearchableSelect></label>
-      <label>Search<input maxLength={100} placeholder="Name, reference, or status" value={draft.search_term}
+      <label>Search<input className="search-input" maxLength={100} placeholder="Name, reference, or status" value={draft.search_term}
         onChange={e => setDraft({ ...draft, search_term: e.target.value })}/></label>
       <button className="primary">Apply filters</button>
     </form>

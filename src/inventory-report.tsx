@@ -112,7 +112,7 @@ export function InventoryReport({ access }: { access: Access }) {
         <option value="name">Product name</option><option value="status">Shortages first</option>
         {canValue && <option value="value">Highest stock value</option>}
       </SearchableSelect></label>
-      <label>Search<input value={draft.search_term} maxLength={100} placeholder="Product, SKU, or category"
+      <label>Search<input className="search-input" value={draft.search_term} maxLength={100} placeholder="Product, SKU, or category"
         onChange={event => setDraft({ ...draft, search_term: event.target.value })}/></label>
       <button className="primary" disabled={exporting}>Apply filters</button>
     </form>

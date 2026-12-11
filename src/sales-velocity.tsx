@@ -109,7 +109,7 @@ export function SalesVelocity({ access }: { access: Access }) {
         <option value="all">All products</option>
         {Object.entries(bands).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </SearchableSelect></label>
-      <label>Search<input value={draft.search_term} maxLength={100} placeholder="Product, SKU, or category"
+      <label>Search<input className="search-input" value={draft.search_term} maxLength={100} placeholder="Product, SKU, or category"
         onChange={event => setDraft({ ...draft, search_term: event.target.value })}/></label>
       <button className="primary" disabled={exporting}>Apply filters</button>
     </form>

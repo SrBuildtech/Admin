@@ -124,7 +124,7 @@ export function DocumentRegister({ access, register }: { access: Access; registe
         onChange={event => setDraft({ ...draft, document_kind: event.target.value })}>
         {Object.entries(kinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select></label>
-      <label>Search<input value={draft.search_term} maxLength={100} placeholder={partyLabel + ' or reference'}
+      <label>Search<input className="search-input" value={draft.search_term} maxLength={100} placeholder={partyLabel + ' or reference'}
         onChange={event => setDraft({ ...draft, search_term: event.target.value })}/></label>
       <button className="primary" disabled={exporting}>Apply filters</button>
     </form>
