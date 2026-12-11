@@ -215,7 +215,7 @@ function ExportForm({available,access}: {available: ExportKey[];access: Access})
       {dated && <DateRangePicker from={from} to={to} allowOpenEnded allowFuture disabled={busy}
         onChange={range => { setFrom(range.from); setTo(range.to) }}/>}
       <div className="exchange-actions"><ToolbarButton icon={Download} disabled={busy} onClick={()=>download('xlsx')}>Download Excel</ToolbarButton>
-        <button className="secondary" disabled={busy} onClick={()=>download('csv')}>Download CSV</button></div>
+        <ToolbarButton icon={Download} disabled={busy} onClick={()=>download('csv')}>Download CSV</ToolbarButton></div>
       {notice && <p role="status">{notice}</p>}{error && <div className="notice error" role="alert">{error}</div>}
     </div>
   </section>

@@ -83,7 +83,7 @@ export function Profitability({access}: {access:Access}){
       <section className="panel">
         <div className="panel-head"><div><h2>{isProduct?'Profit by product':'Profit by category'}</h2><p>{filters.from} through {filters.to}{filters.search&&' · '+filters.search}</p></div>
           {canExport&&<div className="row-actions"><ToolbarButton icon={Download} disabled={busy} onClick={()=>download('xlsx')}>Excel</ToolbarButton>
-            <button className="secondary" disabled={busy} onClick={()=>download('csv')}>CSV</button></div>}</div>
+            <ToolbarButton icon={Download} disabled={busy} onClick={()=>download('csv')}>CSV</ToolbarButton></div>}</div>
         {downloadError&&<div role="alert" className="notice error">{downloadError}</div>}
         <Table headers={[isProduct?'Product':'Category',...(isProduct?['Category','Net quantity']:[]),'Net sales','Cost','Gross profit','Margin']}
           empty={!report.rows.length&&'No matching product activity in this period.'}>

@@ -126,7 +126,7 @@ export function CustomerSales({ access }: { access: Access }) {
           <div><h2>Sales by customer</h2><p>{filters.from_date} through {filters.to_date} (IST) · {report.count} customers</p></div>
           {canExport && <div className="row-actions">
             <ToolbarButton icon={Download} disabled={exporting} onClick={() => download('xlsx')}>Excel</ToolbarButton>
-            <button className="secondary" disabled={exporting} onClick={() => download('pdf')}>PDF</button>
+            <ToolbarButton icon={Download} disabled={exporting} onClick={() => download('pdf')}>PDF</ToolbarButton>
           </div>}
         </div>
         {exportError && <div role="alert" className="notice error">{exportError}</div>}
