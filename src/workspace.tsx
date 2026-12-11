@@ -1,9 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
-import { Download, Boxes, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText, PackageSearch, ChartSpline, ContactRound, Building, PackageCheck, ChartNoAxesCombined, Bell, RefreshCw, ChevronRight, KeyRound, Settings, PanelLeft, FolderPlus, UserRound } from 'lucide-react'
+import { Boxes, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText, PackageSearch, ChartSpline, ContactRound, Building, PackageCheck, ChartNoAxesCombined, Bell, RefreshCw, ChevronRight, KeyRound, Settings, PanelLeft, FolderPlus, UserRound } from 'lucide-react'
 import { errorMessage, permissionGroups, rpc, sendInvitationEmail, type Access, type Assignment, type Directory, type Member, type Role } from './access'
 
 import { SearchableSelect, Modal, Table } from './controls'
-import { ToolbarButton } from './toolbar-button'
 import { TradeWorkspace, type TradeLaunch } from './trade'
 import { WorkspaceSearch, type SearchCommand } from './workspace-search'
 import type { Contact, DocumentRow, Product, TradeTab } from './trade-model'
@@ -563,7 +562,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
         <div className="page-heading">
           <div><h1>{tab ? titles[tab] : 'Your workspace'}</h1><p>{tab === 'members' ? 'Invite staff and manage who can use the portal.' : tab === 'roles' ? 'Define which actions each role can perform.' : tab === 'audit' ? 'Review the 100 most recent sign-ins, access changes, and business events.' : 'Your account is active. Assigned modules will appear here as they become available.'}</p></div>
           <div className="row-actions">
-            {directory && can('excel.export') && <ToolbarButton icon={Download} onClick={async()=>{
+            {directory && can('excel.export') && <button className="secondary" onClick={async()=>{
               try {
                 const keys = tab==='members' ? ['name','email','role','status'] : tab==='roles'
                   ? ['role','type','permissions'] : ['actor','action','when']
@@ -574,7 +573,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
                     audit.map(entry=>({actor:entry.actor_email,action:auditLabel(entry.action),when:entry.occurred_at}))
                 await writeWorkbook('sr-build-tech-'+tab,keys.map(key=>({key,label:key[0].toUpperCase()+key.slice(1)})),rows)
               } catch(err){setError(errorMessage(err))}
-            }}>Download Excel</ToolbarButton>}
+            }}>Download Excel</button>}
             {directory && tab === 'members' && <button className="primary" onClick={() => setEditor({ type: 'invite' })}><UserRoundPlus size={18}/> Add member</button>}
             {directory && tab === 'roles' && <button className="primary" onClick={() => setEditor({ type: 'role' })}><Plus size={18}/> Create role</button>}
           </div>

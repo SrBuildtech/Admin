@@ -3,7 +3,6 @@ import { Download, FileSpreadsheet, Upload } from 'lucide-react'
 import { DateRangePicker } from './date-range-picker'
 import { errorMessage, rpc, type Access } from './access'
 import { SearchableSelect, Table } from './controls'
-import { ToolbarButton } from './toolbar-button'
 import { ExcelLookup } from './excel-lookup'
 import { type Column, type ExportRow, writeCsv, writeWorkbook } from './workbook'
 
@@ -138,7 +137,7 @@ function ImportForm({available,access,initialDataset,viewRecords}: {
         {cutoverHints[dataset] && <p className="hint">{cutoverHints[dataset]}</p>}
         {mode==='update' && <div className="notice">Matched rows replace editable fields. Include the values you want to keep in the workbook.</div>}
         <div className="exchange-actions">
-          <ToolbarButton icon={Download} disabled={busy} onClick={()=>writeWorkbook('sr-build-tech-'+dataset+'-template',fields.map(key=>({key,label:importFieldLabel(dataset,key)})),[]).catch(err=>setError(errorMessage(err)))}>Download template</ToolbarButton>
+          <button className="secondary" disabled={busy} onClick={()=>writeWorkbook('sr-build-tech-'+dataset+'-template',fields.map(key=>({key,label:importFieldLabel(dataset,key)})),[]).catch(err=>setError(errorMessage(err)))}><Download size={17}/> Download template</button>
           <button className="primary" disabled={busy} onClick={()=>fileInput.current?.click()}><Upload size={17}/>{busy?'Working…':'Choose Excel workbook'}</button>
           <input ref={fileInput} type="file" accept=".xlsx" aria-label="Excel workbook" className="file-input" onChange={event=>{
             const file=event.target.files?.[0]
@@ -214,8 +213,8 @@ function ExportForm({available,access}: {available: ExportKey[];access: Access})
         <label>Search filter<input value={query} maxLength={100} onChange={event=>setQuery(event.target.value)} placeholder="Leave blank for all records"/></label></div>
       {dated && <DateRangePicker from={from} to={to} allowOpenEnded allowFuture disabled={busy}
         onChange={range => { setFrom(range.from); setTo(range.to) }}/>}
-      <div className="exchange-actions"><ToolbarButton icon={Download} disabled={busy} onClick={()=>download('xlsx')}>Download Excel</ToolbarButton>
-        <ToolbarButton icon={Download} disabled={busy} onClick={()=>download('csv')}>Download CSV</ToolbarButton></div>
+      <div className="exchange-actions"><button className="primary" disabled={busy} onClick={()=>download('xlsx')}><Download size={17}/> Download Excel</button>
+        <button className="secondary" disabled={busy} onClick={()=>download('csv')}>Download CSV</button></div>
       {notice && <p role="status">{notice}</p>}{error && <div className="notice error" role="alert">{error}</div>}
     </div>
   </section>

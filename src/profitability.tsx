@@ -3,7 +3,6 @@ import { Download, Search } from 'lucide-react'
 import { DateRangePicker } from './date-range-picker'
 import { type Access,errorMessage,rpc } from './access'
 import { Table } from './controls'
-import { ToolbarButton } from './toolbar-button'
 import { money,quantities } from './trade-model'
 import { type Column,type ExportRow,writeCsv,writeWorkbook } from './workbook'
 
@@ -82,8 +81,8 @@ export function Profitability({access}: {access:Access}){
       </div>
       <section className="panel">
         <div className="panel-head"><div><h2>{isProduct?'Profit by product':'Profit by category'}</h2><p>{filters.from} through {filters.to}{filters.search&&' · '+filters.search}</p></div>
-          {canExport&&<div className="row-actions"><ToolbarButton icon={Download} disabled={busy} onClick={()=>download('xlsx')}>Excel</ToolbarButton>
-            <ToolbarButton icon={Download} disabled={busy} onClick={()=>download('csv')}>CSV</ToolbarButton></div>}</div>
+          {canExport&&<div className="row-actions"><button className="secondary" disabled={busy} onClick={()=>download('xlsx')}><Download size={16}/> Excel</button>
+            <button className="secondary" disabled={busy} onClick={()=>download('csv')}>CSV</button></div>}</div>
         {downloadError&&<div role="alert" className="notice error">{downloadError}</div>}
         <Table headers={[isProduct?'Product':'Category',...(isProduct?['Category','Net quantity']:[]),'Net sales','Cost','Gross profit','Margin']}
           empty={!report.rows.length&&'No matching product activity in this period.'}>

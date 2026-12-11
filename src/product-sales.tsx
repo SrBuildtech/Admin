@@ -3,7 +3,6 @@ import { Download } from 'lucide-react'
 import { DateRangePicker } from './date-range-picker'
 import { type Access, errorMessage, rpc } from './access'
 import { Table } from './controls'
-import { ToolbarButton } from './toolbar-button'
 import { money, quantities } from './trade-model'
 import { type Column, type ExportRow, writeReportPdf, writeWorkbook } from './workbook'
 
@@ -124,8 +123,8 @@ export function ProductSales({ access }: { access: Access }) {
         <div className="panel-head">
           <div><h2>Sales by {filters.group_by}</h2><p>{filters.from_date} through {filters.to_date} (IST) · {report.count} {byProduct ? 'product lines' : 'categories'}</p></div>
           {canExport && <div className="row-actions">
-            <ToolbarButton icon={Download} disabled={exporting} onClick={() => download('xlsx')}>Excel</ToolbarButton>
-            <ToolbarButton icon={Download} disabled={exporting} onClick={() => download('pdf')}>PDF</ToolbarButton>
+            <button className="secondary" disabled={exporting} onClick={() => download('xlsx')}><Download size={16}/> Excel</button>
+            <button className="secondary" disabled={exporting} onClick={() => download('pdf')}>PDF</button>
           </div>}
         </div>
         {exportError && <div role="alert" className="notice error">{exportError}</div>}

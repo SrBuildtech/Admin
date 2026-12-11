@@ -253,7 +253,6 @@ th { background: transparent; color: var(--muted); font-size: .79rem; }
 .badge { color: var(--ink); background: var(--soft); border-radius: 999px; padding: var(--space-4) var(--space-8); font-size: .8rem; font-weight: 700; }
 .badge.green { color: var(--ink); background: var(--success-soft); }
 .protected, .row-actions, .pager { display: flex; align-items: center; gap: var(--space-4); }
-.row-actions:has(> .toolbar-button) { flex-wrap: wrap; min-inline-size: 0; }
 .fulfil-actions { flex-wrap: wrap; }
 .protected { color: var(--muted); }
 .pager { justify-content: end; gap: var(--space-8); padding: var(--space-12); border-top: 1px solid var(--line); flex-wrap: wrap; }

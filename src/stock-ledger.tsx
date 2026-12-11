@@ -3,7 +3,6 @@ import { Download } from 'lucide-react'
 import { DateRangePicker } from './date-range-picker'
 import { type Access,errorMessage,rpc } from './access'
 import { SearchableSelect, Table } from './controls'
-import { ToolbarButton } from './toolbar-button'
 import { useWarehouses } from './fulfil-fields'
 import { SearchChoice } from './fulfilment'
 import { quantities } from './trade-model'
@@ -99,8 +98,8 @@ export function StockLedger({access}: {access:Access}){
       <section className="panel">
         <div className="panel-head"><div><h2>{ledger.product} · {ledger.sku}</h2><p>{ledger.warehouse} · {filter.from_date} through {filter.to_date}</p></div>
           {canExport&&<div className="row-actions">
-            <ToolbarButton icon={Download} disabled={busy} onClick={()=>download('xlsx')}>Excel</ToolbarButton>
-            <ToolbarButton icon={Download} disabled={busy} onClick={()=>download('csv')}>CSV</ToolbarButton>
+            <button className="secondary" disabled={busy} onClick={()=>download('xlsx')}><Download size={16}/> Excel</button>
+            <button className="secondary" disabled={busy} onClick={()=>download('csv')}>CSV</button>
           </div>}
         </div>
         {downloadError&&<div role="alert" className="notice error">{downloadError}</div>}

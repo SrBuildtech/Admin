@@ -3,7 +3,6 @@ import { Download } from 'lucide-react'
 import { type Access, errorMessage, rpc } from './access'
 import { StockDonut } from './report-charts'
 import { SearchableSelect, Table } from './controls'
-import { ToolbarButton } from './toolbar-button'
 import { useWarehouses } from './fulfil-fields'
 import { money, quantities } from './trade-model'
 import { type Column, type ExportRow, writeReportPdf, writeWorkbook } from './workbook'
@@ -135,8 +134,8 @@ export function InventoryReport({ access }: { access: Access }) {
         <div className="panel-head">
           <div><h2>{report.warehouse}</h2><p>Stock status uses the product’s threshold for the selected warehouse scope.</p></div>
           {canExport && <div className="row-actions">
-            <ToolbarButton icon={Download} disabled={exporting} onClick={() => download('xlsx')}>Excel</ToolbarButton>
-            <ToolbarButton icon={Download} disabled={exporting} onClick={() => download('pdf')}>PDF</ToolbarButton>
+            <button className="secondary" disabled={exporting} onClick={() => download('xlsx')}><Download size={16}/> Excel</button>
+            <button className="secondary" disabled={exporting} onClick={() => download('pdf')}>PDF</button>
           </div>}
         </div>
         {exportError && <div role="alert" className="notice error">{exportError}</div>}

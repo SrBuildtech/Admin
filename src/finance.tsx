@@ -1,9 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Download, Plus, ReceiptText, Search } from 'lucide-react'
+import { Plus, ReceiptText, Search } from 'lucide-react'
 import { DateRangePicker } from './date-range-picker'
 import { type Access, errorMessage, rpc } from './access'
 import { SearchableSelect, Modal, Table } from './controls'
-import { ToolbarButton } from './toolbar-button'
 import { writeWorkbook } from './workbook'
 import { money } from './trade-model'
 
@@ -219,12 +218,12 @@ function FinanceReport({canExport}:{canExport:boolean}) {
   ] : []
   return <>
     <div className="page-heading"><div><h1>Financial reports</h1><p>Review sales, costs, and payment activity by date.</p></div>
-      {canExport && report && <ToolbarButton icon={Download} onClick={()=>{
+      {canExport && report && <button className="secondary" onClick={()=>{
         const labels: Record<string,string> = {operating_result:'Net profit (operations)',gross_profit:'Gross profit'}
         const rows=Object.entries(report).map(([key,value])=>({metric:labels[key] ?? key.replaceAll('_',' '),amount:value}))
         void writeWorkbook('sr-build-tech-financial-report',[{key:'metric',label:'Metric'},{key:'amount',label:'Amount (INR)'}],
           rows,'Financial report '+period.from+' to '+period.to).catch(err=>setError(errorMessage(err)))
-      }}>Download Excel</ToolbarButton>}</div>
+      }}>Download Excel</button>}</div>
     <div className="panel finance-filter">
       <DateRangePicker from={period.from} to={period.to} onChange={value=>{setError('');setReport(undefined);setPeriod(value)}}/>
     </div>

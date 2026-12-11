@@ -3,7 +3,6 @@ import { Download, ReceiptText } from 'lucide-react'
 import { DateRangePicker } from './date-range-picker'
 import { type Access, errorMessage, rpc } from './access'
 import { Table } from './controls'
-import { ToolbarButton } from './toolbar-button'
 import { money } from './trade-model'
 import { type Column, type ExportRow, writeCsv, writeReportPdf, writeWorkbook } from './workbook'
 
@@ -100,9 +99,9 @@ export function Statements({access}: {access:Access}) {
       <section className="panel">
         <div className="panel-head"><div><h2>{statement.name}</h2><p>{period.from} through {period.to}{statement.gstin&&' ·GSTIN '+statement.gstin}</p></div>
           <div className="row-actions">
-            {canExport&&<><ToolbarButton icon={Download} disabled={downloading} onClick={()=>download('xlsx')}>Excel</ToolbarButton>
-              <ToolbarButton icon={Download} disabled={downloading} onClick={()=>download('csv')}>CSV</ToolbarButton></>}
-            {canPrint&&<ToolbarButton icon={Download} disabled={downloading} onClick={()=>download('pdf')}>PDF</ToolbarButton>}
+            {canExport&&<><button className="secondary" disabled={downloading} onClick={()=>download('xlsx')}><Download size={16}/> Excel</button>
+              <button className="secondary" disabled={downloading} onClick={()=>download('csv')}>CSV</button></>}
+            {canPrint&&<button className="secondary" disabled={downloading} onClick={()=>download('pdf')}>PDF</button>}
           </div></div>
         <p className="finance-hint">{statement.party_kind==='customer'?'Debit entries increase the amount owed by the customer.':'Credit entries increase the amount owed to the vendor.'}</p>
         {downloadError && <div role="alert" className="notice error">{downloadError}</div>}

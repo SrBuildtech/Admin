@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Download, FileSpreadsheet } from 'lucide-react'
 import { errorMessage } from './access'
 import { SearchableSelect, Table } from './controls'
-import { ToolbarButton } from './toolbar-button'
 import { compareLookup, lookupFields, lookupStatuses, lookupText, type LookupGrid, type LookupMode, type LookupStatus, type LookupValue } from './workbook-lookup'
 import { writeWorkbook } from './workbook'
 import { MetricBars } from './report-charts'
@@ -162,7 +161,7 @@ function LookupResults({result,formula,labels,canExport}: {result: Result; formu
 
   return <section className="panel">
     <div className="panel-head"><div><h2>{formula} results</h2><p role="status">{result.rows.length} keys compared. A uses {labels[0]}. B uses {labels[1]}.</p></div>
-      {canExport && <ToolbarButton icon={Download} disabled={downloading||!rows.length} onClick={download}>Download results</ToolbarButton>}</div>
+      {canExport && <button className="secondary" type="button" disabled={downloading||!rows.length} onClick={download}><Download size={17}/> Download results</button>}</div>
     <div className="exchange-form">
       {Boolean(result.blankA || result.blankB) && <p className="notice">Skipped values without a key. A had {result.blankA}, and B had {result.blankB}.</p>}
       <ul className="lookup-chart" aria-label="Results by match status">
