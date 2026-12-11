@@ -45,6 +45,7 @@ body:has(.command-center) { --admin-control-height: 36px; }
   .command-center .table-scroll td .cell-meta { margin-top: 2px; line-height: 14px; }
   .command-center .table-scroll .identity .avatar { width: 28px; height: 28px; }
   .command-center .table-scroll td .row-actions { width: max-content; flex-wrap: nowrap; }
+  .command-center .inventory-directory td { white-space: nowrap; }
   .command-center .panel-head + .table-scroll thead th { box-shadow: none; }
 }
 
