@@ -95,7 +95,7 @@ export function VendorPurchasing({ access }: { access: Access }) {
         onChange={event => setDraft({ ...draft, sort_by: event.target.value as Filters['sort_by'] })}>
         <option value="purchases">Highest net purchases</option><option value="name">Vendor name</option><option value="recent">Latest receipt</option>
       </select></label>
-      <label>Search<input className="search-input" value={draft.search_term} maxLength={100} placeholder="Vendor name"
+      <label>Search<input value={draft.search_term} maxLength={100} placeholder="Vendor name"
         onChange={event => setDraft({ ...draft, search_term: event.target.value })}/></label>
       <button className="primary" disabled={exporting}>Apply filters</button>
     </form>

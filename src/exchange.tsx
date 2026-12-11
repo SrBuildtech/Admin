@@ -210,7 +210,7 @@ function ExportForm({available,access}: {available: ExportKey[];access: Access})
     <div className="exchange-form">
       <div className="field-grid"><label>Data set<SearchableSelect value={dataset} disabled={busy} onChange={event=>{setSelected(event.target.value as ExportKey);setQuery('');setFrom('');setTo('')}}>
         {available.map(key=><option key={key} value={key}>{exports[key][1]}</option>)}</SearchableSelect></label>
-        <label>Search filter<input className="search-input" value={query} maxLength={100} onChange={event=>setQuery(event.target.value)} placeholder="Leave blank for all records"/></label></div>
+        <label>Search filter<input value={query} maxLength={100} onChange={event=>setQuery(event.target.value)} placeholder="Leave blank for all records"/></label></div>
       {dated && <DateRangePicker from={from} to={to} allowOpenEnded allowFuture disabled={busy}
         onChange={range => { setFrom(range.from); setTo(range.to) }}/>}
       <div className="exchange-actions"><button className="primary" disabled={busy} onClick={()=>download('xlsx')}><Download size={17}/> Download Excel</button>

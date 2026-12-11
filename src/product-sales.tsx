@@ -106,7 +106,7 @@ export function ProductSales({ access }: { access: Access }) {
         onChange={event => setDraft({ ...draft, sort_by: event.target.value as Filters['sort_by'] })}>
         <option value="sales">Highest net sales</option><option value="name">Name</option>
       </select></label>
-      <label>Search<input className="search-input" value={draft.search_term} maxLength={100} placeholder={draft.group_by === 'product' ? 'Product, SKU, or category' : 'Category name'}
+      <label>Search<input value={draft.search_term} maxLength={100} placeholder={draft.group_by === 'product' ? 'Product, SKU, or category' : 'Category name'}
         onChange={event => setDraft({ ...draft, search_term: event.target.value })}/></label>
       <button className="primary" disabled={exporting}>Apply filters</button>
     </form>
