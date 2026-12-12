@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Download, ArrowLeft, Building2, Boxes, ClipboardCopy, Ellipsis, History, Pencil, Plus, Printer, RotateCcw, Search, Trash2, Truck } from 'lucide-react'
+import { Download, ArrowLeft, Building2, Boxes, ClipboardCopy, History, Pencil, Plus, Printer, RotateCcw, Search, Trash2, Truck } from 'lucide-react'
 import { errorMessage, rpc, type Access } from './access'
 import {
   type Category, type Contact, type DocumentRow, type DraftLine, type Invoice,
@@ -214,8 +214,8 @@ function ProductActions({ product, onHistory, onEdit }: { product: Product; onHi
     action()
   }
   return <>
-    <button type="button" className="icon-button" aria-label={'More actions for ' + product.name} popoverTarget={actionsId}>
-      <Ellipsis size={22} aria-hidden="true"/>
+    <button type="button" className="quiet" aria-label={'More actions for ' + product.name} popoverTarget={actionsId}>
+      More actions
     </button>
     <div popover="auto" id={actionsId} ref={actions} role="group" aria-label={'Actions for ' + product.name} className="product-actions">
       <button type="button" className="quiet" onClick={() => choose(onHistory)}><History size={16} aria-hidden="true"/>History</button>

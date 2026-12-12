@@ -157,7 +157,7 @@ export function ActionCenter({ access, open }: {
             {row.note === null && row.quantity === null && row.amount === null && '—'}</td>
           <td><button className="secondary" aria-label={'Find ' + (row.reference ?? row.title)}
             onClick={() => open(queues[row.kind].tab, row.destination_search, row.kind === 'payables' ? 'payables' : 'receivables')}>
-            Find record <ArrowUpRight size={15}/></button></td>
+            Find record</button></td>
         </tr>)}
       </Table>
       {data.count > 25 && <div className="pager">

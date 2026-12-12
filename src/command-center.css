@@ -8,8 +8,7 @@ body:has(.command-center) { --admin-control-height: 36px; }
   --font-mono: 'Geist Mono', monospace;
   --button-label-size: 12px;
 }
-.command-center button:is(.primary, .secondary),
-.command-center td button:is(.quiet, .icon-button) {
+.command-center button:is(.primary, .secondary) {
   width: fit-content;
   max-width: 100%;
   height: var(--admin-control-height);
@@ -20,17 +19,30 @@ body:has(.command-center) { --admin-control-height: 36px; }
   font-weight: 500;
   white-space: nowrap;
 }
-.command-center button:is(.primary, .secondary) > svg,
-.command-center td button:is(.quiet, .icon-button) > svg { flex: none; }
-.command-center td button:is(.quiet, .icon-button) {
-  min-width: 0;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
-  color: var(--accent);
-  background: var(--paper);
+.command-center button:is(.primary, .secondary) > svg { flex: none; }
+.command-center .table-scroll :is(th, td),
+.command-center .table-scroll :is(th, td) :where(:not([popover] *, dialog *)) {
+  font-weight: 400;
 }
-.command-center td button:is(.quiet, .icon-button).danger { color: var(--attention-ink); }
-.command-center td button:is(.quiet, .icon-button):hover:not(:disabled) { background: var(--soft); }
+.command-center .table-scroll td button:not([popover] *, dialog *) {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-width: 0;
+  min-height: var(--admin-control-height);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--button-label-size);
+  white-space: nowrap;
+}
+.command-center .table-scroll td :is(button, summary):not([popover] *, dialog *) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.command-center .table-scroll td button.danger:not([popover] *, dialog *) { color: var(--attention-ink); }
 .command-center .row-actions { flex-wrap: wrap; min-width: 0; }
 @media screen {
   body:has(.command-center) { display: flex; flex-direction: column; height: 100dvh; }
@@ -45,7 +57,7 @@ body:has(.command-center) { --admin-control-height: 36px; }
   .command-center .table-scroll td { line-height: 18px; }
   .command-center .table-scroll td .cell-meta { margin-top: 2px; line-height: 14px; }
   .command-center .table-scroll .identity .avatar { width: 28px; height: 28px; }
-  .command-center .table-scroll td .row-actions { width: max-content; flex-wrap: nowrap; }
+  .command-center .table-scroll td .row-actions { width: max-content; flex-wrap: nowrap; gap: var(--space-12); }
   .command-center .inventory-directory td { white-space: nowrap; }
   .command-center .panel-head + .table-scroll thead th { box-shadow: none; }
 }
