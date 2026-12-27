@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { LayoutDashboard, Users, BarChart3, Settings, Orbit, Plus, Search, ChevronDown, Boxes, UsersRound, BadgeCheck, FileText, Phone, Sparkles } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { LayoutDashboard, Users, BarChart3, Settings, Orbit, Plus, Search, ChevronDown, Boxes, UsersRound, BadgeCheck, FileText, Phone, Sparkles, PanelLeft, PanelLeftClose, X } from 'lucide-react'
 import { rpc } from './access'
 import type { Contact } from './trade-model'
 
@@ -12,19 +12,22 @@ const dockItems = [
 
 type DockView = typeof dockItems[number]['id']
 
-export function CommandDock({ actions, active, profile, inert }: {
-  actions: Partial<Record<DockView, () => void>>; active?: DockView; profile: ReactNode; inert: boolean
+export function CommandDock({ actions, active, profile, inert, navigation, customerButton }: {
+  actions: Partial<Record<DockView, () => void>>; active?: DockView; profile: ReactNode; inert: boolean;
+  navigation: ReactNode; customerButton: Ref<HTMLButtonElement>
 }) {
-  return <aside className="command-dock" aria-label="SR Build Tech" inert={inert}>
+  return <div className="command-dock" inert={inert}>
     <div className="dock-logo" title="SR Build Tech"><Orbit size={18} strokeWidth={1.5} aria-hidden="true"/></div>
     <nav aria-label="Command dock">
+      {navigation}
       {dockItems.map(({ id, icon: Icon, label }) => actions[id] && <button type="button" key={id}
+        ref={id==='customers' ? customerButton : undefined}
         aria-label={label} aria-current={active===id ? 'page' : undefined} onClick={actions[id]}>
         <Icon size={18} strokeWidth={1.5} aria-hidden="true"/><span className="dock-tooltip" aria-hidden="true">{label}</span>
       </button>)}
     </nav>
     <div className="dock-profile">{profile}</div>
-  </aside>
+  </div>
 }
 
 const customerPageSize = 25
@@ -49,9 +52,11 @@ const directoryOptions = [
 ] as const
 type DirectoryPage = typeof directoryOptions[number]['id']
 
-export function CustomerRail({ selectedId, readable, onSelect, onNew, directories, activeDirectory }: {
+export function CustomerRail({ selectedId, readable, onSelect, onNew, directories, activeDirectory,
+  collapsed, mobileOpen, inert, onToggle, onClose, closeRef }: {
   selectedId?: string; readable: boolean; onSelect: (customer: Contact) => void; onNew?: () => void;
-  directories: Partial<Record<DirectoryPage, () => void>> & { customers: () => void }; activeDirectory?: DirectoryPage
+  directories: Partial<Record<DirectoryPage, () => void>> & { customers: () => void }; activeDirectory?: DirectoryPage;
+  collapsed: boolean; mobileOpen: boolean; inert: boolean; onToggle: () => void; onClose: () => void; closeRef: Ref<HTMLButtonElement>
 }) {
   const directoryMenu = useRef<HTMLElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -97,7 +102,9 @@ export function CustomerRail({ selectedId, readable, onSelect, onNew, directorie
     setPage(page+1)
   }
 
-  return <section className="customer-rail" id="workspace-customers" aria-label="Customer list">
+  return <section className={'customer-rail'+(collapsed?' is-collapsed':'')+(mobileOpen?' is-open':'')}
+    id="workspace-customers" aria-label="Customer list" inert={inert}
+    role={mobileOpen?'dialog':undefined} aria-modal={mobileOpen || undefined}>
     <header className="customer-rail-head">
       <div className="customer-rail-heading">
         <h2>{hasDirectoryMenu ? <button className="customer-directory-toggle" type="button" popoverTarget="customer-directory-menu"
@@ -117,6 +124,12 @@ export function CustomerRail({ selectedId, readable, onSelect, onNew, directorie
         </nav>}
         {onNew && <button className="customer-new" type="button" aria-label="Add customer" onClick={onNew}>
           <Plus size={14} aria-hidden="true"/><span>New</span></button>}
+        <button className="customer-toggle" type="button" title={collapsed?'Expand customers':'Collapse customers'}
+          aria-label={collapsed?'Expand customers':'Collapse customers'} aria-controls="customer-list" aria-expanded={!collapsed} onClick={onToggle}>
+          {collapsed ? <PanelLeft size={16} aria-hidden="true"/> : <PanelLeftClose size={16} aria-hidden="true"/>}
+        </button>
+        {mobileOpen && <button className="customer-close" ref={closeRef} type="button" aria-label="Close customers" onClick={onClose}>
+          <X size={16} aria-hidden="true"/></button>}
       </div>
       {readable && <label className="customer-search">
         <Search size={14} aria-hidden="true"/>

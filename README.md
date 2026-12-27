@@ -4,7 +4,7 @@ The public brochure site lives at the domain root. See the [public website guide
 
 The portal supports Google and invited email/password authentication, access management, inventory, purchase receiving, and sales invoicing. React and Vite render the portal. Supabase Auth establishes identity. PostgreSQL owns membership, permission checks, invitation acceptance and audit history.
 
-Use the **Workspace** side drawer to browse the pages available to your role. Select a group such as **Finance** to see its pages. On desktop, use the drawer button to expand or collapse it. On mobile, open it from the top bar. Use **Search** or Ctrl/Cmd+K to find pages and records by name.
+Use the **Workspace** panel in the main sidebar to browse the pages available to your role. Select a group such as **Finance** to see its pages. The panel icon in the dock opens or collapses the main sidebar. Use **Search** or Ctrl/Cmd+K to find pages and records by name.
 
 ## Portal design system
 

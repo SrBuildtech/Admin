@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
-import { Download, Boxes, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText, PackageSearch, ChartSpline, ContactRound, Building, PackageCheck, ChartNoAxesCombined, Bell, RefreshCw, ChevronRight, KeyRound, Settings, PanelLeft, FolderPlus, UserRound } from 'lucide-react'
+import { Download, Boxes, Clipboard, ChartNoAxesColumn, ClipboardList, FileText, History, LockKeyhole, LogOut, Mail, Plus, ReceiptText, Search, ShieldCheck, Truck, UserRoundPlus, UsersRound, Wallet, Warehouse, CalendarClock, Files, Scale, BadgeCheck, MapPinned, Gauge, FileSpreadsheet, Settings2, RotateCcw, Landmark, BookOpen, ScanLine, TrendingUp, CalendarDays, ListTree, ScrollText, PackageSearch, ChartSpline, ContactRound, Building, PackageCheck, ChartNoAxesCombined, Bell, RefreshCw, ChevronRight, KeyRound, Settings, PanelLeft, PanelLeftClose, FolderPlus, UserRound } from 'lucide-react'
 import { errorMessage, permissionGroups, rpc, sendInvitationEmail, type Access, type Assignment, type Directory, type Member, type Role } from './access'
 
 import { SearchableSelect, Modal, Table } from './controls'
@@ -234,7 +234,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     function shortcut(event: KeyboardEvent) {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || document.querySelector('dialog[open]')) return
       event.preventDefault()
-      setMobileOpen(false)
+      setOverlay(null)
       setSearchOpen(true)
     }
     document.addEventListener('keydown',shortcut)
@@ -246,12 +246,13 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
   const fulfil = isFulfilTab(tab) ? tab : undefined
   const [paymentSection,setPaymentSection] = useState<'receivables'|'payables'>('receivables')
   const trade = tab && tab!=='dashboard' && tab!=='excel' && tab!=='settings' && tab!=='workspace_settings' && tab!=='returns' && tab!=='supplier_returns' && tab!=='treasury' && tab!=='statements' && tab!=='stock_counts' && tab!=='profitability' && tab!=='aging' && tab!=='stock_ledger' && tab!=='sales_register' && tab!=='purchase_register' && tab!=='inventory_report' && tab!=='sales_velocity' && tab!=='customer_sales' && tab!=='vendor_purchasing' && tab!=='product_purchases' && tab!=='sales_trends' && tab!=='purchase_trends' && tab!=='product_sales' && tab!=='action_center' && !isAccessTab(tab) && !isFinanceTab(tab) && !isOperationsTab(tab) && !isFulfilTab(tab) ? tab : undefined
-  const [mobileOpen, setMobileOpen] = useState(false)
+  const [overlay, setOverlay] = useState<'navigation' | 'customers' | null>(null)
   const openNavigation = useRef<HTMLButtonElement>(null)
-  const closeNavigation = useRef<HTMLButtonElement>(null)
+  const openCustomers = useRef<HTMLButtonElement>(null)
+  const closeOverlay = useRef<HTMLButtonElement>(null)
   const commandScroll = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (tab!=='customers' || tradeLaunch?.kind!=='contact' || mobileOpen) return
+    if (tab!=='customers' || tradeLaunch?.kind!=='contact' || overlay) return
     function back(event: KeyboardEvent) {
       if (event.defaultPrevented || event.key!=='Escape' || document.querySelector('dialog[open], :popover-open')) return
       setTradeLaunch(undefined)
@@ -259,26 +260,28 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     }
     document.addEventListener('keydown',back)
     return () => document.removeEventListener('keydown',back)
-  },[tab,tradeLaunch,mobileOpen])
+  },[tab,tradeLaunch,overlay])
   useEffect(() => {
-    if (!mobileOpen) return
-    closeNavigation.current?.focus({preventScroll:true})
+    if (!overlay) return
+    closeOverlay.current?.focus({preventScroll:true})
     function escape(event: KeyboardEvent) {
-      if (event.key==='Escape' && !document.querySelector(':popover-open, dialog[open]')) setMobileOpen(false)
+      if (event.key==='Escape' && !document.querySelector(':popover-open, dialog[open]')) setOverlay(null)
     }
     document.addEventListener('keydown',escape)
     return () => {
       document.removeEventListener('keydown',escape)
-      if (!document.querySelector('dialog[open]')) openNavigation.current?.focus({preventScroll:true})
+      const trigger = overlay==='navigation' ? openNavigation : openCustomers
+      if (!document.querySelector('dialog[open]')) trigger.current?.focus({preventScroll:true})
     }
-  },[mobileOpen])
-  const [collapsed, setCollapsed] = useState(() => {
+  },[overlay])
+  const [navCollapsed, setNavCollapsed] = useState(() => {
     try { return localStorage.getItem(drawerKey)==='true' }
     catch { return false }
   })
   useEffect(() => {
-    try { localStorage.setItem(drawerKey,String(collapsed)) } catch { /* Keep the drawer usable this session. */ }
-  },[collapsed])
+    try { localStorage.setItem(drawerKey,String(navCollapsed)) } catch { /* Keep the drawer usable this session. */ }
+  },[navCollapsed])
+  const [customersCollapsed, setCustomersCollapsed] = useState(false)
   const [appearance, setAppearance] = useState<Appearance>(() => {
     try { return localStorage.getItem(appearanceKey)==='dark' ? 'dark' : 'light' }
     catch { return 'light' }
@@ -288,14 +291,24 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     try { localStorage.setItem(appearanceKey,value) } catch { /* The selected theme still applies this session. */ }
   }
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 768px)').matches)
+  const [wideNavigation, setWideNavigation] = useState(() => window.matchMedia('(min-width: 1120px)').matches)
   useEffect(() => {
     const viewport = window.matchMedia('(min-width: 768px)')
+    const sidebar = window.matchMedia('(min-width: 1120px)')
     const update = (event: MediaQueryListEvent) => {
       setDesktop(event.matches)
-      if (event.matches) setMobileOpen(false)
+      if (event.matches) setOverlay(current=>current==='customers'?null:current)
+    }
+    const updateSidebar = (event: MediaQueryListEvent) => {
+      setWideNavigation(event.matches)
+      if (event.matches) setOverlay(current=>current==='navigation'?null:current)
     }
     viewport.addEventListener('change',update)
-    return () => viewport.removeEventListener('change',update)
+    sidebar.addEventListener('change',updateSidebar)
+    return () => {
+      viewport.removeEventListener('change',update)
+      sidebar.removeEventListener('change',updateSidebar)
+    }
   },[])
   const [initialSearch,setInitialSearch] = useState('')
   const [initialImport,setInitialImport] = useState<ImportKey>()
@@ -389,7 +402,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     setTradeLaunch(undefined)
     setInitialImport(undefined)
     setInitialHistorical(false)
-    setMobileOpen(false)
+    setOverlay(null)
     setQuery('')
     setPage(0)
     setNotice('')
@@ -505,10 +518,11 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
   const activateCustomers = () => {
     openPage('customers')
     setPageRefresh(value=>value+1)
-    if (!desktop) setMobileOpen(true)
-    else setCollapsed(false)
-    requestAnimationFrame(()=>document.getElementById('workspace-customers')?.scrollIntoView({block:'start'}))
+    if (!desktop) setOverlay('customers')
+    else setCustomersCollapsed(false)
   }
+  const navigationExpanded = wideNavigation ? !navCollapsed : overlay==='navigation'
+  const navigationLabel = wideNavigation ? (navCollapsed?'Expand main sidebar':'Collapse main sidebar') : 'Open main sidebar'
 
   const breadcrumbHome = can('dashboard.view') ? 'dashboard' : defaultPage
   function breadcrumbLink(page: Tab, label: string) {
@@ -522,41 +536,44 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     return <a href={'?page='+page} aria-current={page==='dashboard' && tab==='dashboard' ? 'page' : undefined} onClick={follow}>{label}</a>
   }
 
-  return <div className="shell command-center" data-appearance={appearance}>
-    <CommandDock inert={mobileOpen} active={analyticsPage?'analytics':tab==='workspace_settings'||tab==='settings'||isAccessTab(tab)?'settings':tab==='customers'||tab==='dashboard'?tab:undefined}
-      actions={{
-        dashboard: can('dashboard.view') ? () => openPage('dashboard') : undefined,
-        customers: canOpenCustomers ? activateCustomers : undefined,
-        analytics: analyticsHome ? () => openPage(analyticsHome) : undefined,
-        settings: () => openPage('workspace_settings'),
-      }}
-      profile={<AccountMenu access={access} busy={busy} appearance={appearance} onAppearance={changeAppearance}
-        onPin={openProfile} onPassword={openPassword} onLock={lock} onSettings={openSettings}
-        onInvoiceSettings={can('settings.view') ? () => select('settings') : undefined}
-        onActionCenter={hasActionQueues ? () => select('action_center') : undefined} onSignOut={signOut}/>}/>
-    {mobileOpen && <button className="workspace-drawer-scrim" aria-hidden="true" tabIndex={-1} onClick={()=>setMobileOpen(false)}/>}
-    <WorkspaceDrawer groups={pageGroups} current={tab && 'page-'+tab} collapsed={desktop && collapsed}
-      mobileOpen={mobileOpen} closeRef={closeNavigation}
-      onToggle={()=>setCollapsed(value=>!value)} onClose={()=>setMobileOpen(false)}>
-      {canOpenCustomers && <CustomerRail key={customerListRevision} readable={can('customers.view')}
-        selectedId={selectedCustomer?.id} onSelect={record=>openTrade('customers',{kind:'contact',record})}
-        activeDirectory={tab==='inventory'||tab==='members'||tab==='customers' ? tab : undefined}
-        directories={{
-          customers:()=>{openPage('customers');setPageRefresh(value=>value+1)},
-          inventory:businessTabs.some(item=>item.key==='inventory') ? ()=>openPage('inventory') : undefined,
-          members:can('access.manage_users') ? ()=>openPage('members') : undefined,
+  return <div className="shell command-center" data-appearance={appearance} data-navigation-expanded={wideNavigation && navigationExpanded || undefined}>
+    <aside className="main-sidebar" aria-label="Main sidebar">
+      <CommandDock inert={Boolean(overlay)} customerButton={openCustomers}
+        navigation={<button type="button" ref={openNavigation} aria-label={navigationLabel}
+          aria-expanded={navigationExpanded} aria-controls="workspace-drawer" aria-haspopup={wideNavigation?undefined:'dialog'}
+          onClick={()=>wideNavigation?setNavCollapsed(value=>!value):setOverlay('navigation')}>
+          {wideNavigation && navigationExpanded ? <PanelLeftClose size={18} aria-hidden="true"/> : <PanelLeft size={18} aria-hidden="true"/>}
+          <span className="dock-tooltip" aria-hidden="true">{navigationLabel}</span>
+        </button>}
+        active={analyticsPage?'analytics':tab==='workspace_settings'||tab==='settings'||isAccessTab(tab)?'settings':tab==='customers'||tab==='dashboard'?tab:undefined}
+        actions={{
+          dashboard: can('dashboard.view') ? () => openPage('dashboard') : undefined,
+          customers: canOpenCustomers ? activateCustomers : undefined,
+          analytics: analyticsHome ? () => openPage(analyticsHome) : undefined,
+          settings: () => openPage('workspace_settings'),
         }}
-        onNew={quickActions.find(action=>action.id==='new-customer')?.run}/>}
-    </WorkspaceDrawer>
-    <div className="workspace command-stage" inert={mobileOpen}>
+        profile={<AccountMenu access={access} busy={busy} appearance={appearance} onAppearance={changeAppearance}
+          onPin={openProfile} onPassword={openPassword} onLock={lock} onSettings={openSettings}
+          onInvoiceSettings={can('settings.view') ? () => select('settings') : undefined}
+          onActionCenter={hasActionQueues ? () => select('action_center') : undefined} onSignOut={signOut}/>}/>
+      <WorkspaceDrawer groups={pageGroups} current={tab && 'page-'+tab} expanded={navigationExpanded}
+        overlay={overlay==='navigation'} closeRef={closeOverlay} onClose={()=>setOverlay(null)}/>
+    </aside>
+    {overlay && <button className="workspace-drawer-scrim" aria-hidden="true" tabIndex={-1} onClick={()=>setOverlay(null)}/>}
+    {canOpenCustomers && <CustomerRail key={customerListRevision} readable={can('customers.view')}
+      collapsed={desktop && customersCollapsed} mobileOpen={overlay==='customers'} inert={Boolean(overlay && overlay!=='customers')}
+      onToggle={()=>setCustomersCollapsed(value=>!value)} onClose={()=>setOverlay(null)} closeRef={closeOverlay}
+      selectedId={selectedCustomer?.id} onSelect={record=>openTrade('customers',{kind:'contact',record})}
+      activeDirectory={tab==='inventory'||tab==='members'||tab==='customers' ? tab : undefined}
+      directories={{
+        customers:()=>{openPage('customers');setPageRefresh(value=>value+1)},
+        inventory:businessTabs.some(item=>item.key==='inventory') ? ()=>openPage('inventory') : undefined,
+        members:can('access.manage_users') ? ()=>openPage('members') : undefined,
+      }}
+      onNew={quickActions.find(action=>action.id==='new-customer')?.run}/>}
+    <div className="workspace command-stage" inert={Boolean(overlay)}>
       <header className="command-topbar">
         <div className="command-title">
-          <button type="button" ref={openNavigation} className="workspace-drawer-open"
-            aria-label="Open workspace drawer" aria-controls="workspace-drawer" aria-expanded={mobileOpen}
-            onClick={()=>{
-              document.getElementById('workspace-drawer-content')?.scrollTo(0,0)
-              setMobileOpen(true)
-            }}><PanelLeft size={17} aria-hidden="true"/></button>
           <nav className="command-breadcrumb" aria-label="Breadcrumb">
             <ol>
               {breadcrumbHome && <li>{breadcrumbLink(breadcrumbHome,breadcrumbHome==='dashboard'?'Dashboard':'Workspace')}</li>}
