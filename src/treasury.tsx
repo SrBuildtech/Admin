@@ -49,6 +49,7 @@ export function Treasury({access}: {access:Access}) {
   },[section,account?.id,page,query,revision])
 
   function navigate(next:Section,to?:AccountChoice) {
+    if (next === section && to?.id === account?.id && page === 0 && !query) return
     setSection(next);setAccount(to);setRows(undefined);setPage(0);setQuery('');setError('')
   }
   const columns = section==='accounts' ? ['Account','Opening date','Opening balance','Recorded balance','Reconciled through','Actions']

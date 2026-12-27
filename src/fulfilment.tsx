@@ -85,6 +85,7 @@ export function Fulfilment({ tab,access,initialSearch = '',importAction }: { tab
   },[section,parent?.id,page,query,readable,revision])
 
   function go(next: Section,row?: Row) {
+    if (next === section && row?.id === parent?.id && page === 0 && !query) return
     setSection(next); setRows(undefined); setParent(row); setPage(0); setQuery(''); setError(''); setExportError('')
   }
   const staffExport = section==='attendance' || section==='leaves' || section==='payroll' ? section : undefined
