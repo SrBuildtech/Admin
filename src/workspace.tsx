@@ -16,9 +16,11 @@ import { BillingSettings } from './billing'
 import { ReturnsWorkspace } from './returns'
 import { Treasury } from './treasury'
 import { CommandDock, CustomerRail } from './command-dock'
+import { WorkspaceDrawer } from './workspace-drawer'
 
 type Appearance = 'light' | 'dark'
 const appearanceKey = 'srb-workspace-appearance'
+const drawerKey = 'srb-workspace-drawer-collapsed'
 
 const Dashboard = lazy(() => import('./dashboard').then(module => ({ default: module.Dashboard })))
 const Exchange = lazy(() => import('./exchange').then(module => ({ default: module.Exchange })))
@@ -45,9 +47,13 @@ type InvitationLink = { email: string; url: string; id?: string; issue: string }
 
 const titles = { members: 'Members', roles: 'Roles', audit: 'Activity', inventory: 'Inventory',
   customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates', staff: 'HR & staff', delivery: 'Delivery', warehouse: 'Warehouses', dashboard: 'Dashboard', excel: 'Import & export', settings: 'Invoice settings', workspace_settings: 'Settings', returns: 'Returns & credits', supplier_returns: 'Supplier returns', treasury: 'Cash & bank', statements: 'Statements', stock_counts: 'Stock adjustments', profitability: 'Product profitability', aging: 'Aging reports', stock_ledger: 'Stock movement ledger', sales_register: 'Sales register', purchase_register: 'Purchase register', inventory_report: 'Inventory report', sales_velocity: 'Stock sales activity', customer_sales: 'Customer sales', vendor_purchasing: 'Vendor purchasing', product_purchases: 'Product purchases', sales_trends: 'Sales trends', purchase_trends: 'Purchase trends', product_sales: 'Product sales', action_center: 'Action center' }
-const moduleGroups = ['Overview', 'HR & logistics', 'Finance', 'Inventory & stock', 'Sales & customers',
-  'Purchasing', 'Reports', 'Administration'] as const
-type ModuleGroup = typeof moduleGroups[number]
+const moduleGroups = [
+  { label:'Overview', icon:Gauge }, { label:'HR & logistics', icon:BadgeCheck },
+  { label:'Finance', icon:Wallet }, { label:'Inventory & stock', icon:Boxes },
+  { label:'Sales & customers', icon:UsersRound }, { label:'Purchasing', icon:Truck },
+  { label:'Reports', icon:ChartNoAxesColumn }, { label:'Administration', icon:Settings },
+] as const
+type ModuleGroup = typeof moduleGroups[number]['label']
 const groupByPage: Record<Tab, ModuleGroup> = {
   dashboard:'Overview', action_center:'Overview',
   staff:'HR & logistics', delivery:'HR & logistics',
@@ -223,13 +229,13 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
   const [pageRefresh, setPageRefresh] = useState(0)
   const [tradeLaunch,setTradeLaunch] = useState<TradeLaunch>()
   const [customerListRevision,setCustomerListRevision] = useState(0)
-  const [commandView,setCommandView] = useState<'search' | 'modules' | null>(null)
+  const [searchOpen,setSearchOpen] = useState(false)
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || document.querySelector('dialog[open]')) return
       event.preventDefault()
       setMobileOpen(false)
-      setCommandView('search')
+      setSearchOpen(true)
     }
     document.addEventListener('keydown',shortcut)
     return () => document.removeEventListener('keydown',shortcut)
@@ -266,7 +272,13 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
       if (!document.querySelector('dialog[open]')) openNavigation.current?.focus({preventScroll:true})
     }
   },[mobileOpen])
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem(drawerKey)==='true' }
+    catch { return false }
+  })
+  useEffect(() => {
+    try { localStorage.setItem(drawerKey,String(collapsed)) } catch { /* Keep the drawer usable this session. */ }
+  },[collapsed])
   const [appearance, setAppearance] = useState<Appearance>(() => {
     try { return localStorage.getItem(appearanceKey)==='dark' ? 'dark' : 'light' }
     catch { return 'light' }
@@ -392,7 +404,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
       setReturnInvoice(undefined)
       setReorderProduct(undefined)
       setPaymentSection('receivables')
-      setCommandView(null)
+      setSearchOpen(false)
       setEditor(null)
       setConfirmation(null)
       setInvite(null)
@@ -451,6 +463,13 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     select(key)
   }
 
+  const pageGroups = moduleGroups.map(group => ({
+    ...group,
+    items:allTabs.filter(({key})=>groupByPage[key]===group.label).map(({key,icon})=>({
+      id:'page-'+key, label:titles[key], href:'?page='+key, detail:moduleDetails[key], icon, run:()=>openPage(key),
+    })),
+  })).filter(group=>group.items.length)
+
   function importAction(dataset: ImportKey) {
     if (!canImport(access,dataset)) return undefined
     return <button className="secondary" onClick={() => {
@@ -488,6 +507,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
     setPageRefresh(value=>value+1)
     if (!desktop) setMobileOpen(true)
     else setCollapsed(false)
+    requestAnimationFrame(()=>document.getElementById('workspace-customers')?.scrollIntoView({block:'start'}))
   }
 
   const breadcrumbHome = can('dashboard.view') ? 'dashboard' : defaultPage
@@ -509,30 +529,34 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
         customers: canOpenCustomers ? activateCustomers : undefined,
         analytics: analyticsHome ? () => openPage(analyticsHome) : undefined,
         settings: () => openPage('workspace_settings'),
-        modules: () => setCommandView('modules'),
       }}
       profile={<AccountMenu access={access} busy={busy} appearance={appearance} onAppearance={changeAppearance}
         onPin={openProfile} onPassword={openPassword} onLock={lock} onSettings={openSettings}
         onInvoiceSettings={can('settings.view') ? () => select('settings') : undefined}
         onActionCenter={hasActionQueues ? () => select('action_center') : undefined} onSignOut={signOut}/>}/>
-    {mobileOpen && <button className="customer-scrim" aria-hidden="true" tabIndex={-1} onClick={()=>setMobileOpen(false)}/>}
-    {canOpenCustomers && <CustomerRail key={customerListRevision} readable={can('customers.view')}
-      collapsed={desktop && collapsed} mobileOpen={mobileOpen} selectedId={selectedCustomer?.id} closeRef={closeNavigation}
-      onToggle={()=>setCollapsed(value=>!value)} onClose={()=>setMobileOpen(false)}
-      onSelect={record=>openTrade('customers',{kind:'contact',record})}
-      activeDirectory={tab==='inventory'||tab==='members'||tab==='customers' ? tab : undefined}
-      directories={{
-        customers:()=>{openPage('customers');setPageRefresh(value=>value+1)},
-        inventory:businessTabs.some(item=>item.key==='inventory') ? ()=>openPage('inventory') : undefined,
-        members:can('access.manage_users') ? ()=>openPage('members') : undefined,
-      }}
-      onNew={quickActions.find(action=>action.id==='new-customer')?.run}/>}
+    {mobileOpen && <button className="workspace-drawer-scrim" aria-hidden="true" tabIndex={-1} onClick={()=>setMobileOpen(false)}/>}
+    <WorkspaceDrawer groups={pageGroups} current={tab && 'page-'+tab} collapsed={desktop && collapsed}
+      mobileOpen={mobileOpen} closeRef={closeNavigation}
+      onToggle={()=>setCollapsed(value=>!value)} onClose={()=>setMobileOpen(false)}>
+      {canOpenCustomers && <CustomerRail key={customerListRevision} readable={can('customers.view')}
+        selectedId={selectedCustomer?.id} onSelect={record=>openTrade('customers',{kind:'contact',record})}
+        activeDirectory={tab==='inventory'||tab==='members'||tab==='customers' ? tab : undefined}
+        directories={{
+          customers:()=>{openPage('customers');setPageRefresh(value=>value+1)},
+          inventory:businessTabs.some(item=>item.key==='inventory') ? ()=>openPage('inventory') : undefined,
+          members:can('access.manage_users') ? ()=>openPage('members') : undefined,
+        }}
+        onNew={quickActions.find(action=>action.id==='new-customer')?.run}/>}
+    </WorkspaceDrawer>
     <div className="workspace command-stage" inert={mobileOpen}>
       <header className="command-topbar">
         <div className="command-title">
-          {canOpenCustomers && <button type="button" ref={openNavigation} className="command-mobile-customers"
-            aria-label="Open customer list" aria-controls="workspace-customers" aria-expanded={mobileOpen}
-            onClick={()=>setMobileOpen(true)}><PanelLeft size={17} aria-hidden="true"/></button>}
+          <button type="button" ref={openNavigation} className="workspace-drawer-open"
+            aria-label="Open workspace drawer" aria-controls="workspace-drawer" aria-expanded={mobileOpen}
+            onClick={()=>{
+              document.getElementById('workspace-drawer-content')?.scrollTo(0,0)
+              setMobileOpen(true)
+            }}><PanelLeft size={17} aria-hidden="true"/></button>
           <nav className="command-breadcrumb" aria-label="Breadcrumb">
             <ol>
               {breadcrumbHome && <li>{breadcrumbLink(breadcrumbHome,breadcrumbHome==='dashboard'?'Dashboard':'Workspace')}</li>}
@@ -546,7 +570,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
         </div>
         <div className="command-utilities">
           {hasActionQueues && <ActionBell active={tab==='action_center'} open={()=>openPage('action_center')}/>}
-          <button className="workspace-search-trigger" type="button" onClick={()=>setCommandView('search')}
+          <button className="workspace-search-trigger" type="button" onClick={()=>setSearchOpen(true)}
             aria-label="Search workspace" aria-haspopup="dialog">
             <Search size={16} aria-hidden="true"/><span>Search</span>
             <kbd aria-hidden="true">{/Mac|iPad|iPhone/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
@@ -650,7 +674,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
       </main>
       </div>
     </div>
-    {commandView && <WorkspaceSearch key={commandView} mode={commandView} close={()=>setCommandView(null)} permissions={access.permissions} actions={[
+    {searchOpen && <WorkspaceSearch close={()=>setSearchOpen(false)} permissions={access.permissions} actions={[
       ...quickActions,
       ...(tab ? [{ id:'refresh-page',label:'Refresh '+titles[tab],icon:RefreshCw,run:()=>{
         setTradeLaunch(undefined)
@@ -659,12 +683,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
       }}] : []),
       { id:'account-settings',label:'Account settings',icon:Settings,run:openSettings },
     ]}
-      pageGroups={moduleGroups.map(label=>({
-        label,
-        items:allTabs.filter(({key})=>groupByPage[key]===label).map(({key,icon})=>({
-          id:'page-'+key, label:titles[key], detail:moduleDetails[key], icon, run:()=>openPage(key),
-        })),
-      }))}
+      pageGroups={pageGroups}
       openRecord={openTrade} openAccess={openAccess}/>}
     {editor && directory && <AccessEditor editor={editor} close={() => setEditor(null)} change={change} roles={roles} access={access} saving={saving}/>}
     {confirmation && <Confirm confirmation={confirmation} close={() => setConfirmation(null)} change={change} saving={saving}/>}

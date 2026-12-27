@@ -123,8 +123,8 @@ th { background: transparent; color: var(--muted); font-size: var(--button-label
 dialog { padding: 0; width: min(620px, calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem); color: inherit; background: var(--paper); border: 1px solid var(--input-line); border-radius: var(--radius-overlay); }
 dialog::backdrop { background: var(--overlay); backdrop-filter: blur(8px); }
 @media screen {
-  html:has(dialog:modal, .customer-rail.is-open, :popover-open),
-  body:has(dialog:modal, .customer-rail.is-open, :popover-open) { overflow: hidden; overscroll-behavior: none; }
+  html:has(dialog:modal, .workspace-drawer.is-open, :popover-open),
+  body:has(dialog:modal, .workspace-drawer.is-open, :popover-open) { overflow: hidden; overscroll-behavior: none; }
   dialog:modal { overscroll-behavior: contain; }
 }
 .modal-head, .modal-footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); padding: var(--space-16) var(--space-16); }
@@ -201,7 +201,7 @@ textarea { width: 100%; font: inherit; resize: vertical; background: transparent
   .shell:has(.invoice-print), .shell:has(.invoice-print) :is(.command-stage, .command-scroll) { height: auto; overflow: visible; }
   html, body, #root { height: auto; min-height: 0; background: white; color: black; }
   .shell:has(.invoice-print) { display: block; min-height: 0; }
-  .shell:has(.invoice-print) :is(.command-dock, .customer-rail, .customer-scrim, .command-topbar),
+  .shell:has(.invoice-print) :is(.command-dock, .workspace-drawer, .workspace-drawer-scrim, .command-topbar),
   .content:has(.invoice-print) > :not(dialog),
   dialog:has(.invoice-print) .modal-head, dialog:has(.invoice-print) .modal-footer { display: none !important; }
   .content:has(.invoice-print) { display: block; padding: 0; max-width: none; }

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
-import { LayoutDashboard, Users, BarChart3, Settings, Orbit, Plus, Search, PanelLeft, PanelLeftClose, X, ChevronDown, Boxes, UsersRound, BadgeCheck, FileText, Phone, Sparkles, Grid2X2 } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { LayoutDashboard, Users, BarChart3, Settings, Orbit, Plus, Search, ChevronDown, Boxes, UsersRound, BadgeCheck, FileText, Phone, Sparkles } from 'lucide-react'
 import { rpc } from './access'
 import type { Contact } from './trade-model'
 
@@ -8,7 +8,6 @@ const dockItems = [
   { id: 'customers', icon: Users, label: 'Customers' },
   { id: 'analytics', icon: BarChart3, label: 'Analytics' },
   { id: 'settings', icon: Settings, label: 'Settings' },
-  { id: 'modules', icon: Grid2X2, label: 'Modules' },
 ] as const
 
 type DockView = typeof dockItems[number]['id']
@@ -20,8 +19,7 @@ export function CommandDock({ actions, active, profile, inert }: {
     <div className="dock-logo" title="SR Build Tech"><Orbit size={18} strokeWidth={1.5} aria-hidden="true"/></div>
     <nav aria-label="Command dock">
       {dockItems.map(({ id, icon: Icon, label }) => actions[id] && <button type="button" key={id}
-        aria-label={label} aria-current={active===id ? 'page' : undefined}
-        aria-haspopup={id==='modules' ? 'dialog' : undefined} onClick={actions[id]}>
+        aria-label={label} aria-current={active===id ? 'page' : undefined} onClick={actions[id]}>
         <Icon size={18} strokeWidth={1.5} aria-hidden="true"/><span className="dock-tooltip" aria-hidden="true">{label}</span>
       </button>)}
     </nav>
@@ -51,10 +49,8 @@ const directoryOptions = [
 ] as const
 type DirectoryPage = typeof directoryOptions[number]['id']
 
-export function CustomerRail({ collapsed, mobileOpen, selectedId, readable, onToggle, onClose, onSelect, onNew, directories, activeDirectory, closeRef }: {
-  collapsed: boolean; mobileOpen: boolean; selectedId?: string; readable: boolean;
-  onToggle: () => void; onClose: () => void; onSelect: (customer: Contact) => void;
-  onNew?: () => void; closeRef: Ref<HTMLButtonElement>;
+export function CustomerRail({ selectedId, readable, onSelect, onNew, directories, activeDirectory }: {
+  selectedId?: string; readable: boolean; onSelect: (customer: Contact) => void; onNew?: () => void;
   directories: Partial<Record<DirectoryPage, () => void>> & { customers: () => void }; activeDirectory?: DirectoryPage
 }) {
   const directoryMenu = useRef<HTMLElement>(null)
@@ -101,8 +97,7 @@ export function CustomerRail({ collapsed, mobileOpen, selectedId, readable, onTo
     setPage(page+1)
   }
 
-  return <aside className={'customer-rail'+(collapsed?' is-collapsed':'')+(mobileOpen?' is-open':'')}
-    id="workspace-customers" aria-label="Customer list">
+  return <section className="customer-rail" id="workspace-customers" aria-label="Customer list">
     <header className="customer-rail-head">
       <div className="customer-rail-heading">
         <h2>{hasDirectoryMenu ? <button className="customer-directory-toggle" type="button" popoverTarget="customer-directory-menu"
@@ -122,12 +117,6 @@ export function CustomerRail({ collapsed, mobileOpen, selectedId, readable, onTo
         </nav>}
         {onNew && <button className="customer-new" type="button" aria-label="Add customer" onClick={onNew}>
           <Plus size={14} aria-hidden="true"/><span>New</span></button>}
-        <button className="customer-toggle" type="button" title={collapsed?'Expand customers':'Collapse customers'}
-          aria-label={collapsed?'Expand customers':'Collapse customers'} aria-controls="customer-list" aria-expanded={!collapsed} onClick={onToggle}>
-          {collapsed ? <PanelLeft size={16} aria-hidden="true"/> : <PanelLeftClose size={16} aria-hidden="true"/>}
-        </button>
-        <button className="customer-close" ref={closeRef} type="button" aria-label="Close customers" onClick={onClose}>
-          <X size={16} aria-hidden="true"/></button>
       </div>
       {readable && <label className="customer-search">
         <Search size={14} aria-hidden="true"/>
@@ -162,5 +151,5 @@ export function CustomerRail({ collapsed, mobileOpen, selectedId, readable, onTo
       <button type="button" className="customer-list-action" onClick={directories.customers}>View directory</button>
       <span>{rows.length}{currentData?.more ? '+' : ''}</span>
     </footer>
-  </aside>
+  </section>
 }
