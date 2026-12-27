@@ -9,7 +9,7 @@ import type { Contact, DocumentRow, Product, TradeTab } from './trade-model'
 import { FinanceWorkspace, type FinanceTab } from './finance'
 import { OperationsWorkspace, type OperationsTab } from './operations'
 import { Fulfilment, type FulfilTab } from './fulfilment'
-import { ActionCenter, actionQueues } from './action-center'
+import { ActionBell, ActionCenter, actionQueues } from './action-center'
 import { writeWorkbook } from './workbook'
 import { canImport, type ImportKey } from './import-workbook'
 import { BillingSettings } from './billing'
@@ -45,6 +45,31 @@ type InvitationLink = { email: string; url: string; id?: string; issue: string }
 
 const titles = { members: 'Members', roles: 'Roles', audit: 'Activity', inventory: 'Inventory',
   customers: 'Customers', vendors: 'Vendors', purchases: 'Purchases', sales: 'Sales & invoices', payments: 'Payments & accounts', expenses: 'Expenses', reports: 'Financial reports', followups: 'CRM & follow-ups', quotations: 'Quotations', reorders: 'Reorders', rates: 'Vendor rates', staff: 'HR & staff', delivery: 'Delivery', warehouse: 'Warehouses', dashboard: 'Dashboard', excel: 'Import & export', settings: 'Invoice settings', workspace_settings: 'Settings', returns: 'Returns & credits', supplier_returns: 'Supplier returns', treasury: 'Cash & bank', statements: 'Statements', stock_counts: 'Stock adjustments', profitability: 'Product profitability', aging: 'Aging reports', stock_ledger: 'Stock movement ledger', sales_register: 'Sales register', purchase_register: 'Purchase register', inventory_report: 'Inventory report', sales_velocity: 'Stock sales activity', customer_sales: 'Customer sales', vendor_purchasing: 'Vendor purchasing', product_purchases: 'Product purchases', sales_trends: 'Sales trends', purchase_trends: 'Purchase trends', product_sales: 'Product sales', action_center: 'Action center' }
+const moduleGroups = ['Overview', 'HR & logistics', 'Finance', 'Inventory & stock', 'Sales & customers',
+  'Purchasing', 'Reports', 'Administration'] as const
+type ModuleGroup = typeof moduleGroups[number]
+const groupByPage: Record<Tab, ModuleGroup> = {
+  dashboard:'Overview', action_center:'Overview',
+  staff:'HR & logistics', delivery:'HR & logistics',
+  payments:'Finance', expenses:'Finance', treasury:'Finance', statements:'Finance', aging:'Finance',
+  inventory:'Inventory & stock', warehouse:'Inventory & stock', stock_counts:'Inventory & stock',
+  stock_ledger:'Inventory & stock', inventory_report:'Inventory & stock', sales_velocity:'Inventory & stock',
+  customers:'Sales & customers', sales:'Sales & customers', followups:'Sales & customers', quotations:'Sales & customers', returns:'Sales & customers',
+  vendors:'Purchasing', purchases:'Purchasing', reorders:'Purchasing', rates:'Purchasing', supplier_returns:'Purchasing',
+  reports:'Reports', profitability:'Reports', sales_register:'Reports', purchase_register:'Reports', customer_sales:'Reports',
+  vendor_purchasing:'Reports', product_purchases:'Reports', sales_trends:'Reports', purchase_trends:'Reports', product_sales:'Reports',
+  members:'Administration', roles:'Administration', audit:'Administration', excel:'Administration',
+  settings:'Administration', workspace_settings:'Administration',
+}
+const moduleDetails: Partial<Record<Tab, string>> = {
+  staff:'Staff records, attendance, leave and payroll',
+  delivery:'Scheduling, dispatch and proof of delivery',
+  payments:'Receivables, payables and payment history',
+  treasury:'Cash and bank reconciliation',
+  warehouse:'Locations and stock transfers',
+  purchases:'Purchase orders, goods receipts and historical purchases',
+  excel:'Import, export and compare workbooks',
+}
 const tradeTabs = [
   { key: 'inventory' as const, icon: Boxes },
   { key: 'sales' as const, icon: FileText },
@@ -198,13 +223,13 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
   const [pageRefresh, setPageRefresh] = useState(0)
   const [tradeLaunch,setTradeLaunch] = useState<TradeLaunch>()
   const [customerListRevision,setCustomerListRevision] = useState(0)
-  const [searchOpen,setSearchOpen] = useState(false)
+  const [commandView,setCommandView] = useState<'search' | 'modules' | null>(null)
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || document.querySelector('dialog[open]')) return
       event.preventDefault()
       setMobileOpen(false)
-      setSearchOpen(true)
+      setCommandView('search')
     }
     document.addEventListener('keydown',shortcut)
     return () => document.removeEventListener('keydown',shortcut)
@@ -367,7 +392,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
       setReturnInvoice(undefined)
       setReorderProduct(undefined)
       setPaymentSection('receivables')
-      setSearchOpen(false)
+      setCommandView(null)
       setEditor(null)
       setConfirmation(null)
       setInvite(null)
@@ -484,6 +509,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
         customers: canOpenCustomers ? activateCustomers : undefined,
         analytics: analyticsHome ? () => openPage(analyticsHome) : undefined,
         settings: () => openPage('workspace_settings'),
+        modules: () => setCommandView('modules'),
       }}
       profile={<AccountMenu access={access} busy={busy} appearance={appearance} onAppearance={changeAppearance}
         onPin={openProfile} onPassword={openPassword} onLock={lock} onSettings={openSettings}
@@ -518,11 +544,14 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
             </ol>
           </nav>
         </div>
-        <button className="workspace-search-trigger" type="button" onClick={()=>setSearchOpen(true)}
-          aria-label="Search workspace" aria-haspopup="dialog">
-          <Search size={16} aria-hidden="true"/><span>Search</span>
-          <kbd aria-hidden="true">{/Mac|iPad|iPhone/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
-        </button>
+        <div className="command-utilities">
+          {hasActionQueues && <ActionBell active={tab==='action_center'} open={()=>openPage('action_center')}/>}
+          <button className="workspace-search-trigger" type="button" onClick={()=>setCommandView('search')}
+            aria-label="Search workspace" aria-haspopup="dialog">
+            <Search size={16} aria-hidden="true"/><span>Search</span>
+            <kbd aria-hidden="true">{/Mac|iPad|iPhone/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
+          </button>
+        </div>
       </header>
       <div className="command-scroll" ref={commandScroll} key={tab}>
       <main className="content">
@@ -621,7 +650,7 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
       </main>
       </div>
     </div>
-    {searchOpen && <WorkspaceSearch close={()=>setSearchOpen(false)} permissions={access.permissions} actions={[
+    {commandView && <WorkspaceSearch key={commandView} mode={commandView} close={()=>setCommandView(null)} permissions={access.permissions} actions={[
       ...quickActions,
       ...(tab ? [{ id:'refresh-page',label:'Refresh '+titles[tab],icon:RefreshCw,run:()=>{
         setTradeLaunch(undefined)
@@ -630,7 +659,12 @@ export function Workspace({ access, signOut, lock, openProfile, openPassword, op
       }}] : []),
       { id:'account-settings',label:'Account settings',icon:Settings,run:openSettings },
     ]}
-      pages={allTabs.map(({key,icon})=>({ id:'page-'+key,label:titles[key],icon,run:()=>openPage(key) }))}
+      pageGroups={moduleGroups.map(label=>({
+        label,
+        items:allTabs.filter(({key})=>groupByPage[key]===label).map(({key,icon})=>({
+          id:'page-'+key, label:titles[key], detail:moduleDetails[key], icon, run:()=>openPage(key),
+        })),
+      }))}
       openRecord={openTrade} openAccess={openAccess}/>}
     {editor && directory && <AccessEditor editor={editor} close={() => setEditor(null)} change={change} roles={roles} access={access} saving={saving}/>}
     {confirmation && <Confirm confirmation={confirmation} close={() => setConfirmation(null)} change={change} saving={saving}/>}

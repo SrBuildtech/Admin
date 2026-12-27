@@ -4,6 +4,8 @@ The public brochure site lives at the domain root. See the [public website guide
 
 The portal supports Google and invited email/password authentication, access management, inventory, purchase receiving, and sales invoicing. React and Vite render the portal. Supabase Auth establishes identity. PostgreSQL owns membership, permission checks, invitation acceptance and audit history.
 
+Open **Modules** in the dock to browse the pages available to your role, including HR & logistics, Finance, Inventory & stock, Sales & customers, Purchasing, Reports, and Administration. Use **Search** or Ctrl/Cmd+K to find pages and records by name.
+
 ## Portal design system
 
 Use the shared tokens and patterns in [portal-design.css](src/portal-design.css) for admin screens. The dashboard defines the light and dark palettes, Geist interface type, Geist Mono metrics, and shared headings, cards, fields, and tables.
@@ -288,7 +290,7 @@ With no search filter, the report shows invoice-level charges separately and rec
 
 ## Phase 28 action center
 
-Open **Workspace → Action center** or select **Review all** on the dashboard to review live items from the dashboard alert categories. Filter by queue or search by name, reference, or status. **Find record** opens the relevant module with a search already applied. Complete work in its source module, then return to the action center or refresh the queue.
+Open **Modules → Overview → Action center**, use the notification bell, or select **Review all** on the dashboard to review live items from the dashboard alert categories. Filter by queue or search by name, reference, or status. **Find record** opens the relevant module with a search already applied. Complete work in its source module, then return to the action center or refresh the queue.
 
 The action center uses the same module permissions and Indian Standard Time deadlines as the dashboard. CRM items are visible to the assignee, creator, and staff with approval access. Open balances appear only to staff with payment access. Apply the action center migration after product sales.
 

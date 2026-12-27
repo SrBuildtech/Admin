@@ -6,14 +6,14 @@ import { documentNumber, type Contact, type DocumentRow, type Product, type Trad
 import type { TradeLaunch } from './trade'
 
 export type SearchCommand = { id: string; label: string; detail?: string; icon?: typeof Search; run: () => void }
-type ResultGroup = { label: string; items: SearchCommand[] }
+export type SearchGroup = { label: string; items: SearchCommand[] }
 
 const sections = {
   customers: 'Customers', inventory: 'Products', vendors: 'Vendors', sales: 'Invoices', purchases: 'Purchases',
 } satisfies Record<TradeTab,string>
 type OpenRecord = (section: TradeTab, launch: TradeLaunch) => void
 
-async function tradeMatches(section: TradeTab, term: string, open: OpenRecord): Promise<ResultGroup> {
+async function tradeMatches(section: TradeTab, term: string, open: OpenRecord): Promise<SearchGroup> {
   const { rows } = await rpc<{ rows: (Product | Contact | DocumentRow)[] }>('erp_trade_directory', {
     section, page_number:0, search_term:term.replace(/[\\%_]/g,'\\$&'),
   })
@@ -29,8 +29,8 @@ async function tradeMatches(section: TradeTab, term: string, open: OpenRecord): 
   return { label:sections[section], items }
 }
 
-export function WorkspaceSearch({ pages, actions, permissions, close, openRecord, openAccess }: {
-  pages: SearchCommand[]; actions: SearchCommand[]; permissions: string[]; close: () => void;
+export function WorkspaceSearch({ pageGroups, mode, actions, permissions, close, openRecord, openAccess }: {
+  pageGroups: SearchGroup[]; mode: 'search' | 'modules'; actions: SearchCommand[]; permissions: string[]; close: () => void;
   openRecord: OpenRecord; openAccess: (section: 'members' | 'roles', query: string) => void
 }) {
   const field = useRef<HTMLInputElement>(null)
@@ -38,12 +38,13 @@ export function WorkspaceSearch({ pages, actions, permissions, close, openRecord
   useEffect(() => { field.current?.focus() },[])
   const [query,setQuery] = useState('')
   const [highlight,setHighlight] = useState(0)
-  const [found,setFound] = useState<{ term:string; groups:ResultGroup[]; incomplete:boolean }>()
+  const [found,setFound] = useState<{ term:string; groups:SearchGroup[]; incomplete:boolean }>()
+  const browsing = mode==='modules'
   const term = query.trim().toLowerCase()
-  const pending = term.length >= 2 && found?.term !== term
+  const pending = !browsing && term.length >= 2 && found?.term !== term
 
   useEffect(() => {
-    if (term.length < 2) return
+    if (browsing || term.length < 2) return
     let active = true
     const timer = window.setTimeout(async () => {
       const requests = (Object.keys(sections) as TradeTab[])
@@ -74,24 +75,29 @@ export function WorkspaceSearch({ pages, actions, permissions, close, openRecord
       })
     },230)
     return () => { active = false; window.clearTimeout(timer) }
-  },[term, permissions, openRecord, openAccess])
+  },[browsing, term, permissions, openRecord, openAccess])
 
-  function matches(item: SearchCommand) { return item.label.toLowerCase().includes(term) }
+  function matches(item: SearchCommand) {
+    return item.label.toLowerCase().includes(term) || item.detail?.toLowerCase().includes(term)
+  }
   const groups = [
-    { label:'Quick actions',items:actions.filter(matches) },
-    { label:'Pages',items:pages.filter(matches) },
+    ...(!browsing ? [{ label:'Quick actions',items:actions.filter(matches) }] : []),
+    ...pageGroups.map(group => ({
+      label:group.label,
+      items:group.label.toLowerCase().includes(term) ? group.items : group.items.filter(matches),
+    })),
     ...(found?.term === term ? found.groups : []),
   ].filter(group=>group.items.length)
   const options = groups.flatMap(group=>group.items)
   const selected = options[Math.min(highlight,options.length-1)]
   function choose(item: SearchCommand) { close(); item.run() }
 
-  return <Modal title="Search workspace" close={close}>
+  return <Modal title={browsing ? 'Workspace modules' : 'Search workspace'} close={close}>
     <div className="modal-body workspace-search">
       <label className="workspace-search-field"><Search size={19} aria-hidden="true"/><input ref={field} type="text" role="combobox"
-        aria-label="Search pages and records" aria-controls="workspace-search-results" aria-expanded="true"
+        aria-label={browsing ? 'Filter modules' : 'Search pages and records'} aria-controls="workspace-search-results" aria-expanded="true"
         aria-autocomplete="list" aria-activedescendant={selected ? 'search-option-'+selected.id : undefined}
-        autoFocus autoComplete="off" placeholder="Search pages, products, invoices…" maxLength={100}
+        autoFocus autoComplete="off" placeholder={browsing ? 'Filter modules…' : 'Search pages, products, invoices…'} maxLength={100}
         value={query} onChange={event=>{setQuery(event.target.value);setHighlight(0)}}
         onKeyDown={event=>{
           if (event.key === 'Enter' && selected) { event.preventDefault(); choose(selected) }
@@ -102,7 +108,7 @@ export function WorkspaceSearch({ pages, actions, permissions, close, openRecord
           setHighlight(next)
           document.getElementById('search-option-'+options[next].id)?.scrollIntoView({block:'nearest'})
         }}/></label>
-      <div className="workspace-search-results" id="workspace-search-results" role="listbox" aria-label="Search results">
+      <div className="workspace-search-results" id="workspace-search-results" role="listbox" aria-label={browsing ? 'Available modules' : 'Search results'}>
         {groups.map(group=><div className="workspace-search-group" role="group" aria-label={group.label} key={group.label}>
           <p aria-hidden="true">{group.label}</p>
           {group.items.map(item=>{
@@ -115,7 +121,7 @@ export function WorkspaceSearch({ pages, actions, permissions, close, openRecord
         </div>)}
       </div>
       {pending && <p role="status">Searching records…</p>}
-      {!pending && !options.length && <p role="status">{term.length < 2 ? 'Type at least two characters to search records.' : 'No matches found.'}</p>}
+      {!pending && !options.length && <p role="status">{!browsing && term.length < 2 ? 'Type at least two characters to search records.' : 'No matches found.'}</p>}
       {found?.term === term && found.incomplete && <p role="status">Some records could not be searched. Try again.</p>}
     </div>
   </Modal>

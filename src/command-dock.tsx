@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
-import { LayoutDashboard, Users, BarChart3, Settings, Orbit, Plus, Search, PanelLeft, PanelLeftClose, X, ChevronDown, Boxes, UsersRound, BadgeCheck, FileText, Phone, Sparkles } from 'lucide-react'
+import { LayoutDashboard, Users, BarChart3, Settings, Orbit, Plus, Search, PanelLeft, PanelLeftClose, X, ChevronDown, Boxes, UsersRound, BadgeCheck, FileText, Phone, Sparkles, Grid2X2 } from 'lucide-react'
 import { rpc } from './access'
 import type { Contact } from './trade-model'
 
@@ -8,6 +8,7 @@ const dockItems = [
   { id: 'customers', icon: Users, label: 'Customers' },
   { id: 'analytics', icon: BarChart3, label: 'Analytics' },
   { id: 'settings', icon: Settings, label: 'Settings' },
+  { id: 'modules', icon: Grid2X2, label: 'Modules' },
 ] as const
 
 type DockView = typeof dockItems[number]['id']
@@ -19,7 +20,8 @@ export function CommandDock({ actions, active, profile, inert }: {
     <div className="dock-logo" title="SR Build Tech"><Orbit size={18} strokeWidth={1.5} aria-hidden="true"/></div>
     <nav aria-label="Command dock">
       {dockItems.map(({ id, icon: Icon, label }) => actions[id] && <button type="button" key={id}
-        aria-label={label} aria-current={active===id ? 'page' : undefined} onClick={actions[id]}>
+        aria-label={label} aria-current={active===id ? 'page' : undefined}
+        aria-haspopup={id==='modules' ? 'dialog' : undefined} onClick={actions[id]}>
         <Icon size={18} strokeWidth={1.5} aria-hidden="true"/><span className="dock-tooltip" aria-hidden="true">{label}</span>
       </button>)}
     </nav>
