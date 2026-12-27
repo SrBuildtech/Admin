@@ -644,15 +644,15 @@ function WorkspacePreferences({ access, appearance, onAppearance, onProfile, mod
 }) {
   return <div className="command-preferences">
     <div><h1>Settings</h1><p>Manage your SR Build Tech workspace preferences.</p></div>
-    <section className="dashboard-card">
-      <div className="dashboard-card-head"><UserRound size={17} aria-hidden="true"/><h2>Profile</h2></div>
+    <section className="portal-card">
+      <div className="portal-card-head"><UserRound size={17} aria-hidden="true"/><h2>Profile</h2></div>
       <div className="command-setting-row">
         <div><strong>{access.display_name || access.email}</strong><p>{access.role}</p></div>
         <button type="button" className="secondary" onClick={onProfile}>Edit profile</button>
       </div>
     </section>
-    <section className="dashboard-card">
-      <div className="dashboard-card-head"><Settings2 size={17} aria-hidden="true"/><h2>Appearance</h2></div>
+    <section className="portal-card">
+      <div className="portal-card-head"><Settings2 size={17} aria-hidden="true"/><h2>Appearance</h2></div>
       <div className="command-setting-row">
         <div><strong>Theme</strong><p>Choose your preferred colour scheme.</p></div>
         <div className="segmented-control" role="group" aria-label="Appearance">
@@ -661,8 +661,8 @@ function WorkspacePreferences({ access, appearance, onAppearance, onProfile, mod
         </div>
       </div>
     </section>
-    {modules.length>0 && <section className="dashboard-card">
-      <div className="dashboard-card-head"><ShieldCheck size={17} aria-hidden="true"/><h2>Workspace</h2></div>
+    {modules.length>0 && <section className="portal-card">
+      <div className="portal-card-head"><ShieldCheck size={17} aria-hidden="true"/><h2>Workspace</h2></div>
       <div className="command-settings-links">{modules.map(({key,icon:Icon})=>
         <button type="button" key={key} className="quiet" onClick={()=>onOpen(key)}><Icon size={16} aria-hidden="true"/>{titles[key]}</button>)}</div>
     </section>}

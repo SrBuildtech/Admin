@@ -123,7 +123,7 @@ export function TradeWorkspace({ section, access, onReorder, onReturn, initialSe
         <Pencil size={16} aria-hidden="true"/> Edit customer</button>}
     </div>
     {notice && <div className="notice" role="status">{notice}</div>}
-    <section className="command-contact-card" aria-labelledby="customer-details-title">
+    <section className="portal-card command-contact-card" aria-labelledby="customer-details-title">
       <h2 id="customer-details-title">Customer details</h2>
       <ContactFields contact={contactPreview}/>
     </section>

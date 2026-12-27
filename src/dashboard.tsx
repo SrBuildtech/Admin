@@ -92,14 +92,14 @@ export function Dashboard({ navigate, openActions, viewInvoices, viewInvoice, ca
     {error && <div className="notice error" role="alert">{error}<button className="secondary" onClick={()=>setRange({...range})}>Retry</button></div>}
     {!data && !error && <div className="panel empty" role="status">Loading dashboard…</div>}
     {data && <>
-      <div className="dashboard-stats">{cards.filter(card=>card.value!==undefined).map(({ label,value,icon:Icon,currency })=>
-        <article className="dashboard-card dashboard-metric" key={label}>
+      <div className="stats">{cards.filter(card=>card.value!==undefined).map(({ label,value,icon:Icon,currency })=>
+        <article className="portal-card portal-metric" key={label}>
           <div><p>{label}</p><Icon size={16} strokeWidth={1.5} aria-hidden="true"/></div>
           <strong>{currency?money.format(value!):quantities.format(value!)}</strong>
         </article>)}</div>
       <div className="dashboard-columns">
-        {data.sales_trend && <section className="dashboard-card dashboard-sales">
-          <div className="dashboard-card-head">
+        {data.sales_trend && <section className="portal-card dashboard-sales">
+          <div className="portal-card-head">
             <div><h2>Sales trend</h2><p>Posted activity for the selected date range</p></div>
             {trend.length>0 && <div className="dashboard-series" role="group" aria-label="Sales chart measure">
               <button type="button" aria-pressed={measure==='total'} onClick={()=>setMeasure('total')}><i/>Sales</button>
@@ -110,9 +110,9 @@ export function Dashboard({ navigate, openActions, viewInvoices, viewInvoice, ca
             series={measure==='total'?'Sales including GST':'Posted invoices'} unit={measure==='total'?'money':'count'} variant="command"/> :
             <div className="empty">No sales in this date range.</div>}
         </section>}
-        <section className="dashboard-card dashboard-attention">
-          <div className="dashboard-card-head">
-            <span className="dashboard-card-icon warning"><AlertTriangle size={14} strokeWidth={1.5} aria-hidden="true"/></span>
+        <section className="portal-card dashboard-attention">
+          <div className="portal-card-head">
+            <span className="portal-card-icon warning"><AlertTriangle size={14} strokeWidth={1.5} aria-hidden="true"/></span>
             <div><h2>Needs attention</h2>{pending.length>0 && <p>{pending.length} {pending.length===1?'category needs':'categories need'} review</p>}</div>
           </div>
           {pending.length ? <ul className="dashboard-alerts">{(openActions ? pending.slice(0,5) : pending).map(item=><li key={item.kind}>
@@ -123,8 +123,8 @@ export function Dashboard({ navigate, openActions, viewInvoices, viewInvoice, ca
         </section>
       </div>
       {viewInvoices && viewInvoice && <RecentInvoices viewAll={viewInvoices} viewInvoice={viewInvoice}/>}
-      {showStock && <section className="dashboard-card dashboard-stock">
-        <div className="dashboard-card-head"><span className="dashboard-card-icon"><Boxes size={14} aria-hidden="true"/></span>
+      {showStock && <section className="portal-card dashboard-stock">
+        <div className="portal-card-head"><span className="portal-card-icon"><Boxes size={14} aria-hidden="true"/></span>
           <div><h2>Current stock status</h2><p>Stock availability across all products</p></div></div>
         <StockDonut total={data.products!} low={low} out={out}/>
       </section>}
@@ -144,9 +144,9 @@ function RecentInvoices({ viewAll, viewInvoice }: { viewAll: () => void; viewInv
     return () => { active = false }
   },[])
 
-  return <section className="dashboard-card dashboard-recent">
-    <div className="dashboard-card-head">
-      <span className="dashboard-card-icon"><FileText size={14} strokeWidth={1.5} aria-hidden="true"/></span>
+  return <section className="portal-card dashboard-recent">
+    <div className="portal-card-head">
+      <span className="portal-card-icon"><FileText size={14} strokeWidth={1.5} aria-hidden="true"/></span>
       <div><h2>Recent invoices</h2><p>Latest posted sales invoices</p></div>
       <button type="button" className="dashboard-link" onClick={viewAll}>View invoices <ArrowRight size={12} aria-hidden="true"/></button>
     </div>

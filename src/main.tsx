@@ -10,6 +10,7 @@ import { PasswordAccess, PasswordSettings } from './password-access'
 import loginArtwork from './assets/login-building-1800.webp'
 import compactLoginArtwork from './assets/login-building-864.webp'
 import './style.css'
+import './portal-design.css'
 import './command-center.css'
 
 const inviteKey = 'sr-build-tech-invitation'

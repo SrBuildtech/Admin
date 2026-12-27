@@ -4,6 +4,12 @@ The public brochure site lives at the domain root. See the [public website guide
 
 The portal supports Google and invited email/password authentication, access management, inventory, purchase receiving, and sales invoicing. React and Vite render the portal. Supabase Auth establishes identity. PostgreSQL owns membership, permission checks, invitation acceptance and audit history.
 
+## Portal design system
+
+Use the shared tokens and patterns in [portal-design.css](src/portal-design.css) for admin screens. The dashboard defines the light and dark palettes, Geist interface type, Geist Mono metrics, and shared headings, cards, fields, and tables.
+
+Use 8 px for related items, 16 px for card padding and grouped controls, and 24 px between sections. Use the 4 px half-step for spacing inside compact controls. The shared toolbar controls and base table rows use a 36 px height, button labels start at 12 px, and table actions use underlined text with regular-weight cells and headers.
+
 ## Local setup
 
 1. Apply the SQL files in `supabase/migrations/` in filename order using the Supabase SQL Editor, or use `supabase db push` from a linked Supabase CLI checkout. An existing Phase 1 database only needs the trade migration.
